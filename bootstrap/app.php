@@ -19,7 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        // Percayai proxy Railway/host agar HTTPS & IP klien terdeteksi benar.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Pastikan seluruh error pada route API dikembalikan sebagai JSON standar.

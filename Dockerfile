@@ -1,0 +1,35 @@
+# ===== Sistem Homeschooling - image produksi (Laravel + Apache) =====
+FROM php:8.2-apache
+
+# Dependency sistem + ekstensi PHP yang dibutuhkan Laravel & DB
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git unzip libzip-dev libonig-dev libpq-dev \
+    && docker-php-ext-install pdo_mysql pdo_pgsql mbstring zip bcmath \
+    && a2enmod rewrite headers \
+    && rm -rf /var/lib/apt/lists/*
+
+# Arahkan document root Apache ke folder public/
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
+    && sed -ri 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+
+# Composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+# Install dependency PHP (tanpa dev) — manfaatkan cache layer
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+
+# Salin seluruh source lalu selesaikan autoloader
+COPY . .
+RUN composer dump-autoload --optimize --no-dev \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache
+
+# Skrip start: konfigurasi PORT, cache config, migrasi, lalu jalankan Apache
+COPY docker/start.sh /usr/local/bin/start.sh
+RUN chmod +x /usr/local/bin/start.sh
+
+CMD ["start.sh"]

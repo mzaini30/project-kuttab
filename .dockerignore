@@ -1,0 +1,19 @@
+# Tidak perlu masuk image backend
+/mobile
+/vendor
+/node_modules
+/.git
+/.github
+
+# File lokal / rahasia / generated
+.env
+.env.*
+!.env.example
+/database/*.sqlite
+/database/*.sqlite-journal
+/storage/*.key
+/public/storage
+/public/build
+/tests
+node_modules
+*.log

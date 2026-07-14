@@ -3,8 +3,8 @@ FROM php:8.2-apache
 
 # Dependency sistem + ekstensi PHP yang dibutuhkan Laravel & DB
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        git unzip libzip-dev libonig-dev libpq-dev \
-    && docker-php-ext-install pdo_mysql pdo_pgsql mbstring zip bcmath \
+        git unzip libzip-dev libonig-dev libpq-dev libicu-dev \
+    && docker-php-ext-install pdo_mysql pdo_pgsql mbstring zip bcmath intl \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 

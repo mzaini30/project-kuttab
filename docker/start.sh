@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -e
 
+# Pastikan hanya satu MPM (mod_php butuh mpm_prefork). Jalankan di container nyata.
+echo "[start] MPM enabled sebelum: $(ls /etc/apache2/mods-enabled/ | grep -i mpm | tr '\n' ' ')"
+a2dismod mpm_event mpm_worker >/dev/null 2>&1 || true
+a2enmod mpm_prefork >/dev/null 2>&1 || true
+echo "[start] MPM enabled sesudah: $(ls /etc/apache2/mods-enabled/ | grep -i mpm | tr '\n' ' ')"
+
 # Railway menyuntikkan $PORT. Buat Apache mendengarkan di port tersebut.
 PORT="${PORT:-8080}"
 sed -ri "s/^Listen 80$/Listen ${PORT}/" /etc/apache2/ports.conf

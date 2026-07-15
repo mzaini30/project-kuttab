@@ -5,7 +5,8 @@ FROM php:8.2-apache
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip libzip-dev libonig-dev libpq-dev libicu-dev \
     && docker-php-ext-install pdo_mysql pdo_pgsql mbstring zip bcmath intl \
-    && a2enmod rewrite headers \
+    && a2dismod mpm_event mpm_worker 2>/dev/null || true \
+    && a2enmod mpm_prefork rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 
 # Arahkan document root Apache ke folder public/

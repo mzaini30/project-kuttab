@@ -21,6 +21,7 @@ class Student extends Model
         'gender',
         'birth_date',
         'grade_level',
+        'kuttab',
         'address',
         'previous_school',
         'registration_class',

@@ -13,6 +13,8 @@ class TahsinAssessment extends Model
     protected $fillable = [
         'tahsin_report_id',
         'aspect',
+        'target',
+        'achievement',
         'score',
         'predikat',
         'note',

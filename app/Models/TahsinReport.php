@@ -18,6 +18,8 @@ class TahsinReport extends Model
         'level',
         'note',
         'created_by',
+        'quran_coordinator_id',
+        'quran_teacher_id',
     ];
 
     public function student(): BelongsTo
@@ -28,6 +30,22 @@ class TahsinReport extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Koordinator Qur'an penandatangan.
+     */
+    public function coordinator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'quran_coordinator_id');
+    }
+
+    /**
+     * Guru Al-Qur'an penandatangan.
+     */
+    public function teacher(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'quran_teacher_id');
     }
 
     public function assessments(): HasMany

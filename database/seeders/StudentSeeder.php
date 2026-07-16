@@ -66,6 +66,7 @@ class StudentSeeder extends Seeder
                     'gender' => $gender,
                     'birth_date' => Carbon::create($year - $age, ($i % 12) + 1, (($i * 3) % 27) + 1),
                     'grade_level' => $grade,
+                    'kuttab' => $classByGrade($grade),
                     'address' => $campus->address,
                     'previous_school' => $grade > 1 ? 'TK/SD sebelumnya' : null,
                     'registration_class' => $classByGrade($grade),

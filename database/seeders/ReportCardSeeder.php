@@ -17,15 +17,24 @@ class ReportCardSeeder extends Seeder
     public function run(): void
     {
         $tutor = User::where('email', 'budi.tutor@homeschooling.test')->first();
-        $subjects = Subject::all();
+        $principal = User::where('email', 'admin@homeschooling.test')->first();
+        // Hanya mapel akademik berkategori yang masuk rapot (bukan mapel jadwal stub).
+        $subjects = Subject::whereNotNull('category')->ordered()->get();
         $year = (int) now()->year;
-        $academicYear = ($year - 1) . '/' . $year;
+        $academicYear = ($year - 1).'/'.$year;
 
-        Student::all()->each(function (Student $student) use ($tutor, $subjects, $academicYear) {
+        Student::all()->each(function (Student $student) use ($tutor, $principal, $subjects, $academicYear) {
             $report = ReportCard::firstOrCreate(
-                ['student_id' => $student->id, 'semester' => 1, 'academic_year' => $academicYear],
+                ['student_id' => $student->id, 'semester' => 1, 'academic_year' => $academicYear, 'type' => 'semester'],
                 [
+                    'kuttab' => $student->kuttab,
                     'homeroom_note' => 'Terus tingkatkan semangat belajar dan kedisiplinan.',
+                    'principal_note' => 'Pertahankan adab dan istiqomah dalam menuntut ilmu.',
+                    'sick_days' => $student->id % 3,
+                    'permit_days' => $student->id % 2,
+                    'absent_days' => 0,
+                    'homeroom_teacher_id' => $tutor?->id,
+                    'principal_id' => $principal?->id,
                     'created_by' => $tutor?->id,
                 ],
             );
@@ -38,6 +47,11 @@ class ReportCardSeeder extends Seeder
                     ['score' => $score, 'note' => $score >= 85 ? 'Sangat Baik' : 'Baik'],
                 );
             }
+
+            // Keputusan kenaikan berdasarkan rata-rata nilai.
+            $report->update([
+                'promotion_status' => $report->average_score >= 70 ? 'naik' : 'tinggal',
+            ]);
         });
     }
 }

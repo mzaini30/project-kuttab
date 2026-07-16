@@ -25,8 +25,8 @@ class ScheduleSeeder extends Seeder
         $sari = User::where('email', 'sari.tutor@homeschooling.test')->first();
 
         $math = Subject::where('name', 'Matematika')->first();
-        $science = Subject::where('name', 'IPA')->first();
-        $pai = Subject::where('name', 'Pendidikan Agama Islam')->first();
+        $science = Subject::where('name', 'IPA/IPS')->first();
+        $pai = Subject::where('name', 'Fiqih')->first();
 
         $jakartaStudents = Student::where('campus_id', $jakarta->id)->pluck('id');
         $bandungStudents = Student::where('campus_id', $bandung->id)->pluck('id');
@@ -38,16 +38,16 @@ class ScheduleSeeder extends Seeder
         );
         $today->students()->syncWithoutDetaching($jakartaStudents->take(6));
 
-        // Jadwal hari ini — Bandung (PAI)
+        // Jadwal hari ini — Bandung (Fiqih)
         $todayPai = Schedule::firstOrCreate(
-            ['title' => 'PAI - Menghafal Surat Pendek', 'campus_id' => $bandung->id, 'tutor_id' => $sari->id],
+            ['title' => 'Fiqih - Thaharah', 'campus_id' => $bandung->id, 'tutor_id' => $sari->id],
             ['subject_id' => $pai->id, 'type' => 'offline', 'start_time' => now()->setTime(13, 0), 'end_time' => now()->setTime(14, 0)],
         );
         $todayPai->students()->syncWithoutDetaching($bandungStudents->take(6));
 
-        // Jadwal besok — Jakarta (IPA, online)
+        // Jadwal besok — Jakarta (IPA/IPS, online)
         $tomorrow = Schedule::firstOrCreate(
-            ['title' => 'IPA - Fotosintesis', 'campus_id' => $jakarta->id, 'tutor_id' => $budi->id],
+            ['title' => 'IPA/IPS - Fotosintesis', 'campus_id' => $jakarta->id, 'tutor_id' => $budi->id],
             [
                 'subject_id' => $science->id, 'type' => 'online',
                 'start_time' => now()->addDay()->setTime(10, 0), 'end_time' => now()->addDay()->setTime(11, 0),

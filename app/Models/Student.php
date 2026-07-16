@@ -15,12 +15,16 @@ class Student extends Model
     protected $fillable = [
         'campus_id',
         'nis',
+        'nik',
         'name',
         'nickname',
         'gender',
         'birth_date',
         'grade_level',
         'address',
+        'previous_school',
+        'registration_class',
+        'registered_at',
         'status',
     ];
 
@@ -28,6 +32,7 @@ class Student extends Model
     {
         return [
             'birth_date' => 'date',
+            'registered_at' => 'date',
         ];
     }
 
@@ -49,6 +54,14 @@ class Student extends Model
     }
 
     /**
+     * Data orang tua / wali (Ayah, Ibu, Wali) — tabel terpisah untuk pendaftaran & pencarian.
+     */
+    public function guardians(): HasMany
+    {
+        return $this->hasMany(Guardian::class);
+    }
+
+    /**
      * Jadwal yang diikuti siswa.
      */
     public function schedules(): BelongsToMany
@@ -62,14 +75,30 @@ class Student extends Model
         return $this->hasMany(Attendance::class);
     }
 
-    public function sppPayments(): HasMany
+    /**
+     * Tagihan santri (SPP bulanan + biaya sekali/agenda).
+     */
+    public function bills(): HasMany
     {
-        return $this->hasMany(SppPayment::class);
+        return $this->hasMany(Bill::class);
     }
 
+    /**
+     * Rapot akademik.
+     */
     public function reportCards(): HasMany
     {
         return $this->hasMany(ReportCard::class);
+    }
+
+    public function tahsinReports(): HasMany
+    {
+        return $this->hasMany(TahsinReport::class);
+    }
+
+    public function tahfidzReports(): HasMany
+    {
+        return $this->hasMany(TahfidzReport::class);
     }
 
     /**

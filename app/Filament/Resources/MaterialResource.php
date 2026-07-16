@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\MaterialResource\Pages;
 use App\Models\Material;
 use Filament\Forms;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class MaterialResource extends Resource
 {
+    use PanelScoped;
+
     protected static ?string $model = Material::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
@@ -62,7 +65,11 @@ class MaterialResource extends Resource
                             ->relationship('tutor', 'name', fn (Builder $query) => $query->where('role', 'tutor'))
                             ->searchable()
                             ->preload()
-                            ->required(),
+                            ->required()
+                            // Di panel guru, tutor terkunci ke akun yang login.
+                            ->default(fn () => self::isGuruPanel() ? auth()->id() : null)
+                            ->disabled(fn () => self::isGuruPanel())
+                            ->dehydrated(),
                         Forms\Components\Select::make('content_type')
                             ->label('Jenis Konten')
                             ->options(self::contentTypeOptions())
@@ -142,6 +149,19 @@ class MaterialResource extends Resource
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+
+        // Materi hanya discoped untuk panel guru (miliknya sendiri).
+        if ($user && ! $user->isSuperAdmin() && self::isGuruPanel()) {
+            return $query->where('tutor_id', $user->id);
+        }
+
+        return $query;
     }
 
     public static function getRelations(): array

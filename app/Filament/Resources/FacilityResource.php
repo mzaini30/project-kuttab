@@ -52,10 +52,19 @@ class FacilityResource extends Resource
                             ->label('Nama Barang')
                             ->required()
                             ->maxLength(255),
-                        Forms\Components\TextInput::make('category')
+                        Forms\Components\Select::make('facility_category_id')
                             ->label('Kategori')
-                            ->placeholder('Furniture / Elektronik / Alat Tulis')
-                            ->maxLength(255),
+                            ->relationship('category', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->createOptionForm([
+                                Forms\Components\TextInput::make('name')
+                                    ->label('Nama Kategori')
+                                    ->required()
+                                    ->maxLength(255),
+                                Forms\Components\Textarea::make('description')
+                                    ->label('Keterangan'),
+                            ]),
                         Forms\Components\TextInput::make('quantity')
                             ->label('Jumlah')
                             ->numeric()
@@ -90,8 +99,11 @@ class FacilityResource extends Resource
                     ->badge()
                     ->color('gray')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('category')
+                Tables\Columns\TextColumn::make('category.name')
                     ->label('Kategori')
+                    ->badge()
+                    ->color('info')
+                    ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('quantity')
                     ->label('Jumlah')
@@ -112,6 +124,9 @@ class FacilityResource extends Resource
                 Tables\Filters\SelectFilter::make('campus_id')
                     ->label('Kampus')
                     ->relationship('campus', 'name'),
+                Tables\Filters\SelectFilter::make('facility_category_id')
+                    ->label('Kategori')
+                    ->relationship('category', 'name'),
                 Tables\Filters\SelectFilter::make('condition')
                     ->label('Kondisi')
                     ->options(self::conditionOptions()),

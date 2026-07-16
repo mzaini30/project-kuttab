@@ -187,7 +187,9 @@ class ApiTest extends TestCase
         [$student] = $this->makeStudentInSchedule();
         $parent = User::factory()->create(['role' => 'parent']);
         $parent->children()->attach($student->id);
-        $student->sppPayments()->create([
+        $feeType = \App\Models\FeeType::create(['name' => 'SPP Bulanan', 'is_recurring' => true]);
+        $student->bills()->create([
+            'fee_type_id' => $feeType->id,
             'period_month' => 1, 'period_year' => 2026, 'amount' => 150000, 'status' => 'unpaid',
         ]);
 

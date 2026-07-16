@@ -2,28 +2,34 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\ReportCardResource\Pages;
 use App\Filament\Resources\ReportCardResource\RelationManagers\GradesRelationManager;
 use App\Models\ReportCard;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Infolists;
+use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ReportCardResource extends Resource
 {
+    use PanelScoped;
+
     protected static ?string $model = ReportCard::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
 
-    protected static ?string $navigationGroup = 'Akademik';
+    protected static ?string $navigationGroup = 'Rapot';
 
-    protected static ?string $modelLabel = 'Rapot';
+    protected static ?string $modelLabel = 'Rapot Akademik';
 
-    protected static ?string $pluralModelLabel = 'Rapot';
+    protected static ?string $pluralModelLabel = 'Rapot Akademik';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 1;
 
     public static function form(Form $form): Form
     {
@@ -99,6 +105,7 @@ class ReportCardResource extends Resource
                     ->searchable(),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
@@ -107,6 +114,69 @@ class ReportCardResource extends Resource
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist
+            ->schema([
+                Infolists\Components\Section::make('Rapot Akademik')
+                    ->columns(3)
+                    ->schema([
+                        Infolists\Components\TextEntry::make('student.name')->label('Santri'),
+                        Infolists\Components\TextEntry::make('semester_label')->label('Semester')->badge(),
+                        Infolists\Components\TextEntry::make('academic_year')->label('Tahun Ajaran'),
+                        Infolists\Components\TextEntry::make('average_score')
+                            ->label('Rata-rata')
+                            ->badge()
+                            ->color(fn ($state): string => $state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger')),
+                        Infolists\Components\TextEntry::make('homeroom_note')
+                            ->label('Catatan Wali Kelas')
+                            ->placeholder('—')
+                            ->columnSpan(2),
+                    ]),
+                Infolists\Components\Section::make('Rincian Nilai')
+                    ->schema([
+                        Infolists\Components\RepeatableEntry::make('grades')
+                            ->label('')
+                            ->columns(3)
+                            ->schema([
+                                Infolists\Components\TextEntry::make('subject.name')->label('Mata Pelajaran'),
+                                Infolists\Components\TextEntry::make('score')
+                                    ->label('Nilai')
+                                    ->badge()
+                                    ->color(fn ($state): string => $state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger')),
+                                Infolists\Components\TextEntry::make('note')->label('Keterangan')->placeholder('—'),
+                            ]),
+                    ]),
+            ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return self::scopeReportQuery(parent::getEloquentQuery());
+    }
+
+    /**
+     * Scoping bersama untuk rapot: guru = siswa yang diampu, ortu = anaknya.
+     */
+    public static function scopeReportQuery(Builder $query): Builder
+    {
+        $user = auth()->user();
+
+        if (! $user || $user->isSuperAdmin()) {
+            return $query;
+        }
+
+        if (self::isGuruPanel()) {
+            return $query->whereIn('student_id', $user->taughtStudentIds());
+        }
+
+        if (self::isOrtuPanel()) {
+            return $query->whereIn('student_id', $user->childrenIds());
+        }
+
+        return $query;
     }
 
     public static function getRelations(): array
@@ -121,6 +191,7 @@ class ReportCardResource extends Resource
         return [
             'index' => Pages\ListReportCards::route('/'),
             'create' => Pages\CreateReportCard::route('/create'),
+            'view' => Pages\ViewReportCard::route('/{record}'),
             'edit' => Pages\EditReportCard::route('/{record}/edit'),
         ];
     }

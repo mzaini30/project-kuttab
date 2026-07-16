@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AttendanceResource;
+use App\Http\Resources\BillResource;
 use App\Http\Resources\ReportCardResource;
-use App\Http\Resources\SppPaymentResource;
 use App\Http\Resources\StudentResource;
 use App\Models\Student;
 use App\Traits\ApiResponse;
@@ -30,22 +30,25 @@ class StudentController extends Controller
     }
 
     /**
-     * Riwayat pembayaran SPP seorang siswa.
+     * Riwayat tagihan (SPP bulanan + biaya lain) seorang siswa.
      */
     public function spp(Request $request, Student $student): JsonResponse
     {
         $this->authorizeAccess($request, $student);
 
-        $payments = $student->sppPayments()
+        $bills = $student->bills()
+            ->with('feeType')
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')
+            ->orderByDesc('created_at')
             ->get();
 
         return $this->successResponse([
             'student' => new StudentResource($student->load('campus')),
-            'unpaid_count' => $payments->where('status', 'unpaid')->count(),
-            'payments' => SppPaymentResource::collection($payments),
-        ], 'Riwayat SPP.');
+            'unpaid_count' => $bills->where('status', 'unpaid')->count(),
+            'unpaid_total' => (int) $bills->where('status', 'unpaid')->sum('amount'),
+            'payments' => BillResource::collection($bills),
+        ], 'Riwayat tagihan.');
     }
 
     /**

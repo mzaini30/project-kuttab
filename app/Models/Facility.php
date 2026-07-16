@@ -12,8 +12,8 @@ class Facility extends Model
 
     protected $fillable = [
         'campus_id',
+        'facility_category_id',
         'name',
-        'category',
         'quantity',
         'condition',
         'acquired_date',
@@ -30,5 +30,10 @@ class Facility extends Model
     public function campus(): BelongsTo
     {
         return $this->belongsTo(Campus::class);
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(FacilityCategory::class, 'facility_category_id');
     }
 }

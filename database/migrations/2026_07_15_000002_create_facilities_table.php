@@ -14,8 +14,9 @@ return new class extends Migration
         Schema::create('facilities', function (Blueprint $table) {
             $table->id();
             $table->foreignId('campus_id')->constrained('campuses')->cascadeOnDelete();
+            $table->foreignId('facility_category_id')->nullable()  // Elektronik, Furniture, dll
+                ->constrained('facility_categories')->nullOnDelete();
             $table->string('name');                       // Nama barang / fasilitas
-            $table->string('category')->nullable();       // Elektronik, Furniture, dll
             $table->unsignedInteger('quantity')->default(1);
             // Kondisi barang
             $table->enum('condition', ['good', 'minor_damage', 'broken'])->default('good');

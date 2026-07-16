@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\StudentResource\Pages;
 use App\Models\Student;
 use Filament\Forms;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class StudentResource extends Resource
 {
+    use PanelScoped;
+
     protected static ?string $model = Student::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-academic-cap';
@@ -59,6 +62,9 @@ class StudentResource extends Resource
                             ->label('NIS')
                             ->maxLength(255)
                             ->unique(ignoreRecord: true),
+                        Forms\Components\TextInput::make('nik')
+                            ->label('NIK')
+                            ->maxLength(32),
                         Forms\Components\Select::make('campus_id')
                             ->label('Kampus / Rumah Belajar')
                             ->relationship('campus', 'name')
@@ -90,10 +96,24 @@ class StudentResource extends Resource
                             ->maxLength(255)
                             ->columnSpanFull(),
                     ]),
-                Forms\Components\Section::make('Orang Tua')
+                Forms\Components\Section::make('Data Pendaftaran')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\TextInput::make('previous_school')
+                            ->label('Asal Sekolah')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('registration_class')
+                            ->label('Mendaftar untuk Kelas')
+                            ->placeholder('mis. Kuttab Awwal')
+                            ->maxLength(255),
+                        Forms\Components\DatePicker::make('registered_at')
+                            ->label('Tanggal Pendaftaran'),
+                    ]),
+                Forms\Components\Section::make('Akun Orang Tua (login)')
+                    ->description('Tautkan akun login orang tua. Data lengkap Ayah/Ibu dikelola di tab "Orang Tua / Wali".')
                     ->schema([
                         Forms\Components\Select::make('parents')
-                            ->label('Orang Tua / Wali')
+                            ->label('Akun Orang Tua')
                             // Relasi Many-to-Many; hanya user berperan parent
                             ->relationship('parents', 'name', fn (Builder $query) => $query->where('role', 'parent'))
                             ->multiple()
@@ -165,10 +185,31 @@ class StudentResource extends Resource
             ->defaultSort('name');
     }
 
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+
+        if (! $user || $user->isSuperAdmin()) {
+            return $query;
+        }
+
+        if (self::isGuruPanel()) {
+            return $query->whereIn('id', $user->taughtStudentIds());
+        }
+
+        if (self::isOrtuPanel()) {
+            return $query->whereIn('id', $user->childrenIds());
+        }
+
+        return $query;
+    }
+
     public static function getRelations(): array
     {
         return [
-            //
+            StudentResource\RelationManagers\GuardiansRelationManager::class,
+            StudentResource\RelationManagers\BillsRelationManager::class,
         ];
     }
 

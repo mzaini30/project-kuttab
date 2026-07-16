@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\ScheduleResource\Pages;
 use App\Models\Schedule;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -13,6 +15,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ScheduleResource extends Resource
 {
+    use PanelScoped;
+
     protected static ?string $model = Schedule::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
@@ -58,7 +62,11 @@ class ScheduleResource extends Resource
                             ->relationship('tutor', 'name', fn (Builder $query) => $query->where('role', 'tutor'))
                             ->searchable()
                             ->preload()
-                            ->required(),
+                            ->required()
+                            // Di panel guru, tutor terkunci ke akun yang login.
+                            ->default(fn () => self::isGuruPanel() ? auth()->id() : null)
+                            ->disabled(fn () => self::isGuruPanel())
+                            ->dehydrated(),
                         Forms\Components\Select::make('campus_id')
                             ->label('Kampus / Rumah Belajar')
                             ->relationship('campus', 'name')
@@ -165,6 +173,26 @@ class ScheduleResource extends Resource
                 ]),
             ])
             ->defaultSort('start_time', 'desc');
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+
+        if (! $user || $user->isSuperAdmin()) {
+            return $query;
+        }
+
+        if (self::isGuruPanel()) {
+            return $query->where('tutor_id', $user->id);
+        }
+
+        if (self::isOrtuPanel()) {
+            return $query->whereHas('students', fn (Builder $q) => $q->whereIn('students.id', $user->childrenIds()));
+        }
+
+        return $query;
     }
 
     public static function getRelations(): array

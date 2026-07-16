@@ -119,12 +119,51 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === 'student';
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Scoping Helpers
+    |--------------------------------------------------------------------------
+    */
+
     /**
-     * Batasi akses Admin Dashboard hanya untuk Super Admin dan Tutor.
-     * Parent & Student menggunakan aplikasi mobile.
+     * ID siswa yang diampu tutor ini (via jadwal yang ia ampu).
+     *
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    public function taughtStudentIds(): \Illuminate\Support\Collection
+    {
+        return Student::whereHas('schedules', fn ($q) => $q->where('tutor_id', $this->id))
+            ->pluck('id');
+    }
+
+    /**
+     * ID anak (siswa) milik orang tua ini.
+     *
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    public function childrenIds(): \Illuminate\Support\Collection
+    {
+        return $this->children()->pluck('students.id');
+    }
+
+    /**
+     * Akses panel per peran:
+     * - admin (/admin) : super_admin
+     * - guru  (/guru)  : tutor
+     * - ortu  (/ortu)  : parent
+     * Super admin boleh masuk semua panel.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return in_array($this->role, ['super_admin', 'tutor'], true);
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return match ($panel->getId()) {
+            'admin' => $this->isSuperAdmin(),
+            'guru' => $this->isTutor(),
+            'ortu' => $this->isParent(),
+            default => false,
+        };
     }
 }

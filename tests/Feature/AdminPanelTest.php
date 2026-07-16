@@ -41,12 +41,20 @@ class AdminPanelTest extends TestCase
             'campuses create' => ['/admin/campuses/create'],
             'students index' => ['/admin/students'],
             'students create' => ['/admin/students/create'],
-            'spp index' => ['/admin/spp-payments'],
-            'spp create' => ['/admin/spp-payments/create'],
+            'fee-types index' => ['/admin/fee-types'],
+            'fee-types create' => ['/admin/fee-types/create'],
+            'bills index' => ['/admin/bills'],
+            'bills create' => ['/admin/bills/create'],
+            'guardians index' => ['/admin/guardians'],
+            'guardians create' => ['/admin/guardians/create'],
             'facilities index' => ['/admin/facilities'],
             'facilities create' => ['/admin/facilities/create'],
             'report-cards index' => ['/admin/report-cards'],
             'report-cards create' => ['/admin/report-cards/create'],
+            'tahsin index' => ['/admin/tahsin-reports'],
+            'tahsin create' => ['/admin/tahsin-reports/create'],
+            'tahfidz index' => ['/admin/tahfidz-reports'],
+            'tahfidz create' => ['/admin/tahfidz-reports/create'],
         ];
     }
 

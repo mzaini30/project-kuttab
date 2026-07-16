@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Ortu\Widgets\OrtuChildrenBills;
+use App\Filament\Ortu\Widgets\OrtuStatsOverview;
 use App\Filament\Resources\BillResource;
 use App\Filament\Resources\ReportCardResource;
 use App\Filament\Resources\ScheduleResource;
@@ -32,6 +34,9 @@ class OrtuPanelProvider extends PanelProvider
             ->path('ortu')
             ->login()
             ->brandName('Portal Orang Tua')
+            ->brandLogo(asset('logo.jpg'))
+            ->brandLogoHeight('2.25rem')
+            ->favicon(asset('logo.jpg'), 'image/jpeg')
             ->colors([
                 'primary' => Color::Amber,
                 'gray' => Color::Slate,
@@ -48,8 +53,8 @@ class OrtuPanelProvider extends PanelProvider
                 Pages\Dashboard::class,
             ])
             ->widgets([
-                \App\Filament\Ortu\Widgets\OrtuStatsOverview::class,
-                \App\Filament\Ortu\Widgets\OrtuChildrenBills::class,
+                OrtuStatsOverview::class,
+                OrtuChildrenBills::class,
                 Widgets\AccountWidget::class,
             ])
             ->middleware([

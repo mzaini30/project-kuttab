@@ -28,6 +28,9 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName('Homeschooling Admin')
+            ->brandLogo(asset('logo.jpg'))
+            ->brandLogoHeight('2.25rem')
+            ->favicon(asset('logo.jpg'), 'image/jpeg')
             ->colors([
                 'primary' => Color::Indigo,
                 'gray' => Color::Slate,

@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Guru\Widgets\GuruStatsOverview;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\ReportCardResource;
 use App\Filament\Resources\ScheduleResource;
@@ -33,6 +34,9 @@ class GuruPanelProvider extends PanelProvider
             ->path('guru')
             ->login()
             ->brandName('Portal Guru')
+            ->brandLogo(asset('logo.jpg'))
+            ->brandLogoHeight('2.25rem')
+            ->favicon(asset('logo.jpg'), 'image/jpeg')
             ->colors([
                 'primary' => Color::Emerald,
                 'gray' => Color::Slate,
@@ -50,7 +54,7 @@ class GuruPanelProvider extends PanelProvider
                 Pages\Dashboard::class,
             ])
             ->widgets([
-                \App\Filament\Guru\Widgets\GuruStatsOverview::class,
+                GuruStatsOverview::class,
                 Widgets\AccountWidget::class,
             ])
             ->middleware([

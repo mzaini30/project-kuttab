@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\QuranReportPdfController;
 use App\Http\Controllers\ReportCardPdfController;
 use App\Models\Campus;
 use App\Models\Student;
@@ -19,8 +20,14 @@ Route::get('/', function () {
     return view('welcome', compact('stats'));
 });
 
-// Cetak rapot akademik (PDF). Dilindungi auth + otorisasi per peran di controller.
+// Cetak rapot (PDF). Dilindungi auth + otorisasi per peran di controller.
 Route::middleware('auth')->group(function () {
     Route::get('/raport/akademik/{reportCard}', [ReportCardPdfController::class, 'akademik'])
         ->name('raport.akademik');
+    Route::get('/raport/tahsin/{tahsinReport}', [QuranReportPdfController::class, 'tahsin'])
+        ->name('raport.tahsin');
+    Route::get('/raport/tahfidz/{tahfidzReport}', [QuranReportPdfController::class, 'tahfidz'])
+        ->name('raport.tahfidz');
+    Route::get('/raport/juziyah/{tahfidzReport}', [QuranReportPdfController::class, 'juziyah'])
+        ->name('raport.juziyah');
 });

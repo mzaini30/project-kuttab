@@ -13,17 +13,18 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
+        // [nama, email, role, telepon, NIP/NITP]
         $users = [
-            ['Super Admin', 'admin@homeschooling.test', 'super_admin', '081200000001'],
-            ['Ustadz Budi', 'budi.tutor@homeschooling.test', 'tutor', '081200000011'],
-            ['Ustadzah Sari', 'sari.tutor@homeschooling.test', 'tutor', '081200000012'],
-            ['Ustadz Rahman', 'rahman.tutor@homeschooling.test', 'tutor', '081200000013'],
-            ['Bapak Andi', 'andi.parent@homeschooling.test', 'parent', '081200000021'],
-            ['Ibu Rina', 'rina.parent@homeschooling.test', 'parent', '081200000022'],
-            ['Bapak Hasan', 'hasan.parent@homeschooling.test', 'parent', '081200000023'],
+            ['Super Admin', 'admin@homeschooling.test', 'super_admin', '081200000001', '201001 1 001'],
+            ['Ustadz Budi', 'budi.tutor@homeschooling.test', 'tutor', '081200000011', '201205 1 011'],
+            ['Ustadzah Sari', 'sari.tutor@homeschooling.test', 'tutor', '081200000012', '201507 2 004'],
+            ['Ustadz Rahman', 'rahman.tutor@homeschooling.test', 'tutor', '081200000013', '201607 1 014'],
+            ['Bapak Andi', 'andi.parent@homeschooling.test', 'parent', '081200000021', null],
+            ['Ibu Rina', 'rina.parent@homeschooling.test', 'parent', '081200000022', null],
+            ['Bapak Hasan', 'hasan.parent@homeschooling.test', 'parent', '081200000023', null],
         ];
 
-        foreach ($users as [$name, $email, $role, $phone]) {
+        foreach ($users as [$name, $email, $role, $phone, $nip]) {
             User::firstOrCreate(
                 ['email' => $email],
                 [
@@ -31,6 +32,7 @@ class UserSeeder extends Seeder
                     'password' => Hash::make('password'),
                     'role' => $role,
                     'phone' => $phone,
+                    'nip' => $nip,
                 ],
             );
         }

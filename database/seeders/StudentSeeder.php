@@ -57,10 +57,10 @@ class StudentSeeder extends Seeder
             $age = $grade + 6;
 
             $students[$i] = Student::firstOrCreate(
-                ['nis' => '2024' . str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT)],
+                ['nis' => '2024'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT)],
                 [
                     'campus_id' => $campus->id,
-                    'nik' => '3171' . str_pad((string) (10000000000 + $i * 137), 12, '0', STR_PAD_LEFT),
+                    'nik' => '3171'.str_pad((string) (10000000000 + $i * 137), 12, '0', STR_PAD_LEFT),
                     'name' => $name,
                     'nickname' => $nickname,
                     'gender' => $gender,

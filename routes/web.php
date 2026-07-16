@@ -24,6 +24,8 @@ Route::get('/', function () {
 Route::middleware('auth')->group(function () {
     Route::get('/raport/akademik/{reportCard}', [ReportCardPdfController::class, 'akademik'])
         ->name('raport.akademik');
+    Route::get('/raport/mid/{reportCard}', [ReportCardPdfController::class, 'mid'])
+        ->name('raport.mid');
     Route::get('/raport/tahsin/{tahsinReport}', [QuranReportPdfController::class, 'tahsin'])
         ->name('raport.tahsin');
     Route::get('/raport/tahfidz/{tahfidzReport}', [QuranReportPdfController::class, 'tahfidz'])

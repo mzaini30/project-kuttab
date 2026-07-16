@@ -21,6 +21,17 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Percayai proxy Railway/host agar HTTPS & IP klien terdeteksi benar.
         $middleware->trustProxies(at: '*');
+
+        // Tidak ada route `login` global (login ada di tiap panel Filament).
+        // Arahkan tamu pada route web non-API ke halaman login admin agar
+        // middleware `auth` tidak melempar RouteNotFoundException (500).
+        $middleware->redirectGuestsTo(function (Request $request) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
+                return route('filament.admin.auth.login');
+            }
+
+            return null;
+        });
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Pastikan seluruh error pada route API dikembalikan sebagai JSON standar.

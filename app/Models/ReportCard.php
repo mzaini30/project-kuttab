@@ -13,6 +13,8 @@ class ReportCard extends Model
 
     protected $fillable = [
         'student_id',
+        'rombel_id',
+        'rank',
         'type',
         'semester',
         'academic_year',
@@ -38,6 +40,11 @@ class ReportCard extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function rombel(): BelongsTo
+    {
+        return $this->belongsTo(Rombel::class);
     }
 
     public function creator(): BelongsTo
@@ -69,6 +76,22 @@ class ReportCard extends Model
     public function getSemesterLabelAttribute(): string
     {
         return $this->semester == 1 ? 'Ganjil' : 'Genap';
+    }
+
+    /**
+     * Nomor urut/absen santri dalam rombel (kolom "NOMOR" pada rapot & leger).
+     */
+    public function getRollNumberAttribute(): ?int
+    {
+        if (! $this->rombel_id) {
+            return null;
+        }
+
+        $student = $this->rombel?->students()
+            ->where('students.id', $this->student_id)
+            ->first();
+
+        return $student?->pivot?->roll_number;
     }
 
     public function getTypeLabelAttribute(): string

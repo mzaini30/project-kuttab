@@ -22,6 +22,11 @@ class Campus extends Model
         return $this->hasMany(Student::class);
     }
 
+    public function rombels(): HasMany
+    {
+        return $this->hasMany(Rombel::class);
+    }
+
     public function facilities(): HasMany
     {
         return $this->hasMany(Facility::class);

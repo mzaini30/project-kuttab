@@ -6,6 +6,8 @@
     $student   = $report->student;
     $byCategory = $report->gradesByCategory();
     $fmt = fn ($n) => number_format((float) $n, 2, ',', '.');
+    $rombelName = $report->rombel?->name;
+    $nomor = $report->roll_number;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -57,6 +59,11 @@
     </style>
 </head>
 <body>
+    @if ($nomor)
+        <div style="position: absolute; top: 0; right: 0; border: 1px solid #333; padding: 2px 10px; text-align: center; font-size: 10px;">
+            NOMOR<br><span class="bold" style="font-size: 14px;">{{ $nomor }}</span>
+        </div>
+    @endif
     <div class="kop">
         @if (is_file(public_path('logo.jpg')))
             <img src="{{ public_path('logo.jpg') }}" alt="Logo" style="height: 52px; width: 52px; object-fit: cover; margin-bottom: 4px;">
@@ -82,6 +89,18 @@
             <td class="label">Kuttab</td><td class="colon">:</td>
             <td>{{ $report->kuttab ?? $student->kuttab ?? '-' }}</td>
         </tr>
+        @if ($rombelName)
+            <tr>
+                <td class="label">Rombel</td><td class="colon">:</td>
+                <td>{{ $rombelName }}</td>
+            </tr>
+        @endif
+        @if ($report->rank)
+            <tr>
+                <td class="label">Peringkat</td><td class="colon">:</td>
+                <td class="bold">ke-{{ $report->rank }}</td>
+            </tr>
+        @endif
     </table>
 
     <table class="nilai">

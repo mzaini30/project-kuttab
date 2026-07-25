@@ -105,6 +105,12 @@ class ReportCardResource extends Resource
                     ->label('Rata-rata')
                     ->badge()
                     ->color(fn ($state): string => $state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger')),
+                Tables\Columns\TextColumn::make('rank')
+                    ->label('Peringkat')
+                    ->badge()
+                    ->color('warning')
+                    ->formatStateUsing(fn ($state): string => $state ? "ke-{$state}" : '—')
+                    ->sortable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('type')

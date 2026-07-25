@@ -92,6 +92,24 @@ class Student extends Model
         return $this->hasMany(ReportCard::class);
     }
 
+    public function rombels(): BelongsToMany
+    {
+        return $this->belongsToMany(Rombel::class, 'rombel_student')
+            ->withPivot('roll_number')
+            ->withTimestamps();
+    }
+
+    /**
+     * Rombel santri pada satu tahun ajaran (satu santri satu rombel per tahun).
+     */
+    public function currentRombel(?string $academicYear = null): ?Rombel
+    {
+        return $this->rombels()
+            ->when($academicYear, fn ($q) => $q->where('academic_year', $academicYear))
+            ->latest('rombels.academic_year')
+            ->first();
+    }
+
     public function tahsinReports(): HasMany
     {
         return $this->hasMany(TahsinReport::class);

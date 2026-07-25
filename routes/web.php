@@ -6,6 +6,7 @@ use App\Models\Campus;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -19,6 +20,13 @@ Route::get('/', function () {
 
     return view('welcome', compact('stats'));
 });
+
+// Panduan penggunaan aplikasi (PDF). Publik — dokumen manual untuk semua peran.
+Route::get('/panduan', function () {
+    return Pdf::loadView('panduan')
+        ->setPaper('a4', 'portrait')
+        ->stream('panduan-penggunaan-homeschooling.pdf');
+})->name('panduan');
 
 // Cetak rapot (PDF). Dilindungi auth + otorisasi per peran di controller.
 Route::middleware('auth')->group(function () {

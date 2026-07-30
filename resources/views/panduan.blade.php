@@ -186,8 +186,9 @@ satu lembar untuk satu <span class="bold">mata pelajaran + rombel + semester</sp
 <p class="bold" style="margin-bottom:3px;">a. Membuat lembar nilai</p>
 <ol>
     <li class="step">Buka menu <span class="bold">Olah Nilai Mapel</span> &rarr; <span class="kbd">Lembar Nilai Baru</span>.</li>
-    <li class="step">Pilih <span class="bold">Mata Pelajaran</span>, <span class="bold">Rombel / Kelas</span> (tahun ajaran ikut terisi otomatis), dan <span class="bold">Semester</span>. Kolom Pengampu terkunci ke akun Anda.</li>
-    <li class="step">Klik <span class="kbd">Create</span> — seluruh santri rombel otomatis ditarik ke tabel nilai.</li>
+    <li class="step">Pilih <span class="bold">Mata Pelajaran</span>, <span class="bold">Rombel / Kelas</span>, dan <span class="bold">Semester</span>. Kolom Pengampu terkunci ke akun Anda, dan <span class="bold">Tahun Ajaran</span> sudah terisi tahun ajaran berjalan.</li>
+    <li class="step">Bagian <span class="bold">Tanggal Penilaian</span> (tertutup): isi tanggal tiap pertemuan sikap, tugas harian, dan ulangan harian. Tanggal dipilih sendiri oleh guru, berlaku untuk seluruh santri, dan ikut tercetak pada rekap.</li>
+    <li class="step">Klik <span class="kbd">Create</span> — <span class="bold">seluruh santri rombel langsung masuk</span> ke tabel nilai, tanpa perlu memilih santri satu per satu.</li>
 </ol>
 <p>Bagian <span class="bold">Bobot Penilaian</span> (tertutup) hanya perlu diubah bila format penilaian berbeda dari standar:</p>
 <table>
@@ -199,14 +200,16 @@ satu lembar untuk satu <span class="bold">mata pelajaran + rombel + semester</sp
     <tr><td>Porsi Nilai Sikap pada rapot</td><td>55%</td></tr>
     <tr><td>Porsi Nilai Akademik pada rapot</td><td>45%</td></tr>
 </table>
-<div class="tip"><span class="h">Tips.</span> Bila ada santri baru masuk rombel setelah lembar dibuat, klik
-<span class="bold">Tarik Santri dari Rombel</span> di atas tabel. Santri yang sudah ada tidak akan terduplikasi.</div>
+<div class="tip"><span class="h">Tips.</span> Bila ada santri baru masuk rombel setelah lembar dibuat, cukup buka lembarnya lalu klik
+<span class="kbd">Save changes</span> &mdash; santri baru ikut tertarik otomatis. Bisa juga lewat tombol
+<span class="bold">Tarik Santri dari Rombel</span> di atas tabel. Santri yang sudah ada tidak akan terduplikasi, dan tombol
+<span class="bold">Tambah Santri</span> hanya menawarkan santri dari rombel lembar ini.</div>
 
 <p class="bold" style="margin-bottom:3px;">b. Mengisi nilai</p>
 <p>Pada baris santri klik <span class="bold">Isi Nilai</span>. Form terbagi tiga tab:</p>
 <table>
     <tr><th style="width:90px">Tab</th><th>Isian</th></tr>
-    <tr><td class="bold">Sikap</td><td>Klik <span class="kbd">Tambah Pertemuan</span> (maks. 8), nilai tiap aspek, lalu isi juga sikap saat <span class="bold">Ujian MID</span> &amp; <span class="bold">Ujian Semester</span>.</td></tr>
+    <tr><td class="bold">Sikap</td><td>Klik <span class="kbd">Tambah Pertemuan</span> (maks. 8). Ketiga aspek <span class="bold">sudah bernilai 30</span>, jadi cukup turunkan nilai santri yang belum memenuhi. Isi juga sikap saat <span class="bold">Ujian MID</span> &amp; <span class="bold">Ujian Semester</span>.</td></tr>
     <tr><td class="bold">Akademik</td><td><span class="kbd">Tambah Tugas</span> untuk NTH (maks. 10), <span class="kbd">Tambah Ulangan</span> untuk NUH (maks. 5), lalu Nilai MID &amp; Nilai Ujian Semester (0&ndash;100).</td></tr>
     <tr><td class="bold">Rapot</td><td><span class="bold">Ringkasan Perhitungan</span> (berubah otomatis saat mengisi), <span class="bold">Nilai Akhir Akademik (Perbaikan)</span>, dan <span class="bold">Deskripsi Capaian</span> yang akan tercetak di rapot.</td></tr>
 </table>

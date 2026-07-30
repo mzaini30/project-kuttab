@@ -13,6 +13,25 @@ class EditScoreSheet extends EditRecord
 {
     protected static string $resource = ScoreSheetResource::class;
 
+    /**
+     * Santri rombel selalu ikut tertarik setelah lembar disimpan — termasuk
+     * saat rombel diganti atau ada anggota baru di rombel yang sama.
+     */
+    protected function afterSave(): void
+    {
+        /** @var ScoreSheet $sheet */
+        $sheet = $this->record;
+
+        $added = $sheet->syncStudentsFromRombel();
+
+        if ($added > 0) {
+            Notification::make()
+                ->title("{$added} santri baru ditarik dari rombel.")
+                ->success()
+                ->send();
+        }
+    }
+
     protected function getHeaderActions(): array
     {
         return [

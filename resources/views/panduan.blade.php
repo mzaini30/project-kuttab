@@ -85,7 +85,7 @@ absensi, pembayaran SPP, serta rapot digital (akademik &amp; Qur'an).</p>
 <table>
     <tr><th style="width:130px">Peran</th><th>Alamat Portal</th><th>Isi</th></tr>
     <tr><td class="bold">Admin</td><td><code>/admin</code></td><td>Seluruh data &amp; pengaturan</td></tr>
-    <tr><td class="bold">Guru / Tutor</td><td><code>/guru</code></td><td>Jadwal, Materi, Siswa, Rapot, Tahsin, Tahfidz</td></tr>
+    <tr><td class="bold">Guru / Tutor</td><td><code>/guru</code></td><td>Jadwal, Materi, Siswa, Olah Nilai Mapel, Rapot, Tahsin, Tahfidz</td></tr>
     <tr><td class="bold">Orang Tua</td><td><code>/ortu</code></td><td>Jadwal, Tagihan SPP, Rapot anak</td></tr>
 </table>
 
@@ -114,11 +114,13 @@ absensi, pembayaran SPP, serta rapot digital (akademik &amp; Qur'an).</p>
 <h3 class="sub">Kelompok Menu Admin</h3>
 <table>
     <tr><th style="width:150px">Kelompok</th><th>Menu</th><th>Fungsi</th></tr>
-    <tr><td class="bold">Data Master</td><td>Kampus / Rumah Belajar<br>Siswa / Santri</td><td>Lokasi belajar &amp; data siswa</td></tr>
-    <tr><td class="bold">Akademik</td><td>Mata Pelajaran, Materi,<br>Jadwal, Rapot</td><td>Kegiatan belajar &amp; penilaian</td></tr>
+    <tr><td class="bold">Data Master</td><td>Kampus / Rumah Belajar,<br>Siswa / Santri, Rombel</td><td>Lokasi belajar, data santri, &amp; pembagian kelas</td></tr>
+    <tr><td class="bold">Akademik</td><td>Mata Pelajaran, Materi,<br>Jadwal, Olah Nilai Mapel</td><td>Kegiatan belajar &amp; pengolahan nilai</td></tr>
+    <tr><td class="bold">Rapot</td><td>Rapot Akademik,<br>Tahsin, Tahfidz</td><td>Hasil belajar &amp; cetak rapot</td></tr>
     <tr><td class="bold">Keuangan</td><td>Jenis Biaya, Tagihan (SPP)</td><td>Tagihan &amp; status pembayaran</td></tr>
+    <tr><td class="bold">Kesiswaan</td><td>Orang Tua / Wali</td><td>Data ayah/ibu/wali santri</td></tr>
     <tr><td class="bold">Sarpras</td><td>Sarana &amp; Prasarana</td><td>Inventaris per kampus</td></tr>
-    <tr><td class="bold">Pengguna</td><td>Wali / Orang Tua, Pengguna</td><td>Akun &amp; data wali</td></tr>
+    <tr><td class="bold">Manajemen Pengguna</td><td>Pengguna</td><td>Akun login admin, guru, orang tua</td></tr>
 </table>
 
 <h3 class="sub">Alur Awal yang Disarankan (Sekali Setup)</h3>
@@ -127,9 +129,21 @@ absensi, pembayaran SPP, serta rapot digital (akademik &amp; Qur'an).</p>
     <li class="step"><span class="bold">Buat akun Guru/Tutor</span> — menu <span class="bold">Pengguna</span> &rarr; <span class="kbd">New</span>, pilih peran <span class="bold">Tutor</span>.</li>
     <li class="step"><span class="bold">Buat akun Orang Tua</span> — menu <span class="bold">Pengguna</span> (peran <span class="bold">Orang Tua</span>) atau lewat <span class="bold">Wali/Orang Tua</span>.</li>
     <li class="step"><span class="bold">Tambah Siswa/Santri</span> — menu <span class="bold">Siswa</span> &rarr; <span class="kbd">New</span>, isi nama, kelas, kampus, lalu kaitkan dengan wali.</li>
+    <li class="step"><span class="bold">Buat Rombel</span> — menu <span class="bold">Rombel</span> &rarr; <span class="kbd">New</span>, tentukan level &amp; wali kelas, lalu masukkan santri lewat tab <span class="bold">Santri</span>.</li>
     <li class="step"><span class="bold">Isi Mata Pelajaran &amp; Jadwal</span> — agar kegiatan belajar tampil di portal guru &amp; orang tua.</li>
     <li class="step"><span class="bold">Buat Jenis Biaya &amp; Tagihan</span> — untuk penagihan SPP bulanan.</li>
 </ol>
+
+<h3 class="sub">Rombel &amp; Peringkat Kelas</h3>
+<p>Menu <span class="bold">Rombel</span> mengelompokkan santri per kelas &amp; tahun ajaran. Nama rombel terisi otomatis
+dari Level + Paralel + Kode (mis. &ldquo;Awwal Alif 1A&rdquo;) bila dikosongkan.</p>
+<ol>
+    <li class="step">Klik <span class="kbd">New</span>: pilih kampus, tahun ajaran, <span class="bold">Level Kuttab</span> (Tamhidi, Awwal, Tsaani, Tsaalits, Raabi', Khaamis, Saadis), paralel (Alif/Ba'/Ta'), kode, wali kelas, &amp; pendamping.</li>
+    <li class="step">Simpan, lalu buka kembali &rarr; tab <span class="bold">Santri</span> untuk menambah anggota rombel.</li>
+    <li class="step">Setelah seluruh nilai rapot terisi, klik <span class="bold">Hitung Peringkat</span> pada baris rombel &rarr; pilih semester &amp; jenis rapot.</li>
+</ol>
+<div class="tip"><span class="h">Catatan.</span> Peringkat dihitung dari rata-rata nilai rapot santri dalam satu rombel,
+lalu tampil di menu Rapot Akademik dan ikut tercetak pada PDF rapot. Jalankan ulang bila ada nilai yang diperbaiki.</div>
 
 <h3 class="sub">Operasi Umum (Berlaku di Semua Menu)</h3>
 <table>
@@ -164,7 +178,74 @@ lalu unggah <span class="bold">file</span>, tempel <span class="bold">tautan/vid
 <h3 class="sub">3.3 Siswa / Santri</h3>
 <p>Menu <span class="bold">Siswa</span> untuk melihat data siswa binaan (nama, kelas, kampus, wali) sebagai rujukan saat menilai.</p>
 
-<h3 class="sub">3.4 Rapot &amp; Penilaian</h3>
+<h3 class="sub">3.4 Olah Nilai Mapel</h3>
+<p>Menu <span class="bold">Olah Nilai Mapel</span> adalah versi digital dari berkas Excel &ldquo;Olah Nilai Mapel&rdquo;:
+satu lembar untuk satu <span class="bold">mata pelajaran + rombel + semester</span>. Seluruh perhitungan
+(rata-rata sikap, NTH, NUH, NAK, nilai rapot, predikat) dilakukan otomatis.</p>
+
+<p class="bold" style="margin-bottom:3px;">a. Membuat lembar nilai</p>
+<ol>
+    <li class="step">Buka menu <span class="bold">Olah Nilai Mapel</span> &rarr; <span class="kbd">Lembar Nilai Baru</span>.</li>
+    <li class="step">Pilih <span class="bold">Mata Pelajaran</span>, <span class="bold">Rombel / Kelas</span> (tahun ajaran ikut terisi otomatis), dan <span class="bold">Semester</span>. Kolom Pengampu terkunci ke akun Anda.</li>
+    <li class="step">Klik <span class="kbd">Create</span> — seluruh santri rombel otomatis ditarik ke tabel nilai.</li>
+</ol>
+<p>Bagian <span class="bold">Bobot Penilaian</span> (tertutup) hanya perlu diubah bila format penilaian berbeda dari standar:</p>
+<table>
+    <tr><th style="width:230px">Komponen</th><th>Bobot Standar</th></tr>
+    <tr><td>Nilai Tugas Harian (NTH)</td><td>30%</td></tr>
+    <tr><td>Nilai Ulangan Harian (NUH)</td><td>20%</td></tr>
+    <tr><td>MID Semester</td><td>20%</td></tr>
+    <tr><td>Ujian Semester</td><td>30%</td></tr>
+    <tr><td>Porsi Nilai Sikap pada rapot</td><td>55%</td></tr>
+    <tr><td>Porsi Nilai Akademik pada rapot</td><td>45%</td></tr>
+</table>
+<div class="tip"><span class="h">Tips.</span> Bila ada santri baru masuk rombel setelah lembar dibuat, klik
+<span class="bold">Tarik Santri dari Rombel</span> di atas tabel. Santri yang sudah ada tidak akan terduplikasi.</div>
+
+<p class="bold" style="margin-bottom:3px;">b. Mengisi nilai</p>
+<p>Pada baris santri klik <span class="bold">Isi Nilai</span>. Form terbagi tiga tab:</p>
+<table>
+    <tr><th style="width:90px">Tab</th><th>Isian</th></tr>
+    <tr><td class="bold">Sikap</td><td>Klik <span class="kbd">Tambah Pertemuan</span> (maks. 8), nilai tiap aspek, lalu isi juga sikap saat <span class="bold">Ujian MID</span> &amp; <span class="bold">Ujian Semester</span>.</td></tr>
+    <tr><td class="bold">Akademik</td><td><span class="kbd">Tambah Tugas</span> untuk NTH (maks. 10), <span class="kbd">Tambah Ulangan</span> untuk NUH (maks. 5), lalu Nilai MID &amp; Nilai Ujian Semester (0&ndash;100).</td></tr>
+    <tr><td class="bold">Rapot</td><td><span class="bold">Ringkasan Perhitungan</span> (berubah otomatis saat mengisi), <span class="bold">Nilai Akhir Akademik (Perbaikan)</span>, dan <span class="bold">Deskripsi Capaian</span> yang akan tercetak di rapot.</td></tr>
+</table>
+<p>Aspek sikap dan nilainya:</p>
+<table>
+    <tr><th style="width:150px">Aspek</th><th>Penjelasan</th></tr>
+    <tr><td class="bold">Kedisiplinan (D)</td><td>Mengerjakan tugas &amp; kelengkapan alat belajar</td></tr>
+    <tr><td class="bold">Ketertiban (T)</td><td>Menjaga adab tanpa diingatkan</td></tr>
+    <tr><td class="bold">Keaktifan (A)</td><td>Aktif bertanya &amp; menjawab</td></tr>
+    <tr><td class="bold">Kejujuran (J)</td><td><span class="bold">Khusus saat ujian</span> — mengerjakan secara mandiri (menggantikan Keaktifan)</td></tr>
+</table>
+<p>Tiap aspek dinilai <span class="bold">30</span> (terpenuhi), <span class="bold">25</span> (sebagian terpenuhi),
+atau <span class="bold">20</span> (belum terpenuhi).</p>
+
+<p class="bold" style="margin-bottom:3px;">c. Cara nilai dihitung</p>
+<table>
+    <tr><th style="width:200px">Nilai</th><th>Rumus</th></tr>
+    <tr><td>Sikap tiap pertemuan</td><td>D + T + A</td></tr>
+    <tr><td>Sikap saat ujian</td><td>D + T + J</td></tr>
+    <tr><td>Rata-rata Sikap</td><td>Rata-rata seluruh pertemuan + MID + Semester</td></tr>
+    <tr><td>NTH / NUH</td><td>Rata-rata nilai tugas harian / ulangan harian</td></tr>
+    <tr><td class="bold">NAK (Nilai Akhir Akademik)</td><td>NTH&middot;30% + NUH&middot;20% + MID&middot;20% + Semester&middot;30%</td></tr>
+    <tr><td class="bold">Nilai Rapot</td><td>Rata-rata Sikap&middot;55% + NAK&middot;45%</td></tr>
+</table>
+<p>Predikat <span class="bold">Nilai Rapot</span>: &ge;93 Istimewa &middot; &ge;88 Sangat Baik &middot; &ge;76 Baik &middot; &ge;70 Cukup &middot; &lt;70 Kurang.<br>
+Predikat <span class="bold">NAK</span>: &ge;93 Istimewa &middot; &ge;88 Sangat Baik &middot; &ge;76 Baik &middot; &ge;65 Cukup &middot; &lt;65 Remidi.</p>
+
+<p class="bold" style="margin-bottom:3px;">d. Mencetak &amp; menyalin ke rapot</p>
+<table>
+    <tr><th style="width:190px">Tombol</th><th>Fungsi</th></tr>
+    <tr><td class="bold">Cetak Rekap</td><td>PDF rekap seluruh komponen nilai satu kelas</td></tr>
+    <tr><td class="bold">Cetak Nilai Rapot</td><td>PDF daftar nilai rapot + keterangan + deskripsi</td></tr>
+    <tr><td class="bold">Salin ke Rapot Akademik</td><td>Menulis nilai &amp; deskripsi tiap santri ke Rapot Akademik semester berjalan</td></tr>
+</table>
+<div class="warn"><span class="h">Penting.</span> Nilai tidak berpindah ke rapot dengan sendirinya — klik
+<span class="bold">Salin ke Rapot Akademik</span>. Rapot semester santri dibuat bila belum ada, dan nilai lama pada
+mata pelajaran yang sama akan ditimpa (aman dijalankan ulang setelah perbaikan). Santri yang belum punya nilai dilewati.</div>
+
+<h3 class="sub">3.5 Rapot &amp; Penilaian</h3>
 <p>Guru mengisi tiga jenis rapot:</p>
 <table>
     <tr><th style="width:130px">Jenis</th><th>Menu</th><th>Isi</th></tr>
@@ -212,6 +293,8 @@ Buka salah satu, lalu gunakan tombol cetak untuk mengunduh <span class="bold">PD
     <tr><td class="bold">Rapot MID Semester</td><td>Laporan nilai tengah semester (termasuk ringkasan Qur'an bila ada).</td></tr>
     <tr><td class="bold">Rapot Tahsin</td><td>Penilaian bacaan Al-Qur'an.</td></tr>
     <tr><td class="bold">Rapot Tahfidz &amp; Juziyah</td><td>Capaian hafalan &amp; form juz.</td></tr>
+    <tr><td class="bold">Rekap Olah Nilai</td><td>Rekap seluruh komponen nilai satu kelas (khusus Admin &amp; Guru).</td></tr>
+    <tr><td class="bold">Nilai Rapot per Mapel</td><td>Daftar nilai rapot satu kelas + keterangan &amp; deskripsi (khusus Admin &amp; Guru).</td></tr>
 </table>
 <ol>
     <li class="step">Buka data rapot yang diinginkan (menu Rapot/Tahsin/Tahfidz).</li>
@@ -253,13 +336,17 @@ Buka salah satu, lalu gunakan tombol cetak untuk mengunduh <span class="bold">PD
     <tr><td>Jadwal anak tidak muncul</td><td>Jadwal dibuat oleh admin/guru. Pastikan anak terdaftar sebagai peserta jadwal, lalu segarkan halaman.</td></tr>
     <tr><td>Ingin ganti password</td><td>Klik nama/akun di pojok kanan atas &rarr; menu profil, lalu ubah password.</td></tr>
     <tr><td>Lupa password</td><td>Hubungi admin untuk mereset password akun Anda.</td></tr>
+    <tr><td>Nilai di Olah Nilai Mapel belum muncul di rapot</td><td>Nilai tidak berpindah otomatis. Buka lembar nilainya, klik <span class="bold">Salin ke Rapot Akademik</span>.</td></tr>
+    <tr><td>Nilai rapot di lembar Olah Nilai kosong (&mdash;)</td><td>Belum ada satu pun komponen nilai (sikap/tugas/ulangan/MID/semester) yang terisi untuk santri itu.</td></tr>
+    <tr><td>Peringkat kelas masih kosong</td><td>Jalankan <span class="bold">Hitung Peringkat</span> dari menu Rombel setelah semua nilai terisi, dan pastikan santri sudah masuk rombel.</td></tr>
     <tr><td>Status SPP belum berubah setelah bayar</td><td>Pembayaran dicatat oleh admin. Setelah dikonfirmasi, status akan berubah menjadi Lunas.</td></tr>
     <tr><td>Aplikasi mobile "Network Error"</td><td>Pastikan HP terhubung internet dan alamat server benar. Jika memakai server lokal, HP &amp; komputer harus satu jaringan WiFi.</td></tr>
 </table>
 
 <div class="tip">
     <span class="h">Butuh bantuan lebih lanjut?</span> Hubungi admin sistem homeschooling Anda.
-    Panduan teknis pemasangan &amp; menjalankan aplikasi tersedia terpisah di berkas <code>PANDUAN.md</code>.
+    Panduan ini juga tersedia dalam bentuk teks di berkas <code>PETUNJUK-PENGGUNAAN.md</code>, sedangkan
+    panduan teknis pemasangan &amp; menjalankan aplikasi ada di berkas <code>PANDUAN.md</code>.
 </div>
 
 <p class="center muted" style="margin-top:26px;">&mdash; Selamat menggunakan aplikasi Homeschooling &mdash;</p>

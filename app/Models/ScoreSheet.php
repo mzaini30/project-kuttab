@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Lembar Olah Nilai Mapel (padanan berkas Excel "Olah Nilai Mapel <MAPEL>").
+ */
+class ScoreSheet extends Model
+{
+    use HasFactory;
+
+    /** Nilai yang boleh dipakai pada tiap aspek sikap. */
+    public const ASPECT_SCORES = [20, 25, 30];
+
+    /** Jumlah maksimal pertemuan sikap (mengikuti kolom pada Excel). */
+    public const MAX_ATTITUDE_MEETINGS = 8;
+
+    /** Jumlah maksimal Nilai Tugas Harian. */
+    public const MAX_ASSIGNMENTS = 10;
+
+    /** Jumlah maksimal Nilai Ulangan Harian. */
+    public const MAX_QUIZZES = 5;
+
+    protected $fillable = [
+        'rombel_id',
+        'subject_id',
+        'tutor_id',
+        'semester',
+        'academic_year',
+        'weight_assignment',
+        'weight_quiz',
+        'weight_mid',
+        'weight_semester',
+        'weight_attitude',
+        'weight_academic',
+        'notes',
+        'created_by',
+    ];
+
+    protected $casts = [
+        'semester' => 'integer',
+        'weight_assignment' => 'integer',
+        'weight_quiz' => 'integer',
+        'weight_mid' => 'integer',
+        'weight_semester' => 'integer',
+        'weight_attitude' => 'integer',
+        'weight_academic' => 'integer',
+    ];
+
+    public function rombel(): BelongsTo
+    {
+        return $this->belongsTo(Rombel::class);
+    }
+
+    public function subject(): BelongsTo
+    {
+        return $this->belongsTo(Subject::class);
+    }
+
+    public function tutor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'tutor_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function rows(): HasMany
+    {
+        return $this->hasMany(ScoreSheetStudent::class);
+    }
+
+    public function getSemesterLabelAttribute(): string
+    {
+        return $this->semester == 1 ? 'Ganjil' : 'Genap';
+    }
+
+    public function getTitleAttribute(): string
+    {
+        return trim(implode(' — ', array_filter([
+            $this->subject?->name,
+            $this->rombel?->name,
+            'Semester '.$this->semester_label.' '.$this->academic_year,
+        ])));
+    }
+
+    /**
+     * Tarik santri dari rombel menjadi baris nilai (yang sudah ada dilewati).
+     *
+     * @return int jumlah baris baru
+     */
+    public function syncStudentsFromRombel(): int
+    {
+        if (! $this->rombel) {
+            return 0;
+        }
+
+        $existing = $this->rows()->pluck('student_id')->all();
+        $added = 0;
+
+        foreach ($this->rombel->students as $student) {
+            if (in_array($student->id, $existing, true)) {
+                continue;
+            }
+
+            $this->rows()->create(['student_id' => $student->id]);
+            $added++;
+        }
+
+        return $added;
+    }
+}

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\QuranReportPdfController;
 use App\Http\Controllers\ReportCardPdfController;
+use App\Http\Controllers\ScoreSheetPdfController;
 use App\Models\Campus;
 use App\Models\Student;
 use App\Models\Subject;
@@ -40,4 +41,10 @@ Route::middleware('auth')->group(function () {
         ->name('raport.tahfidz');
     Route::get('/raport/juziyah/{tahfidzReport}', [QuranReportPdfController::class, 'juziyah'])
         ->name('raport.juziyah');
+
+    // Cetak lembar Olah Nilai Mapel (rekap perhitungan & daftar nilai rapot).
+    Route::get('/olah-nilai/{scoreSheet}/rekap', [ScoreSheetPdfController::class, 'rekap'])
+        ->name('olah-nilai.rekap');
+    Route::get('/olah-nilai/{scoreSheet}/raport', [ScoreSheetPdfController::class, 'raport'])
+        ->name('olah-nilai.raport');
 });

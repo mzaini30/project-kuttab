@@ -57,6 +57,8 @@ class AdminPanelTest extends TestCase
             'tahsin create' => ['/admin/tahsin-reports/create'],
             'tahfidz index' => ['/admin/tahfidz-reports'],
             'tahfidz create' => ['/admin/tahfidz-reports/create'],
+            'score-sheets index' => ['/admin/score-sheets'],
+            'score-sheets create' => ['/admin/score-sheets/create'],
         ];
     }
 

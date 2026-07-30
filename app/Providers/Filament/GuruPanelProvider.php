@@ -6,6 +6,7 @@ use App\Filament\Guru\Widgets\GuruStatsOverview;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\ReportCardResource;
 use App\Filament\Resources\ScheduleResource;
+use App\Filament\Resources\ScoreSheetResource;
 use App\Filament\Resources\StudentResource;
 use App\Filament\Resources\TahfidzReportResource;
 use App\Filament\Resources\TahsinReportResource;
@@ -46,6 +47,7 @@ class GuruPanelProvider extends PanelProvider
                 ScheduleResource::class,
                 MaterialResource::class,
                 StudentResource::class,
+                ScoreSheetResource::class,
                 ReportCardResource::class,
                 TahsinReportResource::class,
                 TahfidzReportResource::class,

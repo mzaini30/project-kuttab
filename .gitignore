@@ -5,6 +5,7 @@
 /public/build
 /public/hot
 /public/storage
+/public/raport
 /storage/*.key
 /storage/pail
 /vendor

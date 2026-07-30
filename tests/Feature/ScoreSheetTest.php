@@ -1,0 +1,252 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\ScoreSheetResource\Pages\EditScoreSheet;
+use App\Filament\Resources\ScoreSheetResource\RelationManagers\RowsRelationManager;
+use App\Models\Campus;
+use App\Models\Grade;
+use App\Models\ReportCard;
+use App\Models\Rombel;
+use App\Models\ScoreSheet;
+use App\Models\ScoreSheetStudent;
+use App\Models\Student;
+use App\Models\Subject;
+use App\Models\User;
+use App\Services\ScoreSheetPublisher;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * Perhitungan lembar Olah Nilai Mapel diverifikasi terhadap angka nyata pada
+ * berkas "0_Olah Nilai Mapel KISAH.xlsx" (santri "Abdurrahman Rafi").
+ */
+class ScoreSheetTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const YEAR = '2025/2026';
+
+    private Campus $campus;
+
+    private Subject $subject;
+
+    private User $tutor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->campus = Campus::create(['name' => 'Kampus Kahoi']);
+        $this->subject = Subject::create(['name' => 'Kisah']);
+        $this->tutor = User::create([
+            'name' => 'Murni Astuti',
+            'email' => 'murni@homeschooling.test',
+            'password' => bcrypt('password'),
+            'role' => 'tutor',
+        ]);
+    }
+
+    private function makeStudent(string $name): Student
+    {
+        return Student::create([
+            'campus_id' => $this->campus->id,
+            'name' => $name,
+            'gender' => 'L',
+            'grade_level' => 1,
+            'status' => 'active',
+        ]);
+    }
+
+    private function makeSheet(?Rombel $rombel = null): ScoreSheet
+    {
+        return ScoreSheet::create([
+            'rombel_id' => $rombel?->id,
+            'subject_id' => $this->subject->id,
+            'tutor_id' => $this->tutor->id,
+            'semester' => 1,
+            'academic_year' => self::YEAR,
+        ]);
+    }
+
+    /**
+     * Baris nilai sesuai data "Abdurrahman Rafi" pada berkas Excel.
+     */
+    private function makeRafiRow(ScoreSheet $sheet, Student $student): ScoreSheetStudent
+    {
+        return $sheet->rows()->create([
+            'student_id' => $student->id,
+            'attitude_meetings' => [
+                ['d' => 30, 't' => 25, 'a' => 30],   // 85
+                ['d' => 25, 't' => 30, 'a' => 20],   // 75
+                ['d' => 30, 't' => 20, 'a' => 20],   // 70
+                ['d' => 25, 't' => 25, 'a' => 30],   // 80
+                ['d' => 30, 't' => 25, 'a' => 30],   // 85
+            ],
+            'attitude_mid' => ['d' => 30, 't' => 30, 'j' => 30],        // 90
+            'attitude_semester' => ['d' => 30, 't' => 30, 'j' => 30],   // 90
+            'assignments' => [['score' => 100], ['score' => 60]],       // NTH 80
+            'quizzes' => [['score' => 80], ['score' => 100], ['score' => 90]], // NUH 90
+            'mid_score' => 95,
+            'semester_score' => 93,
+        ]);
+    }
+
+    public function test_menghitung_nilai_sesuai_rumus_excel(): void
+    {
+        $sheet = $this->makeSheet();
+        $row = $this->makeRafiRow($sheet, $this->makeStudent('Abdurrahman Rafi'));
+
+        $this->assertSame([85.0, 75.0, 70.0, 80.0, 85.0], $row->attitude_meeting_totals);
+        $this->assertSame(90.0, $row->attitude_mid_total);
+        $this->assertSame(90.0, $row->attitude_semester_total);
+
+        // AVERAGE(85, 75, 70, 80, 85, 90, 90) = 82.142857...
+        $this->assertEqualsWithDelta(82.1429, $row->attitude_average, 0.001);
+        $this->assertSame(80.0, $row->assignment_average);
+        $this->assertSame(90.0, $row->quiz_average);
+
+        // NAK = 80·30% + 90·20% + 95·20% + 93·30% = 88.9
+        $this->assertEqualsWithDelta(88.9, $row->academic_final, 0.001);
+        $this->assertSame('Sangat Baik', $row->academic_predikat);
+
+        // Nilai rapot = 82.142857·55% + 88.9·45% = 85.1836
+        $this->assertEqualsWithDelta(85.18, $row->report_score, 0.01);
+        $this->assertSame('Baik', $row->report_predikat);
+    }
+
+    public function test_nilai_perbaikan_menimpa_hasil_hitung(): void
+    {
+        $sheet = $this->makeSheet();
+        $row = $this->makeRafiRow($sheet, $this->makeStudent('Abdurrahman Rafi'));
+
+        $row->update(['academic_override' => 95]);
+
+        $this->assertSame(95.0, $row->fresh()->academic_final);
+    }
+
+    public function test_baris_kosong_belum_menghasilkan_nilai(): void
+    {
+        $sheet = $this->makeSheet();
+        $row = $sheet->rows()->create(['student_id' => $this->makeStudent('Santri Baru')->id]);
+
+        $this->assertNull($row->attitude_average);
+        $this->assertNull($row->academic_final);
+        $this->assertNull($row->report_score);
+        $this->assertNull($row->report_predikat);
+    }
+
+    public function test_menarik_santri_dari_rombel(): void
+    {
+        $rombel = Rombel::create([
+            'campus_id' => $this->campus->id,
+            'academic_year' => self::YEAR,
+            'level' => 'Awwal',
+            'code' => '1A',
+        ]);
+        $rombel->students()->attach([
+            $this->makeStudent('Santri A')->id,
+            $this->makeStudent('Santri B')->id,
+        ]);
+
+        $sheet = $this->makeSheet($rombel);
+
+        $this->assertSame(2, $sheet->syncStudentsFromRombel());
+        // Pemanggilan kedua tidak menduplikasi baris.
+        $this->assertSame(0, $sheet->fresh()->syncStudentsFromRombel());
+        $this->assertSame(2, $sheet->rows()->count());
+    }
+
+    public function test_menyalin_nilai_ke_rapot_akademik(): void
+    {
+        $sheet = $this->makeSheet();
+        $student = $this->makeStudent('Abdurrahman Rafi');
+        $row = $this->makeRafiRow($sheet, $student);
+        $row->update(['description' => 'Pemahaman baik.']);
+
+        // Santri tanpa nilai harus dilewati.
+        $sheet->rows()->create(['student_id' => $this->makeStudent('Santri Kosong')->id]);
+
+        $this->assertSame(1, app(ScoreSheetPublisher::class)->publish($sheet->fresh()));
+
+        $card = ReportCard::where('student_id', $student->id)->firstOrFail();
+        $this->assertSame('semester', $card->type);
+        $this->assertSame(self::YEAR, $card->academic_year);
+
+        $grade = Grade::where('report_card_id', $card->id)
+            ->where('subject_id', $this->subject->id)
+            ->firstOrFail();
+
+        $this->assertSame(85, $grade->score);
+        $this->assertSame('Pemahaman baik.', $grade->note);
+    }
+
+    public function test_menyalin_ulang_menimpa_nilai_lama_tanpa_duplikat(): void
+    {
+        $sheet = $this->makeSheet();
+        $student = $this->makeStudent('Abdurrahman Rafi');
+        $this->makeRafiRow($sheet, $student);
+
+        $publisher = app(ScoreSheetPublisher::class);
+        $publisher->publish($sheet->fresh());
+        $publisher->publish($sheet->fresh());
+
+        $this->assertSame(1, ReportCard::where('student_id', $student->id)->count());
+        $this->assertSame(1, Grade::count());
+    }
+
+    public function test_guru_bisa_membuka_menu_olah_nilai(): void
+    {
+        $this->actingAs($this->tutor);
+
+        $this->get('/guru/score-sheets')->assertSuccessful();
+    }
+
+    public function test_halaman_isi_nilai_dan_form_penilaian_tampil(): void
+    {
+        $sheet = $this->makeSheet();
+        $row = $this->makeRafiRow($sheet, $this->makeStudent('Abdurrahman Rafi'));
+
+        $this->actingAs($this->tutor)
+            ->get("/guru/score-sheets/{$sheet->id}/edit")
+            ->assertSuccessful();
+
+        // Form modal "Isi Nilai" berisi ringkasan perhitungan langsung.
+        Livewire::test(RowsRelationManager::class, [
+            'ownerRecord' => $sheet,
+            'pageClass' => EditScoreSheet::class,
+        ])
+            ->mountTableAction('edit', $row)
+            ->assertSuccessful()
+            ->assertSee('Nilai Akhir Akademik');
+    }
+
+    public function test_cetak_pdf_rekap_dan_nilai_rapot(): void
+    {
+        $sheet = $this->makeSheet();
+        $this->makeRafiRow($sheet, $this->makeStudent('Abdurrahman Rafi'));
+
+        foreach (['olah-nilai.rekap', 'olah-nilai.raport'] as $route) {
+            $response = $this->actingAs($this->tutor)->get(route($route, $sheet));
+
+            $response->assertSuccessful();
+            $this->assertSame('application/pdf', $response->headers->get('content-type'));
+        }
+    }
+
+    public function test_guru_lain_tidak_bisa_mencetak_lembar_bukan_miliknya(): void
+    {
+        $sheet = $this->makeSheet();
+
+        $other = User::create([
+            'name' => 'Guru Lain',
+            'email' => 'lain@homeschooling.test',
+            'password' => bcrypt('password'),
+            'role' => 'tutor',
+        ]);
+
+        $this->actingAs($other)->get(route('olah-nilai.rekap', $sheet))->assertForbidden();
+        $this->actingAs($this->tutor)->get(route('olah-nilai.rekap', $sheet))->assertSuccessful();
+    }
+}

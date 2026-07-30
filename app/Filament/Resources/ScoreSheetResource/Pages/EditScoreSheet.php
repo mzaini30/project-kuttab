@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Filament\Resources\ScoreSheetResource\Pages;
+
+use App\Filament\Resources\ScoreSheetResource;
+use App\Models\ScoreSheet;
+use App\Services\ScoreSheetPublisher;
+use Filament\Actions;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\EditRecord;
+
+class EditScoreSheet extends EditRecord
+{
+    protected static string $resource = ScoreSheetResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Actions\Action::make('rekap')
+                ->label('Cetak Rekap')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->url(fn (ScoreSheet $record): string => route('olah-nilai.rekap', $record))
+                ->openUrlInNewTab(),
+            Actions\Action::make('raport')
+                ->label('Cetak Nilai Rapot')
+                ->icon('heroicon-o-document-text')
+                ->color('gray')
+                ->url(fn (ScoreSheet $record): string => route('olah-nilai.raport', $record))
+                ->openUrlInNewTab(),
+            Actions\Action::make('publish')
+                ->label('Salin ke Rapot Akademik')
+                ->icon('heroicon-o-arrow-right-on-rectangle')
+                ->color('warning')
+                ->requiresConfirmation()
+                ->modalDescription('Nilai rapot & deskripsi tiap santri akan ditulis ke rapot semester pada mata pelajaran ini. Nilai yang sudah ada akan ditimpa.')
+                ->action(function (ScoreSheet $record): void {
+                    $count = app(ScoreSheetPublisher::class)->publish($record);
+
+                    Notification::make()
+                        ->title($count > 0
+                            ? "Nilai {$count} santri disalin ke Rapot Akademik."
+                            : 'Belum ada nilai rapot yang bisa disalin.')
+                        ->color($count > 0 ? 'success' : 'warning')
+                        ->send();
+                }),
+            Actions\DeleteAction::make(),
+        ];
+    }
+}

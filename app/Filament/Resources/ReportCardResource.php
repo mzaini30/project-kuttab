@@ -45,6 +45,12 @@ class ReportCardResource extends Resource
                             ->preload()
                             ->required()
                             ->columnSpanFull(),
+                        Forms\Components\Select::make('type')
+                            ->label('Jenis Rapot')
+                            ->options(ReportCard::TYPES)
+                            ->default('semester')
+                            ->required()
+                            ->native(false),
                         Forms\Components\Select::make('semester')
                             ->label('Semester')
                             ->options([1 => 'Ganjil', 2 => 'Genap'])
@@ -77,6 +83,11 @@ class ReportCardResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->weight('medium'),
+                Tables\Columns\TextColumn::make('type')
+                    ->label('Jenis')
+                    ->formatStateUsing(fn (ReportCard $record): string => $record->type_label)
+                    ->badge()
+                    ->color(fn (ReportCard $record): string => $record->type === 'mid' ? 'warning' : 'success'),
                 Tables\Columns\TextColumn::make('semester')
                     ->label('Semester')
                     ->formatStateUsing(fn (ReportCard $record): string => $record->semester_label)
@@ -94,8 +105,17 @@ class ReportCardResource extends Resource
                     ->label('Rata-rata')
                     ->badge()
                     ->color(fn ($state): string => $state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger')),
+                Tables\Columns\TextColumn::make('rank')
+                    ->label('Peringkat')
+                    ->badge()
+                    ->color('warning')
+                    ->formatStateUsing(fn ($state): string => $state ? "ke-{$state}" : '—')
+                    ->sortable(),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('type')
+                    ->label('Jenis Rapot')
+                    ->options(ReportCard::TYPES),
                 Tables\Filters\SelectFilter::make('semester')
                     ->label('Semester')
                     ->options([1 => 'Ganjil', 2 => 'Genap']),
@@ -107,6 +127,14 @@ class ReportCardResource extends Resource
             ->actions([
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('pdf')
+                    ->label('Cetak PDF')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->url(fn (ReportCard $record): string => $record->type === 'mid'
+                        ? route('raport.mid', $record)
+                        : route('raport.akademik', $record))
+                    ->openUrlInNewTab(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

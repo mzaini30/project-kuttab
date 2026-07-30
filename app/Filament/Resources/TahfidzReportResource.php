@@ -103,6 +103,18 @@ class TahfidzReportResource extends Resource
             ->actions([
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('pdf')
+                    ->label('Cetak Rapot')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->url(fn (TahfidzReport $record): string => route('raport.tahfidz', $record))
+                    ->openUrlInNewTab(),
+                Tables\Actions\Action::make('juziyah')
+                    ->label('Form Juziyah')
+                    ->icon('heroicon-o-document-text')
+                    ->color('gray')
+                    ->url(fn (TahfidzReport $record): string => route('raport.juziyah', $record))
+                    ->openUrlInNewTab(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -138,7 +150,7 @@ class TahfidzReportResource extends Resource
                                 Infolists\Components\TextEntry::make('juz')->label('Juz')->badge()->placeholder('—'),
                                 Infolists\Components\TextEntry::make('from_ayah')
                                     ->label('Ayat')
-                                    ->formatStateUsing(fn ($state, $record): string => trim(($record->from_ayah ?? '') . ' - ' . ($record->to_ayah ?? ''), ' -') ?: '—'),
+                                    ->formatStateUsing(fn ($state, $record): string => trim(($record->from_ayah ?? '').' - '.($record->to_ayah ?? ''), ' -') ?: '—'),
                                 Infolists\Components\TextEntry::make('predikat')->label('Predikat')->placeholder('—'),
                                 Infolists\Components\TextEntry::make('murojaah_status')
                                     ->label('Murojaah')

@@ -16,8 +16,21 @@ class TahfidzReport extends Model
         'semester',
         'academic_year',
         'total_juz',
+        'juziyah',
+        'target',
+        'achievement',
+        'status',
         'note',
         'created_by',
+        'quran_coordinator_id',
+        'examiner_id',
+    ];
+
+    /** @var array<string, string> Status capaian target hafalan. */
+    public const STATUSES = [
+        'belum'      => 'Belum Tercapai',
+        'tercapai'   => 'Tercapai',
+        'terlampaui' => 'Terlampaui',
     ];
 
     protected function casts(): array
@@ -37,9 +50,30 @@ class TahfidzReport extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * Koordinator Qur'an penandatangan.
+     */
+    public function coordinator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'quran_coordinator_id');
+    }
+
+    /**
+     * Guru Penguji (Form Juziyah).
+     */
+    public function examiner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'examiner_id');
+    }
+
     public function details(): HasMany
     {
-        return $this->hasMany(TahfidzDetail::class);
+        return $this->hasMany(TahfidzDetail::class)->orderBy('sort_order');
+    }
+
+    public function getStatusLabelAttribute(): ?string
+    {
+        return self::STATUSES[$this->status] ?? null;
     }
 
     public function getSemesterLabelAttribute(): string

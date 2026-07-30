@@ -32,6 +32,9 @@ class ScoreSheet extends Model
         'tutor_id',
         'semester',
         'academic_year',
+        'meeting_dates',
+        'assignment_dates',
+        'quiz_dates',
         'weight_assignment',
         'weight_quiz',
         'weight_mid',
@@ -44,6 +47,9 @@ class ScoreSheet extends Model
 
     protected $casts = [
         'semester' => 'integer',
+        'meeting_dates' => 'array',
+        'assignment_dates' => 'array',
+        'quiz_dates' => 'array',
         'weight_assignment' => 'integer',
         'weight_quiz' => 'integer',
         'weight_mid' => 'integer',
@@ -80,6 +86,34 @@ class ScoreSheet extends Model
     public function getSemesterLabelAttribute(): string
     {
         return $this->semester == 1 ? 'Ganjil' : 'Genap';
+    }
+
+    /**
+     * Tahun ajaran berjalan, mis. "2026/2027".
+     *
+     * Tahun ajaran dianggap dimulai bulan Juli, jadi nilainya ikut bergulir
+     * sendiri tiap tahun tanpa perlu diubah di kode.
+     */
+    public static function currentAcademicYear(): string
+    {
+        $now = now();
+        $start = $now->month >= 7 ? $now->year : $now->year - 1;
+
+        return $start.'/'.($start + 1);
+    }
+
+    /**
+     * Tanggal penilaian ke-$index (0-based) dalam format tanggal Indonesia.
+     */
+    public function dateLabel(string $column, int $index): ?string
+    {
+        $value = ($this->{$column}[$index]['date'] ?? null);
+
+        if (blank($value)) {
+            return null;
+        }
+
+        return \Illuminate\Support\Carbon::parse($value)->translatedFormat('d M Y');
     }
 
     public function getTitleAttribute(): string

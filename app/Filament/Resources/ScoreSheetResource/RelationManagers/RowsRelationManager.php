@@ -41,13 +41,32 @@ class RowsRelationManager extends RelationManager
         ];
     }
 
+    /** Nilai awal tiap aspek sikap harian: terpenuhi. */
+    public const DEFAULT_DAILY_ASPECT = 30;
+
+    /**
+     * Aspek sikap harian. Sudah bernilai 30 sejak pertemuan ditambahkan —
+     * guru tinggal menurunkan bagi santri yang perlu, bukan mengisi satu per satu.
+     */
+    public static function dailyAspect(string $key, string $label): Forms\Components\Select
+    {
+        return Forms\Components\Select::make($key)
+            ->label($label)
+            ->options(self::aspectOptions())
+            ->default(self::DEFAULT_DAILY_ASPECT)
+            ->native(false)
+            ->live();
+    }
+
     public function form(Form $form): Form
     {
         return $form
             ->schema([
                 Forms\Components\Select::make('student_id')
                     ->label('Santri')
-                    ->relationship('student', 'name')
+                    // Hanya santri rombel lembar ini — penambahan massal
+                    // dilakukan lewat tombol "Tarik Santri dari Rombel".
+                    ->options(fn (): array => $this->rombelStudentOptions())
                     ->searchable()
                     ->preload()
                     ->required()
@@ -67,22 +86,15 @@ class RowsRelationManager extends RelationManager
                                     ->defaultItems(0)
                                     ->columns(3)
                                     ->schema([
-                                        Forms\Components\Select::make('d')
-                                            ->label('Kedisiplinan (D)')
-                                            ->options(self::aspectOptions())
-                                            ->native(false)
-                                            ->live(),
-                                        Forms\Components\Select::make('t')
-                                            ->label('Ketertiban (T)')
-                                            ->options(self::aspectOptions())
-                                            ->native(false)
-                                            ->live(),
-                                        Forms\Components\Select::make('a')
-                                            ->label('Keaktifan (A)')
-                                            ->options(self::aspectOptions())
-                                            ->native(false)
-                                            ->live(),
+                                        self::dailyAspect('d', 'Kedisiplinan (D)'),
+                                        self::dailyAspect('t', 'Ketertiban (T)'),
+                                        self::dailyAspect('a', 'Keaktifan (A)'),
                                     ])
+                                    ->columnSpanFull(),
+
+                                Forms\Components\Placeholder::make('tanggal_pertemuan')
+                                    ->label('Tanggal pertemuan')
+                                    ->content(fn (): HtmlString => $this->meetingDateList())
                                     ->columnSpanFull(),
 
                                 Forms\Components\Fieldset::make('Sikap saat Ujian MID')
@@ -322,6 +334,49 @@ class RowsRelationManager extends RelationManager
         $html .= '</div>';
 
         return new HtmlString($html);
+    }
+
+    /**
+     * Santri rombel lembar ini yang belum punya baris nilai.
+     *
+     * @return array<int, string>
+     */
+    protected function rombelStudentOptions(): array
+    {
+        /** @var \App\Models\ScoreSheet $sheet */
+        $sheet = $this->getOwnerRecord();
+        $rombel = $sheet->rombel;
+
+        if (! $rombel) {
+            return [];
+        }
+
+        return $rombel->students()
+            ->whereNotIn('students.id', $sheet->rows()->pluck('student_id'))
+            ->pluck('students.name', 'students.id')
+            ->all();
+    }
+
+    /**
+     * Daftar tanggal pertemuan dari lembar, sebagai acuan saat mengisi sikap.
+     */
+    protected function meetingDateList(): HtmlString
+    {
+        /** @var \App\Models\ScoreSheet $sheet */
+        $sheet = $this->getOwnerRecord();
+        $dates = [];
+
+        foreach (($sheet->meeting_dates ?? []) as $i => $row) {
+            $label = $sheet->dateLabel('meeting_dates', $i);
+            if ($label) {
+                $dates[] = 'Pertemuan '.($i + 1).': '.$label;
+            }
+        }
+
+        return new HtmlString('<span class="text-xs">'.($dates
+            ? e(implode(' · ', $dates))
+            : 'Belum diisi — atur di bagian <b>Tanggal Penilaian</b> pada lembar nilai.')
+            .'</span>');
     }
 
     protected static function nullableNumber(mixed $value): ?float

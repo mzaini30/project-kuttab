@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\ScoreSheetResource\Pages\CreateScoreSheet;
 use App\Filament\Resources\ScoreSheetResource\Pages\EditScoreSheet;
 use App\Filament\Resources\ScoreSheetResource\RelationManagers\RowsRelationManager;
 use App\Models\Campus;
@@ -57,6 +58,25 @@ class ScoreSheetTest extends TestCase
             'grade_level' => 1,
             'status' => 'active',
         ]);
+    }
+
+    /**
+     * @param  array<int, string>  $names
+     */
+    private function makeRombel(array $names): Rombel
+    {
+        $rombel = Rombel::create([
+            'campus_id' => $this->campus->id,
+            'academic_year' => self::YEAR,
+            'level' => 'Awwal',
+            'code' => '1A',
+        ]);
+
+        foreach ($names as $name) {
+            $rombel->students()->attach($this->makeStudent($name)->id);
+        }
+
+        return $rombel;
     }
 
     private function makeSheet(?Rombel $rombel = null): ScoreSheet
@@ -220,6 +240,97 @@ class ScoreSheetTest extends TestCase
             ->mountTableAction('edit', $row)
             ->assertSuccessful()
             ->assertSee('Nilai Akhir Akademik');
+    }
+
+    public function test_membuat_lembar_langsung_menarik_seluruh_santri_rombel(): void
+    {
+        $rombel = $this->makeRombel(['Santri A', 'Santri B', 'Santri C']);
+
+        $this->actingAs($this->tutor);
+
+        Livewire::test(CreateScoreSheet::class)
+            ->fillForm([
+                'subject_id' => $this->subject->id,
+                'rombel_id' => $rombel->id,
+                'semester' => 1,
+                'academic_year' => self::YEAR,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $sheet = ScoreSheet::where('rombel_id', $rombel->id)->firstOrFail();
+
+        // Tanpa memilih santri satu per satu.
+        $this->assertSame(3, $sheet->rows()->count());
+    }
+
+    public function test_menyimpan_lembar_menarik_santri_baru_rombel(): void
+    {
+        $rombel = $this->makeRombel(['Santri A']);
+        $sheet = $this->makeSheet($rombel);
+        $sheet->syncStudentsFromRombel();
+
+        // Santri baru masuk rombel setelah lembar dibuat.
+        $rombel->students()->attach($this->makeStudent('Santri Baru')->id);
+
+        $this->actingAs($this->tutor);
+
+        Livewire::test(EditScoreSheet::class, ['record' => $sheet->getKey()])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(2, $sheet->rows()->count());
+    }
+
+    public function test_tahun_ajaran_default_mengikuti_tahun_ajaran_berjalan(): void
+    {
+        // 30 Juli 2026 berada di tahun ajaran 2026/2027.
+        $this->travelTo(now()->setDate(2026, 7, 30));
+        $this->assertSame('2026/2027', ScoreSheet::currentAcademicYear());
+
+        // Sebelum Juli masih tahun ajaran sebelumnya.
+        $this->travelTo(now()->setDate(2026, 6, 30));
+        $this->assertSame('2025/2026', ScoreSheet::currentAcademicYear());
+
+        $this->travelBack();
+    }
+
+    public function test_aspek_sikap_harian_bernilai_awal_tiga_puluh(): void
+    {
+        // Tiap aspek sudah 30 sejak pertemuan ditambahkan, tanpa guru mengisi.
+        foreach (['d' => 'Kedisiplinan (D)', 't' => 'Ketertiban (T)', 'a' => 'Keaktifan (A)'] as $key => $label) {
+            $this->assertSame(30, RowsRelationManager::dailyAspect($key, $label)->getDefaultState());
+        }
+
+        // Pertemuan dengan nilai default penuh = 90 (30 + 30 + 30).
+        $sheet = $this->makeSheet();
+        $row = $sheet->rows()->create([
+            'student_id' => $this->makeStudent('Santri A')->id,
+            'attitude_meetings' => [array_map(
+                fn (string $key): int => RowsRelationManager::dailyAspect($key, $key)->getDefaultState(),
+                ['d' => 'd', 't' => 't', 'a' => 'a'],
+            )],
+        ]);
+
+        $this->assertSame(90.0, $row->attitude_average);
+    }
+
+    public function test_tanggal_penilaian_tersimpan_dan_tampil_di_rekap(): void
+    {
+        $sheet = $this->makeSheet();
+        $this->makeRafiRow($sheet, $this->makeStudent('Abdurrahman Rafi'));
+
+        $sheet->update([
+            'meeting_dates' => [['date' => '2026-08-03'], ['date' => '2026-08-10']],
+            'assignment_dates' => [['date' => '2026-08-17']],
+        ]);
+
+        $this->assertSame('03 Aug 2026', $sheet->fresh()->dateLabel('meeting_dates', 0));
+        $this->assertNull($sheet->dateLabel('meeting_dates', 5));
+
+        $this->actingAs($this->tutor)
+            ->get(route('olah-nilai.rekap', $sheet))
+            ->assertSuccessful();
     }
 
     public function test_cetak_pdf_rekap_dan_nilai_rapot(): void

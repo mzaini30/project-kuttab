@@ -269,8 +269,9 @@ Menu **Olah Nilai Mapel** adalah versi digital dari berkas Excel *"Olah Nilai Ma
 #### a. Membuat lembar nilai
 
 1. Menu **Olah Nilai Mapel** → **Lembar Nilai Baru**.
-2. Isi **Mata Pelajaran**, **Rombel / Kelas** (tahun ajaran ikut terisi otomatis), dan **Semester**. *Pengampu* terkunci ke akun Anda.
-3. Bagian **Bobot Penilaian** (tertutup) hanya perlu diubah bila format penilaian berbeda dari standar:
+2. Isi **Mata Pelajaran**, **Rombel / Kelas**, dan **Semester**. *Pengampu* terkunci ke akun Anda, dan **Tahun Ajaran** sudah terisi tahun ajaran berjalan (mis. `2026/2027`) — ubah bila perlu.
+3. Bagian **Tanggal Penilaian** (tertutup) untuk mencatat tanggal tiap kolom penilaian: **Tanggal Pertemuan** (sikap harian), **Tanggal Tugas Harian**, dan **Tanggal Ulangan Harian**. Tanggal dipilih sendiri oleh guru, berlaku untuk seluruh santri, dan ikut tercetak di rekap.
+4. Bagian **Bobot Penilaian** (tertutup) hanya perlu diubah bila format penilaian berbeda dari standar:
 
 | Komponen | Bobot Standar |
 |---|---|
@@ -281,15 +282,15 @@ Menu **Olah Nilai Mapel** adalah versi digital dari berkas Excel *"Olah Nilai Ma
 | Porsi Nilai Sikap pada rapot | 55% |
 | Porsi Nilai Akademik pada rapot | 45% |
 
-4. Klik **Create**. Seluruh santri rombel **otomatis ditarik** ke dalam tabel nilai.
+5. Klik **Create**. **Seluruh santri rombel langsung masuk** ke tabel nilai — Anda tidak perlu memilih santri satu per satu.
 
-> Jika ada santri baru masuk rombel setelah lembar dibuat, klik **Tarik Santri dari Rombel** di atas tabel. Santri yang sudah ada tidak akan terduplikasi.
+> Kalau ada santri baru masuk rombel setelah lembar dibuat, cukup buka lembarnya dan klik **Save changes** — santri baru ikut tertarik otomatis. Bisa juga lewat tombol **Tarik Santri dari Rombel** di atas tabel. Santri yang sudah ada tidak akan terduplikasi, dan tombol **Tambah Santri** hanya menawarkan santri dari rombel lembar ini.
 
 #### b. Mengisi nilai
 
 Pada baris santri klik **Isi Nilai**. Form terbagi tiga tab:
 
-**Tab Sikap** — klik **Tambah Pertemuan** untuk tiap pertemuan (maksimal 8), lalu nilai tiga aspek:
+**Tab Sikap** — klik **Tambah Pertemuan** untuk tiap pertemuan (maksimal 8). Ketiga aspek **sudah bernilai 30** begitu pertemuan ditambahkan, jadi Anda hanya perlu *menurunkan* nilai santri yang belum memenuhi — bukan mengisi semuanya satu per satu. Tanggal tiap pertemuan ditampilkan sebagai acuan. Aspeknya:
 
 | Aspek | Penjelasan |
 |---|---|
@@ -298,7 +299,7 @@ Pada baris santri klik **Isi Nilai**. Form terbagi tiga tab:
 | **Keaktifan (A)** | Aktif bertanya & menjawab |
 | **Kejujuran (J)** | *Khusus saat ujian* — mengerjakan secara mandiri |
 
-Tiap aspek dinilai **30** (terpenuhi), **25** (sebagian terpenuhi), atau **20** (belum terpenuhi). Isi juga **Sikap saat Ujian MID** dan **Sikap saat Ujian Semester** (D, T, J).
+Tiap aspek dinilai **30** (terpenuhi), **25** (sebagian terpenuhi), atau **20** (belum terpenuhi). Isi juga **Sikap saat Ujian MID** dan **Sikap saat Ujian Semester** (D, T, J) — dua bagian ini sengaja dibiarkan kosong agar tidak ikut terhitung sebelum ujian benar-benar dinilai.
 
 **Tab Akademik** — **Tambah Tugas** untuk tiap Nilai Tugas Harian (maks. 10), **Tambah Ulangan** untuk Nilai Ulangan Harian (maks. 5), lalu isi **Nilai MID Semester** dan **Nilai Ujian Semester**. Semua bernilai 0–100.
 

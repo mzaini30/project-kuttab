@@ -62,14 +62,15 @@ class ScoreSheetResource extends Resource
                             ->preload()
                             ->required()
                             ->live()
-                            // Tahun ajaran mengikuti rombel yang dipilih.
-                            ->afterStateUpdated(function ($state, Forms\Set $set): void {
+                            // Tahun ajaran hanya diisi dari rombel bila masih kosong,
+                            // agar nilai default / isian guru tidak tertimpa.
+                            ->afterStateUpdated(function ($state, Forms\Get $get, Forms\Set $set): void {
                                 $rombel = $state ? Rombel::find($state) : null;
-                                if ($rombel) {
+                                if ($rombel && blank($get('academic_year'))) {
                                     $set('academic_year', $rombel->academic_year);
                                 }
                             })
-                            ->helperText('Santri akan ditarik otomatis dari rombel ini.'),
+                            ->helperText('Seluruh santri rombel ini otomatis dimasukkan ke lembar nilai.'),
                         Forms\Components\Select::make('semester')
                             ->label('Semester')
                             ->options([1 => 'Ganjil', 2 => 'Genap'])
@@ -78,13 +79,23 @@ class ScoreSheetResource extends Resource
                             ->native(false),
                         Forms\Components\TextInput::make('academic_year')
                             ->label('Tahun Ajaran')
-                            ->placeholder('2025/2026')
+                            ->placeholder(ScoreSheet::currentAcademicYear())
+                            ->default(ScoreSheet::currentAcademicYear())
                             ->required()
                             ->maxLength(20),
                         Forms\Components\Textarea::make('notes')
                             ->label('Catatan')
                             ->rows(2)
                             ->columnSpanFull(),
+                    ]),
+                Forms\Components\Section::make('Tanggal Penilaian')
+                    ->description('Tanggal tiap kolom penilaian, dipilih sendiri oleh guru. Berlaku untuk seluruh santri dan ikut tercetak pada rekap.')
+                    ->collapsed()
+                    ->columns(3)
+                    ->schema([
+                        self::dateRepeater('meeting_dates', 'Tanggal Pertemuan (Sikap Harian)', 'Tambah Pertemuan', ScoreSheet::MAX_ATTITUDE_MEETINGS),
+                        self::dateRepeater('assignment_dates', 'Tanggal Tugas Harian', 'Tambah Tugas', ScoreSheet::MAX_ASSIGNMENTS),
+                        self::dateRepeater('quiz_dates', 'Tanggal Ulangan Harian', 'Tambah Ulangan', ScoreSheet::MAX_QUIZZES),
                     ]),
                 Forms\Components\Section::make('Bobot Penilaian')
                     ->description('Ubah hanya bila format penilaian berbeda dari standar.')
@@ -112,6 +123,24 @@ class ScoreSheetResource extends Resource
                             ->numeric()->suffix('%')->default(45)->required()
                             ->helperText('Porsi akademik pada nilai rapot.'),
                     ]),
+            ]);
+    }
+
+    /**
+     * Repeater tanggal untuk satu kelompok kolom penilaian.
+     */
+    protected static function dateRepeater(string $name, string $label, string $addLabel, int $max): Forms\Components\Repeater
+    {
+        return Forms\Components\Repeater::make($name)
+            ->label($label)
+            ->addActionLabel($addLabel)
+            ->maxItems($max)
+            ->defaultItems(0)
+            ->schema([
+                Forms\Components\DatePicker::make('date')
+                    ->label('Tanggal')
+                    ->native(false)
+                    ->displayFormat('d M Y'),
             ]);
     }
 

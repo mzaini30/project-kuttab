@@ -25,6 +25,25 @@
         <tr><td class="label">Kelas / Rombel</td><td class="colon">:</td><td>{{ $sheet->rombel?->name ?? '-' }}</td></tr>
     </table>
 
+    @php
+        $tglTugas = collect($sheet->assignment_dates ?? [])
+            ->map(fn ($row, $i) => $sheet->dateLabel('assignment_dates', $i))
+            ->filter()->values();
+        $tglUlangan = collect($sheet->quiz_dates ?? [])
+            ->map(fn ($row, $i) => $sheet->dateLabel('quiz_dates', $i))
+            ->filter()->values();
+    @endphp
+    @if ($tglTugas->isNotEmpty() || $tglUlangan->isNotEmpty())
+        <table class="ident">
+            @if ($tglTugas->isNotEmpty())
+                <tr><td class="label">Tanggal Tugas</td><td class="colon">:</td><td>{{ $tglTugas->implode(' · ') }}</td></tr>
+            @endif
+            @if ($tglUlangan->isNotEmpty())
+                <tr><td class="label">Tanggal Ulangan</td><td class="colon">:</td><td>{{ $tglUlangan->implode(' · ') }}</td></tr>
+            @endif
+        </table>
+    @endif
+
     <table class="grid">
         <thead>
             <tr>
@@ -37,7 +56,8 @@
             </tr>
             <tr>
                 @for ($i = 1; $i <= \App\Models\ScoreSheet::MAX_ATTITUDE_MEETINGS; $i++)
-                    <th>{{ $i }}</th>
+                    @php $tgl = $sheet->dateLabel('meeting_dates', $i - 1); @endphp
+                    <th>{{ $i }}@if ($tgl)<br><span style="font-weight: normal; font-size: 7.5px;">{{ $tgl }}</span>@endif</th>
                 @endfor
                 <th>MID</th>
                 <th>Smt</th>

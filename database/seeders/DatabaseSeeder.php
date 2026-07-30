@@ -23,12 +23,14 @@ class DatabaseSeeder extends Seeder
             // Kesiswaan
             StudentSeeder::class,       // 20 santri
             GuardianSeeder::class,      // Ayah & Ibu tiap santri
+            RombelSeeder::class,        // Rombel per kampus & kelas + anggota
 
             // Aktivitas & keuangan
             ScheduleSeeder::class,      // Jadwal + peserta + absensi
             BillSeeder::class,          // Pendaftaran, SPP, agenda
 
-            // Rapot (3 jenis)
+            // Pengolahan nilai & rapot
+            ScoreSheetSeeder::class,    // Lembar Olah Nilai Mapel per rombel
             ReportCardSeeder::class,    // Akademik
             TahsinReportSeeder::class,  // Al-Qur'an Tahsin
             TahfidzReportSeeder::class, // Tahfidz

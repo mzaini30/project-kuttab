@@ -1,9 +1,12 @@
 @php
+    use App\Models\ScoreSheet;
     use App\Support\OlahNilaiPredikat;
 
-    /** @var \App\Models\ScoreSheet $sheet */
+    /** @var ScoreSheet $sheet */
     /** @var \Illuminate\Support\Collection<int, \App\Models\ScoreSheetStudent> $rows */
-    $nilai = fn ($v) => $v === null ? '-' : number_format((float) $v, 2);
+    $pertemuan = ScoreSheet::MAX_ATTITUDE_MEETINGS;
+    $angka = fn ($v, int $desimal = 2) => $v === null ? '' : number_format((float) $v, $desimal, ',', '');
+    $bulat = fn ($v) => $v === null ? '' : (string) (int) round((float) $v);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -11,61 +14,47 @@
     <meta charset="utf-8">
     @include('raport.partials.style')
     <style>
-        @page { margin: 14mm 12mm; }
-        table.grid th, table.grid td { padding: 3px 4px; font-size: 9.5px; }
-        table.grid td.name { width: 150px; }
+        @page { margin: 12mm 10mm; }
+        .kop { text-align: left; margin-bottom: 8px; }
+        .kop .title { font-size: 13px; font-weight: bold; }
+        .kop .period { font-size: 11px; }
+        table.ident td.label { width: 110px; }
+        table.grid th, table.grid td { padding: 3px 4px; font-size: 8.5px; text-align: center; }
+        table.grid td.name { text-align: left; width: 140px; font-size: 9px; }
+        table.grid td.no { width: 20px; }
+        table.grid td.predikat { width: 62px; }
+        .tgl { font-weight: normal; font-size: 6.5px; }
+        table.ket { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9px; }
+        table.ket td { vertical-align: top; padding-right: 16px; }
+        table.ket .h { font-weight: bold; margin-bottom: 2px; }
     </style>
 </head>
 <body>
-    @include('raport.partials.kop', ['title' => 'REKAP NILAI RAPORT', 'report' => $sheet])
-
-    <table class="ident">
-        <tr><td class="label">Mata Pelajaran</td><td class="colon">:</td><td class="bold">{{ $sheet->subject?->name ?? '-' }}</td></tr>
-        <tr><td class="label">Pengampu</td><td class="colon">:</td><td>{{ $sheet->tutor?->name ?? '-' }}</td></tr>
-        <tr><td class="label">Kelas / Rombel</td><td class="colon">:</td><td>{{ $sheet->rombel?->name ?? '-' }}</td></tr>
-    </table>
-
-    @php
-        $tglTugas = collect($sheet->assignment_dates ?? [])
-            ->map(fn ($row, $i) => $sheet->dateLabel('assignment_dates', $i))
-            ->filter()->values();
-        $tglUlangan = collect($sheet->quiz_dates ?? [])
-            ->map(fn ($row, $i) => $sheet->dateLabel('quiz_dates', $i))
-            ->filter()->values();
-    @endphp
-    @if ($tglTugas->isNotEmpty() || $tglUlangan->isNotEmpty())
-        <table class="ident">
-            @if ($tglTugas->isNotEmpty())
-                <tr><td class="label">Tanggal Tugas</td><td class="colon">:</td><td>{{ $tglTugas->implode(' · ') }}</td></tr>
-            @endif
-            @if ($tglUlangan->isNotEmpty())
-                <tr><td class="label">Tanggal Ulangan</td><td class="colon">:</td><td>{{ $tglUlangan->implode(' · ') }}</td></tr>
-            @endif
-        </table>
-    @endif
+    @include('olah-nilai.partials.kop', ['judul' => 'REKAP NILAI RAPORT'])
 
     <table class="grid">
         <thead>
             <tr>
                 <th rowspan="2">NO</th>
                 <th rowspan="2">Nama Santri</th>
-                <th colspan="{{ \App\Models\ScoreSheet::MAX_ATTITUDE_MEETINGS + 3 }}">NILAI SIKAP</th>
+                <th colspan="{{ $pertemuan + 3 }}">NILAI SIKAP</th>
                 <th colspan="4">NILAI AKADEMIK</th>
-                <th rowspan="2">NAK</th>
-                <th rowspan="2">Predikat</th>
+                <th rowspan="2">Nilai Akhir<br>Akademik<br>(NAK)</th>
+                <th rowspan="2">Keterangan</th>
+                <th rowspan="2">NAK<br>Perbaikan</th>
             </tr>
             <tr>
-                @for ($i = 1; $i <= \App\Models\ScoreSheet::MAX_ATTITUDE_MEETINGS; $i++)
-                    @php $tgl = $sheet->dateLabel('meeting_dates', $i - 1); @endphp
-                    <th>{{ $i }}@if ($tgl)<br><span style="font-weight: normal; font-size: 7.5px;">{{ $tgl }}</span>@endif</th>
+                @for ($i = 0; $i < $pertemuan; $i++)
+                    @php $tgl = $sheet->dateLabel('meeting_dates', $i); @endphp
+                    <th>{{ $i + 1 }}@if ($tgl)<br><span class="tgl">{{ $tgl }}</span>@endif</th>
                 @endfor
                 <th>MID</th>
-                <th>Smt</th>
-                <th>Rata</th>
+                <th>Smstr</th>
+                <th>Rata-<br>Rata</th>
                 <th>NTH</th>
                 <th>NUH</th>
                 <th>MID</th>
-                <th>Smt</th>
+                <th>Smstr</th>
             </tr>
         </thead>
         <tbody>
@@ -74,49 +63,57 @@
                 <tr>
                     <td class="no">{{ $i + 1 }}</td>
                     <td class="name">{{ $row->student?->name ?? '-' }}</td>
-                    @for ($m = 0; $m < \App\Models\ScoreSheet::MAX_ATTITUDE_MEETINGS; $m++)
-                        <td class="c">{{ isset($totals[$m]) ? (int) $totals[$m] : '' }}</td>
+
+                    {{-- Sikap: total tiap pertemuan (D+T+A), lalu ujian & rata-rata. --}}
+                    @for ($m = 0; $m < $pertemuan; $m++)
+                        <td>{{ isset($totals[$m]) ? (int) $totals[$m] : '' }}</td>
                     @endfor
-                    <td class="c">{{ $row->attitude_mid_total !== null ? (int) $row->attitude_mid_total : '' }}</td>
-                    <td class="c">{{ $row->attitude_semester_total !== null ? (int) $row->attitude_semester_total : '' }}</td>
-                    <td class="c bold">{{ $nilai($row->attitude_average) }}</td>
-                    <td class="c">{{ $nilai($row->assignment_average) }}</td>
-                    <td class="c">{{ $nilai($row->quiz_average) }}</td>
-                    <td class="c">{{ $nilai($row->mid_score) }}</td>
-                    <td class="c">{{ $nilai($row->semester_score) }}</td>
-                    <td class="c bold">{{ $nilai($row->academic_final) }}</td>
-                    <td class="c">{{ $row->academic_predikat ?? '-' }}</td>
+                    <td>{{ $bulat($row->attitude_mid_total) }}</td>
+                    <td>{{ $bulat($row->attitude_semester_total) }}</td>
+                    <td class="bold">{{ $angka($row->attitude_average) }}</td>
+
+                    <td>{{ $angka($row->assignment_average) }}</td>
+                    <td>{{ $angka($row->quiz_average) }}</td>
+                    <td>{{ $bulat($row->mid_score) }}</td>
+                    <td>{{ $bulat($row->semester_score) }}</td>
+
+                    <td class="bold">{{ $angka($row->academic_computed) }}</td>
+                    <td class="predikat">{{ OlahNilaiPredikat::labelFor($row->academic_computed) ?? '' }}</td>
+                    {{-- Kolom perbaikan hanya terisi bila guru memang mengoreksi. --}}
+                    <td>{{ $angka($row->academic_override, 1) }}</td>
                 </tr>
             @empty
-                <tr><td colspan="{{ \App\Models\ScoreSheet::MAX_ATTITUDE_MEETINGS + 9 }}" class="c">Belum ada santri pada lembar ini.</td></tr>
+                <tr><td colspan="{{ $pertemuan + 11 }}">Belum ada santri pada lembar ini.</td></tr>
             @endforelse
         </tbody>
     </table>
 
-    <table style="width: 100%; margin-top: 10px; border-collapse: collapse;">
+    <table class="ket">
         <tr>
-            <td style="width: 45%; vertical-align: top; padding-right: 12px;">
-                <div class="bold" style="margin-bottom: 4px;">Keterangan Interval Nilai Akademik</div>
+            <td style="width: 34%;">
+                <div class="h">Nilai Sikap</div>
+                Rata-rata nilai harian, nilai saat MID, dan nilai saat semester.
+                Tiap pertemuan = D + T + A; saat ujian A diganti J.
+            </td>
+            <td style="width: 33%;">
+                <div class="h">Nilai Akhir Akademik (NAK)</div>
+                Tugas Harian {{ $sheet->weight_assignment }}% +
+                Ulangan Harian {{ $sheet->weight_quiz }}% +
+                MID {{ $sheet->weight_mid }}% +
+                Semester {{ $sheet->weight_semester }}%
+                <div style="margin-top: 5px;">
+                    Kolom <span class="bold">NAK Perbaikan</span> dipakai bila nilai akademik dikoreksi;
+                    nilai itulah yang dipakai pada rapot.
+                </div>
+            </td>
+            <td style="width: 33%;">
+                <div class="h">Keterangan Interval Nilai Akademik</div>
                 <table class="legend">
                     <tr><th>Interval</th><th>Predikat</th></tr>
                     @foreach (OlahNilaiPredikat::legend() as $range => $label)
                         <tr><td class="center">{{ $range }}</td><td>{{ $label }}</td></tr>
                     @endforeach
                 </table>
-            </td>
-            <td style="width: 55%; vertical-align: top;">
-                <div class="box" style="margin-top: 0;">
-                    <div class="h">Bobot Perhitungan</div>
-                    <div>
-                        Nilai Akhir Akademik (NAK) = Tugas Harian {{ $sheet->weight_assignment }}%
-                        + Ulangan Harian {{ $sheet->weight_quiz }}%
-                        + MID {{ $sheet->weight_mid }}%
-                        + Semester {{ $sheet->weight_semester }}%.<br>
-                        Nilai Rapot = Rata-rata Sikap {{ $sheet->weight_attitude }}% + NAK {{ $sheet->weight_academic }}%.<br>
-                        Nilai sikap tiap pertemuan = Kedisiplinan + Ketertiban + Keaktifan (tiap aspek 20/25/30);
-                        saat ujian Keaktifan diganti Kejujuran.
-                    </div>
-                </div>
             </td>
         </tr>
     </table>

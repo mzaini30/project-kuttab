@@ -67,15 +67,22 @@
     @endforelse
 
     @if ($rows->isNotEmpty())
-        <div class="mt-5 grid grid-cols-2 gap-3">
-            <a href="{{ route('olah-nilai.rekap', $sheet) }}" target="_blank"
-               class="rounded-xl bg-white px-4 py-3 text-center text-sm font-semibold text-slate-700 shadow-sm">
-                Cetak Rekap
-            </a>
-            <a href="{{ route('olah-nilai.raport', $sheet) }}" target="_blank"
-               class="rounded-xl bg-kuttab-600 px-4 py-3 text-center text-sm font-semibold text-white shadow-sm">
-                Cetak Nilai Rapot
-            </a>
+        <h2 class="mb-2 mt-6 px-1 text-sm font-semibold uppercase tracking-wide text-slate-500">Cetak</h2>
+        <div class="overflow-hidden rounded-2xl bg-white shadow-sm">
+            @foreach ([
+                ['Daftar Nilai Sikap', route('olah-nilai.sikap', $sheet)],
+                ['Daftar Nilai Akademik', route('olah-nilai.akademik', $sheet)],
+                ['Rekap Nilai', route('olah-nilai.rekap', $sheet)],
+                ['Nilai Rapot', route('olah-nilai.raport', $sheet)],
+            ] as [$label, $url])
+                <a href="{{ $url }}" target="_blank"
+                   class="flex items-center justify-between border-b border-slate-100 px-4 py-3.5 text-sm font-medium text-slate-700 last:border-b-0 active:bg-slate-50">
+                    {{ $label }}
+                    <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                    </svg>
+                </a>
+            @endforeach
         </div>
         <p class="mt-3 px-1 text-xs text-slate-400">
             Nilai rapot = rata-rata sikap {{ $sheet->weight_attitude }}% + NAK {{ $sheet->weight_academic }}%.

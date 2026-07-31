@@ -12,18 +12,16 @@
     <meta charset="utf-8">
     @include('raport.partials.style')
     <style>
+        .kop { text-align: left; margin-bottom: 8px; }
+        .kop .title { font-size: 13px; font-weight: bold; }
+        .kop .period { font-size: 11px; }
+        table.ident td.label { width: 110px; }
         table.grid td.desc { font-size: 10px; }
         table.grid td.name { width: 150px; }
     </style>
 </head>
 <body>
-    @include('raport.partials.kop', ['title' => 'NILAI RAPORT', 'report' => $sheet])
-
-    <table class="ident">
-        <tr><td class="label">Mata Pelajaran</td><td class="colon">:</td><td class="bold">{{ $sheet->subject?->name ?? '-' }}</td></tr>
-        <tr><td class="label">Pengampu</td><td class="colon">:</td><td>{{ $sheet->tutor?->name ?? '-' }}</td></tr>
-        <tr><td class="label">Kelas / Rombel</td><td class="colon">:</td><td>{{ $sheet->rombel?->name ?? '-' }}</td></tr>
-    </table>
+    @include('olah-nilai.partials.kop', ['judul' => 'NILAI RAPORT'])
 
     <table class="grid">
         <thead>

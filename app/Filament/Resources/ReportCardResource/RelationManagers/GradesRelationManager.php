@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ReportCardResource\RelationManagers;
 
+use App\Models\Grade;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -39,7 +40,9 @@ class GradesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('subject.name')
+            // recordTitleAttribute tidak bisa menembus relasi ('subject.name'),
+            // jadi judul modal diambil langsung dari relasinya.
+            ->recordTitle(fn (Grade $record): string => $record->subject?->name ?? 'Nilai')
             ->columns([
                 Tables\Columns\TextColumn::make('subject.name')
                     ->label('Mata Pelajaran')

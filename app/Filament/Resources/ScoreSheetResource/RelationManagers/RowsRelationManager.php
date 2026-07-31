@@ -66,7 +66,7 @@ class RowsRelationManager extends RelationManager
                     ->label('Santri')
                     // Hanya santri rombel lembar ini — penambahan massal
                     // dilakukan lewat tombol "Tarik Santri dari Rombel".
-                    ->options(fn (): array => $this->rombelStudentOptions())
+                    ->options(fn (?ScoreSheetStudent $record): array => $this->studentOptions($record))
                     ->searchable()
                     ->preload()
                     ->required()
@@ -210,7 +210,9 @@ class RowsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('student.name')
+            // Judul modal memakai nama santri. recordTitleAttribute tidak bisa
+            // menembus relasi ('student.name'), hasilnya kosong.
+            ->recordTitle(fn (ScoreSheetStudent $record): string => $record->student?->name ?? 'Santri')
             ->columns([
                 Tables\Columns\TextColumn::make('student.name')
                     ->label('Nama Santri')
@@ -337,24 +339,38 @@ class RowsRelationManager extends RelationManager
     }
 
     /**
-     * Santri rombel lembar ini yang belum punya baris nilai.
+     * Pilihan santri untuk kolom "Santri".
+     *
+     * Saat menambah: santri rombel yang belum punya baris nilai.
+     * Saat mengubah: santri baris itu sendiri wajib ikut, sebab tanpa opsi yang
+     * cocok Filament hanya menampilkan angka ID, bukan namanya.
      *
      * @return array<int, string>
      */
-    protected function rombelStudentOptions(): array
+    public function studentOptions(?ScoreSheetStudent $record = null): array
     {
         /** @var \App\Models\ScoreSheet $sheet */
         $sheet = $this->getOwnerRecord();
-        $rombel = $sheet->rombel;
 
-        if (! $rombel) {
-            return [];
+        $options = [];
+
+        if ($rombel = $sheet->rombel) {
+            $taken = $sheet->rows()
+                ->when($record?->exists, fn ($q) => $q->whereKeyNot($record->getKey()))
+                ->pluck('student_id');
+
+            $options = $rombel->students()
+                ->whereNotIn('students.id', $taken)
+                ->pluck('students.name', 'students.id')
+                ->all();
         }
 
-        return $rombel->students()
-            ->whereNotIn('students.id', $sheet->rows()->pluck('student_id'))
-            ->pluck('students.name', 'students.id')
-            ->all();
+        // Santri baris ini selalu ada, termasuk bila ia sudah keluar dari rombel.
+        if ($record?->student) {
+            $options[$record->student_id] = $record->student->name;
+        }
+
+        return $options;
     }
 
     /**

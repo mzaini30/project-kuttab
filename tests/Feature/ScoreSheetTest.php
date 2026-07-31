@@ -315,6 +315,37 @@ class ScoreSheetTest extends TestCase
         $this->assertSame(90.0, $row->attitude_average);
     }
 
+    public function test_form_edit_nilai_menampilkan_nama_santri_bukan_nomor(): void
+    {
+        $rombel = $this->makeRombel(['Santri A', 'Santri B']);
+        $sheet = $this->makeSheet($rombel);
+        $sheet->syncStudentsFromRombel();
+
+        $row = $sheet->rows()->with('student')->firstOrFail();
+
+        $manager = Livewire::actingAs($this->tutor)
+            ->test(RowsRelationManager::class, [
+                'ownerRecord' => $sheet,
+                'pageClass' => EditScoreSheet::class,
+            ])
+            ->instance();
+
+        // Saat mengubah, santri baris itu wajib ada di daftar pilihan —
+        // tanpa itu Filament hanya menampilkan angka ID.
+        $options = $manager->studentOptions($row);
+        $this->assertArrayHasKey($row->student_id, $options);
+        $this->assertSame($row->student->name, $options[$row->student_id]);
+
+        // Saat menambah, santri yang sudah punya baris tidak ditawarkan lagi.
+        $this->assertArrayNotHasKey($row->student_id, $manager->studentOptions());
+
+        // Judul modal juga memakai nama, bukan label umum.
+        $this->assertSame(
+            $row->student->name,
+            $manager->getTable()->getRecordTitle($row),
+        );
+    }
+
     public function test_tanggal_penilaian_tersimpan_dan_tampil_di_rekap(): void
     {
         $sheet = $this->makeSheet();

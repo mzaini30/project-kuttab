@@ -35,9 +35,11 @@ class GuruPanelProvider extends PanelProvider
             ->path('guru')
             ->login()
             ->brandName('Portal Guru')
-            ->brandLogo(asset('logo.jpg'))
-            ->brandLogoHeight('2.25rem')
-            ->favicon(asset('logo.jpg'), 'image/jpeg')
+            ->brandLogo(asset('logo.png'))
+            // Varian teks terang agar wordmark tetap terbaca di mode gelap.
+            ->darkModeBrandLogo(asset('logo-dark.png'))
+            ->brandLogoHeight('3rem')
+            ->favicon(asset('favicon.png'), 'image/png')
             ->colors([
                 'primary' => Color::Emerald,
                 'gray' => Color::Slate,

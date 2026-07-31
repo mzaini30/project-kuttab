@@ -34,9 +34,11 @@ class OrtuPanelProvider extends PanelProvider
             ->path('ortu')
             ->login()
             ->brandName('Portal Orang Tua')
-            ->brandLogo(asset('logo.jpg'))
-            ->brandLogoHeight('2.25rem')
-            ->favicon(asset('logo.jpg'), 'image/jpeg')
+            ->brandLogo(asset('logo.png'))
+            // Varian teks terang agar wordmark tetap terbaca di mode gelap.
+            ->darkModeBrandLogo(asset('logo-dark.png'))
+            ->brandLogoHeight('3rem')
+            ->favicon(asset('favicon.png'), 'image/png')
             ->colors([
                 'primary' => Color::Amber,
                 'gray' => Color::Slate,

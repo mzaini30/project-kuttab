@@ -15,9 +15,13 @@ RUN npm run build
 FROM php:8.2-apache
 
 # Dependency sistem + ekstensi PHP yang dibutuhkan Laravel & DB
+# GD wajib ada: dompdf memakainya untuk menyisipkan gambar PNG (logo pada kop
+# rapot & sampul panduan). Tanpa GD seluruh cetakan ber-logo gagal 500.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip libzip-dev libonig-dev libpq-dev libicu-dev \
-    && docker-php-ext-install pdo_mysql pdo_pgsql mbstring zip bcmath intl \
+        libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo_mysql pdo_pgsql mbstring zip bcmath intl gd \
     && rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker.* \
     && a2enmod mpm_prefork rewrite headers \
     && rm -rf /var/lib/apt/lists/*

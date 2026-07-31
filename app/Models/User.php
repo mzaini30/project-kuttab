@@ -121,6 +121,15 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === 'student';
     }
 
+    /**
+     * Aplikasi mobile (/m) dipakai guru untuk mengisi nilai di kelas.
+     * Super admin ikut diberi akses agar bisa memeriksa tampilannya.
+     */
+    public function canUseMobileApp(): bool
+    {
+        return $this->isTutor() || $this->isSuperAdmin();
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Scoping Helpers

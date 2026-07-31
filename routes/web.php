@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Mobile\AuthController as MobileAuthController;
+use App\Http\Controllers\Mobile\DashboardController as MobileDashboardController;
+use App\Http\Controllers\Mobile\ScoreController as MobileScoreController;
 use App\Http\Controllers\QuranReportPdfController;
 use App\Http\Controllers\ReportCardPdfController;
 use App\Http\Controllers\ScoreSheetPdfController;
@@ -28,6 +31,38 @@ Route::get('/panduan', function () {
         ->setPaper('a4', 'portrait')
         ->stream('panduan-penggunaan-homeschooling.pdf');
 })->name('panduan');
+
+/*
+|--------------------------------------------------------------------------
+| Aplikasi mobile guru (/m) — dipasang sebagai PWA
+|--------------------------------------------------------------------------
+| Pengisian nilai berorientasi per pertemuan, dirancang untuk layar ponsel.
+*/
+Route::prefix('m')->name('m.')->group(function () {
+    Route::get('/login', [MobileAuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [MobileAuthController::class, 'login'])->middleware('throttle:6,1');
+
+    Route::middleware(['auth', 'mobile'])->group(function () {
+        Route::post('/logout', [MobileAuthController::class, 'logout'])->name('logout');
+
+        Route::get('/', [MobileDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/santri', [MobileDashboardController::class, 'students'])->name('santri');
+        Route::get('/profil', [MobileDashboardController::class, 'profile'])->name('profil');
+
+        Route::prefix('lembar/{sheet}')->group(function () {
+            Route::get('/sikap', [MobileScoreController::class, 'sikap'])->name('sikap');
+            Route::post('/sikap', [MobileScoreController::class, 'simpanSikap'])->name('sikap.simpan');
+
+            Route::get('/akademik/{jenis}', [MobileScoreController::class, 'akademik'])->name('akademik');
+            Route::post('/akademik/{jenis}', [MobileScoreController::class, 'simpanAkademik'])->name('akademik.simpan');
+
+            Route::get('/ujian/{jenis}', [MobileScoreController::class, 'ujian'])->name('ujian');
+            Route::post('/ujian/{jenis}', [MobileScoreController::class, 'simpanUjian'])->name('ujian.simpan');
+
+            Route::get('/rekap', [MobileScoreController::class, 'rekap'])->name('rekap');
+        });
+    });
+});
 
 // Cetak rapot (PDF). Dilindungi auth + otorisasi per peran di controller.
 Route::middleware('auth')->group(function () {

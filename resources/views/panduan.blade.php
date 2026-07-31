@@ -18,7 +18,7 @@
 
     /* ---- Cover ---- */
     .cover { text-align: center; padding-top: 120px; page-break-after: always; }
-    .cover img { height: 90px; width: 90px; object-fit: cover; border-radius: 8px; margin-bottom: 18px; }
+    .cover img { height: 96px; margin-bottom: 18px; }
     .cover .app { font-size: 15px; letter-spacing: 1px; color: #6b7280; text-transform: uppercase; margin-bottom: 10px; }
     .cover .title { font-size: 30px; font-weight: bold; color: #312e81; line-height: 1.25; }
     .cover .subtitle { font-size: 13px; color: #4b5563; margin-top: 14px; }
@@ -57,8 +57,8 @@
 
 {{-- ============ COVER ============ --}}
 <div class="cover">
-    @if (is_file(public_path('logo.jpg')))
-        <img src="{{ public_path('logo.jpg') }}" alt="Logo">
+    @if (is_file(public_path('logo.png')))
+        <img src="{{ public_path('logo.png') }}" alt="Logo">
     @endif
     <div class="app">Sistem Homeschooling &mdash; Kuttab Baitul Izzah</div>
     <div class="title">Panduan Penggunaan<br>Aplikasi</div>

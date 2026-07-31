@@ -1,0 +1,33 @@
+{
+    "name": "E-Rapot Guru — Kuttab Baitul Izzah",
+    "short_name": "E-Rapot Guru",
+    "description": "Pengisian nilai sikap dan akademik santri langsung dari ponsel guru.",
+    "lang": "id",
+    "dir": "ltr",
+    "start_url": "/m",
+    "scope": "/m",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#f6f4ef",
+    "theme_color": "#126745",
+    "icons": [
+        {
+            "src": "/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

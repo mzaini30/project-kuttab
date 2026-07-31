@@ -1,0 +1,314 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Campus;
+use App\Models\Rombel;
+use App\Models\ScoreSheet;
+use App\Models\ScoreSheetStudent;
+use App\Models\Student;
+use App\Models\Subject;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Aplikasi mobile guru (/m) — pengisian nilai berorientasi per pertemuan.
+ */
+class MobileAppTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const YEAR = '2026/2027';
+
+    private Campus $campus;
+
+    private Subject $subject;
+
+    private User $tutor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->campus = Campus::create(['name' => 'Kampus Kahoi']);
+        $this->subject = Subject::create(['name' => 'Kisah']);
+        $this->tutor = User::factory()->create(['role' => 'tutor']);
+    }
+
+    private int $rombelKe = 0;
+
+    private function makeSheet(int $jumlahSantri = 2, ?User $tutor = null): ScoreSheet
+    {
+        // Kode rombel unik per kampus + tahun ajaran.
+        $rombel = Rombel::create([
+            'campus_id' => $this->campus->id,
+            'academic_year' => self::YEAR,
+            'level' => 'Awwal',
+            'code' => '1'.chr(65 + $this->rombelKe++),
+        ]);
+
+        $sheet = ScoreSheet::create([
+            'rombel_id' => $rombel->id,
+            'subject_id' => $this->subject->id,
+            'tutor_id' => ($tutor ?? $this->tutor)->id,
+            'semester' => 1,
+            'academic_year' => self::YEAR,
+        ]);
+
+        foreach (range(1, $jumlahSantri) as $i) {
+            $student = Student::create([
+                'campus_id' => $this->campus->id,
+                'name' => "Santri {$i}",
+                'gender' => 'L',
+                'grade_level' => 1,
+                'status' => 'active',
+            ]);
+            $rombel->students()->attach($student->id);
+            $sheet->rows()->create(['student_id' => $student->id]);
+        }
+
+        return $sheet->refresh();
+    }
+
+    // ------------------------------------------------------------------ AUTH
+
+    public function test_tamu_diarahkan_ke_login_mobile_bukan_login_admin(): void
+    {
+        $this->get('/m')->assertRedirect(route('m.login'));
+    }
+
+    public function test_guru_bisa_masuk_lewat_login_mobile(): void
+    {
+        $this->post(route('m.login'), [
+            'email' => $this->tutor->email,
+            'password' => 'password',
+        ])->assertRedirect(route('m.dashboard'));
+
+        $this->assertAuthenticatedAs($this->tutor);
+    }
+
+    public function test_orang_tua_ditolak_masuk_aplikasi_guru(): void
+    {
+        $parent = User::factory()->create(['role' => 'parent']);
+
+        $this->post(route('m.login'), [
+            'email' => $parent->email,
+            'password' => 'password',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_orang_tua_yang_sudah_login_tidak_bisa_membuka_aplikasi_guru(): void
+    {
+        $parent = User::factory()->create(['role' => 'parent']);
+
+        $this->actingAs($parent)->get('/m')->assertRedirect(route('m.login'));
+    }
+
+    // --------------------------------------------------------------- HALAMAN
+
+    public function test_dashboard_menampilkan_lembar_milik_guru_saja(): void
+    {
+        $milikSaya = $this->makeSheet();
+        $milikOrangLain = $this->makeSheet(1, User::factory()->create(['role' => 'tutor']));
+
+        $this->actingAs($this->tutor)
+            ->get('/m')
+            ->assertSuccessful()
+            ->assertSee('Kisah')
+            ->assertSee(route('m.sikap', $milikSaya), escape: false)
+            ->assertDontSee(route('m.sikap', $milikOrangLain), escape: false);
+    }
+
+    public function test_guru_tidak_bisa_membuka_lembar_guru_lain(): void
+    {
+        $lembarOrangLain = $this->makeSheet(1, User::factory()->create(['role' => 'tutor']));
+
+        $this->actingAs($this->tutor)
+            ->get(route('m.sikap', $lembarOrangLain))
+            ->assertForbidden();
+    }
+
+    public function test_seluruh_layar_utama_tampil(): void
+    {
+        $sheet = $this->makeSheet();
+
+        $this->actingAs($this->tutor);
+
+        foreach ([
+            route('m.sikap', $sheet),
+            route('m.akademik', [$sheet, 'assignments']),
+            route('m.akademik', [$sheet, 'quizzes']),
+            route('m.ujian', [$sheet, 'mid']),
+            route('m.ujian', [$sheet, 'semester']),
+            route('m.rekap', $sheet),
+            route('m.santri'),
+            route('m.profil'),
+        ] as $url) {
+            $this->get($url)->assertSuccessful();
+        }
+    }
+
+    public function test_jenis_penilaian_tidak_dikenal_menghasilkan_404(): void
+    {
+        $sheet = $this->makeSheet(1);
+
+        $this->actingAs($this->tutor)
+            ->get(route('m.akademik', [$sheet, 'entahapa']))
+            ->assertNotFound();
+    }
+
+    // ---------------------------------------------------------- SIMPAN NILAI
+
+    public function test_menyimpan_nilai_sikap_satu_pertemuan_untuk_sekelas(): void
+    {
+        $sheet = $this->makeSheet(2);
+        [$a, $b] = $sheet->rows;
+
+        $this->actingAs($this->tutor)
+            ->post(route('m.sikap.simpan', $sheet), [
+                'index' => 2,
+                'nilai' => [
+                    $a->id => ['d' => 30, 't' => 25, 'a' => 20],
+                    $b->id => ['d' => 30, 't' => 30, 'a' => 30],
+                ],
+            ])
+            ->assertRedirect();
+
+        // Nilai masuk di pertemuan ke-3 (indeks 2), bukan menimpa yang lain.
+        $this->assertSame(['d' => 30, 't' => 25, 'a' => 20], $a->fresh()->meetingAspects(2));
+        $this->assertSame(75.0, $a->fresh()->attitude_average);
+        $this->assertSame(90.0, $b->fresh()->attitude_average);
+    }
+
+    public function test_mengisi_pertemuan_lain_tidak_menghapus_pertemuan_sebelumnya(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor);
+
+        $this->post(route('m.sikap.simpan', $sheet), [
+            'index' => 0,
+            'nilai' => [$row->id => ['d' => 30, 't' => 30, 'a' => 30]],
+        ]);
+
+        $this->post(route('m.sikap.simpan', $sheet), [
+            'index' => 1,
+            'nilai' => [$row->id => ['d' => 20, 't' => 20, 'a' => 20]],
+        ]);
+
+        $row->refresh();
+        $this->assertSame(['d' => 30, 't' => 30, 'a' => 30], $row->meetingAspects(0));
+        $this->assertSame(['d' => 20, 't' => 20, 'a' => 20], $row->meetingAspects(1));
+        $this->assertSame(75.0, $row->attitude_average);
+    }
+
+    public function test_menyimpan_nilai_tugas_dan_ulangan(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor);
+
+        $this->post(route('m.akademik.simpan', [$sheet, 'assignments']), [
+            'index' => 0,
+            'nilai' => [$row->id => 90],
+        ])->assertRedirect();
+
+        $this->post(route('m.akademik.simpan', [$sheet, 'quizzes']), [
+            'index' => 1,
+            'nilai' => [$row->id => 80],
+        ])->assertRedirect();
+
+        $row->refresh();
+        $this->assertSame(90.0, $row->scoreAt('assignments', 0));
+        $this->assertSame(80.0, $row->scoreAt('quizzes', 1));
+        $this->assertSame(90.0, $row->assignment_average);
+    }
+
+    public function test_menyimpan_nilai_mid_dan_semester(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor);
+
+        $this->post(route('m.ujian.simpan', [$sheet, 'mid']), ['nilai' => [$row->id => 95]]);
+        $this->post(route('m.ujian.simpan', [$sheet, 'semester']), ['nilai' => [$row->id => 93]]);
+
+        $row->refresh();
+        $this->assertSame(95.0, $row->mid_score);
+        $this->assertSame(93.0, $row->semester_score);
+    }
+
+    public function test_nilai_kosong_menghapus_isian_sebelumnya(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+        $row->update(['mid_score' => 80]);
+
+        $this->actingAs($this->tutor)
+            ->post(route('m.ujian.simpan', [$sheet, 'mid']), ['nilai' => [$row->id => null]]);
+
+        $this->assertNull($row->fresh()->mid_score);
+    }
+
+    public function test_nilai_sikap_di_luar_pilihan_ditolak(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor)
+            ->post(route('m.sikap.simpan', $sheet), [
+                'index' => 0,
+                'nilai' => [$row->id => ['d' => 27, 't' => 30, 'a' => 30]],
+            ])
+            ->assertSessionHasErrors('nilai.'.$row->id.'.d');
+
+        $this->assertNull($row->fresh()->attitude_average);
+    }
+
+    public function test_nilai_akademik_di_atas_seratus_ditolak(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor)
+            ->post(route('m.akademik.simpan', [$sheet, 'assignments']), [
+                'index' => 0,
+                'nilai' => [$row->id => 120],
+            ])
+            ->assertSessionHasErrors('nilai.'.$row->id);
+    }
+
+    public function test_guru_lain_tidak_bisa_menyimpan_ke_lembar_bukan_miliknya(): void
+    {
+        $lembarOrangLain = $this->makeSheet(1, User::factory()->create(['role' => 'tutor']));
+        $row = $lembarOrangLain->rows->first();
+
+        $this->actingAs($this->tutor)
+            ->post(route('m.sikap.simpan', $lembarOrangLain), [
+                'index' => 0,
+                'nilai' => [$row->id => ['d' => 30, 't' => 30, 'a' => 30]],
+            ])
+            ->assertForbidden();
+    }
+
+    // ------------------------------------------------------------------- PWA
+
+    public function test_berkas_pwa_tersedia(): void
+    {
+        foreach (['/manifest.webmanifest', '/sw.js', '/offline.html', '/icon-192.png', '/icon-512.png'] as $path) {
+            $this->assertFileExists(public_path(ltrim($path, '/')), "Berkas PWA hilang: {$path}");
+        }
+
+        $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true);
+
+        $this->assertSame('standalone', $manifest['display']);
+        $this->assertSame('/m', $manifest['start_url']);
+        $this->assertContains('maskable', array_column($manifest['icons'], 'purpose'));
+    }
+}

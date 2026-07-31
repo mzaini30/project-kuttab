@@ -1,4 +1,17 @@
 # ===== Sistem Homeschooling - image produksi (Laravel + Apache) =====
+
+# --- Tahap 1: build aset front-end (Vite) ---
+# public/build tidak ikut di-commit (.gitignore), jadi harus dibangun di sini.
+# Tanpa tahap ini, @vite pada aplikasi mobile /m akan gagal di produksi.
+FROM node:20-alpine AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY vite.config.js tailwind.config.js postcss.config.js ./
+COPY resources ./resources
+RUN npm run build
+
+# --- Tahap 2: image aplikasi ---
 FROM php:8.2-apache
 
 # Dependency sistem + ekstensi PHP yang dibutuhkan Laravel & DB
@@ -25,6 +38,8 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 
 # Salin seluruh source lalu selesaikan autoloader
 COPY . .
+# Aset hasil build dari tahap sebelumnya (public/build/manifest.json + bundel).
+COPY --from=assets /app/public/build ./public/build
 RUN composer dump-autoload --optimize --no-dev \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache

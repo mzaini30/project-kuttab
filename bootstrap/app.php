@@ -26,12 +26,21 @@ return Application::configure(basePath: dirname(__DIR__))
         // Arahkan tamu pada route web non-API ke halaman login admin agar
         // middleware `auth` tidak melempar RouteNotFoundException (500).
         $middleware->redirectGuestsTo(function (Request $request) {
-            if (! $request->is('api/*') && ! $request->expectsJson()) {
-                return route('filament.admin.auth.login');
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return null;
             }
 
-            return null;
+            // Aplikasi mobile punya halaman login sendiri.
+            if ($request->is('m') || $request->is('m/*')) {
+                return route('m.login');
+            }
+
+            return route('filament.admin.auth.login');
         });
+
+        $middleware->alias([
+            'mobile' => \App\Http\Middleware\EnsureMobileUser::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Pastikan seluruh error pada route API dikembalikan sebagai JSON standar.

@@ -1,0 +1,215 @@
+<?php
+
+namespace App\Http\Controllers\Mobile;
+
+use App\Http\Controllers\Controller;
+use App\Models\ScoreSheet;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Pengisian nilai berorientasi PER PERTEMUAN: guru memilih pertemuan, lalu
+ * mengisi satu nilai untuk seluruh santri sekelas dalam satu layar.
+ *
+ * Ini kebalikan dari portal web yang berorientasi per santri — dan jauh lebih
+ * cepat dipakai di ponsel sesaat setelah mengajar.
+ */
+class ScoreController extends Controller
+{
+    /** Kolom akademik yang boleh diisi lewat aplikasi mobile. */
+    private const ACADEMIC = [
+        'assignments' => ['label' => 'Tugas Harian', 'max' => ScoreSheet::MAX_ASSIGNMENTS],
+        'quizzes' => ['label' => 'Ulangan Harian', 'max' => ScoreSheet::MAX_QUIZZES],
+    ];
+
+    // ------------------------------------------------------------------ SIKAP
+
+    public function sikap(ScoreSheet $sheet, Request $request): View
+    {
+        $this->authorizeSheet($sheet);
+
+        $index = $this->boundedIndex($request, ScoreSheet::MAX_ATTITUDE_MEETINGS);
+
+        return view('mobile.sikap', [
+            'sheet' => $sheet,
+            'rows' => $this->rows($sheet),
+            'index' => $index,
+            'max' => ScoreSheet::MAX_ATTITUDE_MEETINGS,
+            'tanggal' => $sheet->dateLabel('meeting_dates', $index),
+            'aspek' => ['d' => 'Kedisiplinan', 't' => 'Ketertiban', 'a' => 'Keaktifan'],
+            'pilihan' => ScoreSheet::ASPECT_SCORES,
+        ]);
+    }
+
+    public function simpanSikap(ScoreSheet $sheet, Request $request): RedirectResponse
+    {
+        $this->authorizeSheet($sheet);
+
+        $data = $request->validate([
+            'index' => ['required', 'integer', 'min:0', 'max:'.(ScoreSheet::MAX_ATTITUDE_MEETINGS - 1)],
+            'nilai' => ['array'],
+            'nilai.*.d' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
+            'nilai.*.t' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
+            'nilai.*.a' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
+        ]);
+
+        foreach ($this->rows($sheet) as $row) {
+            $aspects = $data['nilai'][$row->id] ?? null;
+
+            if ($aspects === null) {
+                continue;
+            }
+
+            $row->setMeetingAspects((int) $data['index'], $aspects);
+            $row->save();
+        }
+
+        return back()->with('status', 'Nilai sikap pertemuan '.($data['index'] + 1).' tersimpan.');
+    }
+
+    // --------------------------------------------------------------- AKADEMIK
+
+    public function akademik(ScoreSheet $sheet, string $jenis, Request $request): View
+    {
+        $this->authorizeSheet($sheet);
+        $meta = $this->academicMeta($jenis);
+
+        $index = $this->boundedIndex($request, $meta['max']);
+        $dateColumn = $jenis === 'assignments' ? 'assignment_dates' : 'quiz_dates';
+
+        return view('mobile.akademik', [
+            'sheet' => $sheet,
+            'rows' => $this->rows($sheet),
+            'jenis' => $jenis,
+            'judul' => $meta['label'],
+            'index' => $index,
+            'max' => $meta['max'],
+            'tanggal' => $sheet->dateLabel($dateColumn, $index),
+        ]);
+    }
+
+    public function simpanAkademik(ScoreSheet $sheet, string $jenis, Request $request): RedirectResponse
+    {
+        $this->authorizeSheet($sheet);
+        $meta = $this->academicMeta($jenis);
+
+        $data = $request->validate([
+            'index' => ['required', 'integer', 'min:0', 'max:'.($meta['max'] - 1)],
+            'nilai' => ['array'],
+            'nilai.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        foreach ($this->rows($sheet) as $row) {
+            if (! array_key_exists($row->id, $data['nilai'] ?? [])) {
+                continue;
+            }
+
+            $row->setScoreAt($jenis, (int) $data['index'], $data['nilai'][$row->id]);
+            $row->save();
+        }
+
+        return back()->with('status', $meta['label'].' ke-'.($data['index'] + 1).' tersimpan.');
+    }
+
+    // ------------------------------------------------------------------ UJIAN
+
+    public function ujian(ScoreSheet $sheet, string $jenis): View
+    {
+        $this->authorizeSheet($sheet);
+        $column = $this->examColumn($jenis);
+
+        return view('mobile.ujian', [
+            'sheet' => $sheet,
+            'rows' => $this->rows($sheet),
+            'jenis' => $jenis,
+            'judul' => $jenis === 'mid' ? 'Nilai MID Semester' : 'Nilai Ujian Semester',
+            'column' => $column,
+        ]);
+    }
+
+    public function simpanUjian(ScoreSheet $sheet, string $jenis, Request $request): RedirectResponse
+    {
+        $this->authorizeSheet($sheet);
+        $column = $this->examColumn($jenis);
+
+        $data = $request->validate([
+            'nilai' => ['array'],
+            'nilai.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        foreach ($this->rows($sheet) as $row) {
+            if (! array_key_exists($row->id, $data['nilai'] ?? [])) {
+                continue;
+            }
+
+            $value = $data['nilai'][$row->id];
+            $row->update([$column => ($value === null || $value === '') ? null : (float) $value]);
+        }
+
+        return back()->with('status', 'Nilai tersimpan.');
+    }
+
+    // ------------------------------------------------------------------ REKAP
+
+    public function rekap(ScoreSheet $sheet): View
+    {
+        $this->authorizeSheet($sheet);
+
+        return view('mobile.rekap', [
+            'sheet' => $sheet,
+            'rows' => $this->rows($sheet),
+        ]);
+    }
+
+    // ----------------------------------------------------------------- HELPER
+
+    /**
+     * Baris nilai diurutkan seperti daftar hadir (nama santri).
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\ScoreSheetStudent>
+     */
+    protected function rows(ScoreSheet $sheet)
+    {
+        return $sheet->rows()
+            ->with('student')
+            ->get()
+            ->sortBy(fn ($row): string => $row->student?->name ?? '')
+            ->values();
+    }
+
+    protected function authorizeSheet(ScoreSheet $sheet): void
+    {
+        $user = Auth::user();
+
+        abort_unless(
+            $user->isSuperAdmin() || $sheet->tutor_id === $user->id,
+            Response::HTTP_FORBIDDEN,
+            'Lembar nilai ini bukan milik Anda.'
+        );
+    }
+
+    /**
+     * @return array{label: string, max: int}
+     */
+    protected function academicMeta(string $jenis): array
+    {
+        abort_unless(isset(self::ACADEMIC[$jenis]), Response::HTTP_NOT_FOUND);
+
+        return self::ACADEMIC[$jenis];
+    }
+
+    protected function examColumn(string $jenis): string
+    {
+        abort_unless(in_array($jenis, ['mid', 'semester'], true), Response::HTTP_NOT_FOUND);
+
+        return $jenis === 'mid' ? 'mid_score' : 'semester_score';
+    }
+
+    protected function boundedIndex(Request $request, int $max): int
+    {
+        return max(0, min($max - 1, (int) $request->integer('ke')));
+    }
+}

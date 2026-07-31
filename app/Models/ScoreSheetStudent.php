@@ -184,6 +184,83 @@ class ScoreSheetStudent extends Model
         return AcademicPredikat::labelFor($this->report_score);
     }
 
+    // ------------------------------------------------- PENULISAN PER KOLOM
+
+    /**
+     * Simpan nilai sikap satu pertemuan tanpa mengganggu pertemuan lain.
+     *
+     * @param  array<string, int|string|null>  $aspects  ['d' => 30, 't' => 25, 'a' => 20]
+     */
+    public function setMeetingAspects(int $index, array $aspects): void
+    {
+        $meetings = $this->attitude_meetings ?? [];
+
+        // Lubang di tengah diisi array kosong agar indeks tetap konsisten.
+        for ($i = 0; $i < $index; $i++) {
+            $meetings[$i] ??= [];
+        }
+
+        $filled = [];
+        foreach (['d', 't', 'a'] as $key) {
+            $value = $aspects[$key] ?? null;
+            if ($value !== null && $value !== '') {
+                $filled[$key] = (int) $value;
+            }
+        }
+
+        $meetings[$index] = $filled;
+
+        $this->attitude_meetings = array_values($meetings);
+    }
+
+    /**
+     * Simpan satu nilai akademik (tugas/ulangan) pada urutan tertentu.
+     *
+     * @param  'assignments'|'quizzes'  $column
+     */
+    public function setScoreAt(string $column, int $index, int|float|string|null $score): void
+    {
+        $rows = $this->{$column} ?? [];
+
+        for ($i = 0; $i < $index; $i++) {
+            $rows[$i] ??= [];
+        }
+
+        $rows[$index] = ($score === null || $score === '')
+            ? []
+            : ['score' => (float) $score];
+
+        $this->{$column} = array_values($rows);
+    }
+
+    /**
+     * Nilai sikap satu pertemuan (untuk mengisi ulang form).
+     *
+     * @return array<string, int|null>
+     */
+    public function meetingAspects(int $index): array
+    {
+        $row = $this->attitude_meetings[$index] ?? [];
+
+        return [
+            'd' => $row['d'] ?? null,
+            't' => $row['t'] ?? null,
+            'a' => $row['a'] ?? null,
+        ];
+    }
+
+    /**
+     * Nilai akademik pada urutan tertentu.
+     *
+     * @param  'assignments'|'quizzes'  $column
+     */
+    public function scoreAt(string $column, int $index): ?float
+    {
+        $score = $this->{$column}[$index]['score'] ?? null;
+
+        return ($score === null || $score === '') ? null : (float) $score;
+    }
+
     // ---------------------------------------------------------------- HELPER
 
     /**

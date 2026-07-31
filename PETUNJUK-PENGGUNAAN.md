@@ -474,6 +474,22 @@ Berisi empat tab:
 
 > **Tips:** tarik layar ke bawah (*pull-to-refresh*) untuk memuat data terbaru, misalnya setelah admin/guru menambah jadwal atau memverifikasi pembayaran.
 
+### Mengisi nilai tanpa sinyal (aplikasi guru)
+
+Aplikasi guru di `/m` tetap bisa dipakai walau sinyal hilang di tengah mengisi nilai:
+
+1. Saat jaringan mati, muncul pita **"Mode luring — nilai disimpan di perangkat."**
+2. Tekan **Simpan** seperti biasa. Nilai disimpan di HP, bukan hilang.
+3. Begitu sinyal kembali, nilai **terkirim otomatis** dan muncul pemberitahuan berapa isian yang tersimpan ke server.
+4. Selama masih ada yang tertunda, pita kuning menampilkan **"N isian menunggu terkirim"** beserta tombol **Kirim sekarang**.
+
+Beberapa hal yang perlu diketahui:
+
+- Antrian tersimpan **per akun** — kalau HP dipakai bergantian, isian tiap guru tidak tercampur.
+- Kalau sesi berakhir saat menyimpan, nilai tetap diantre. Cukup masuk kembali, lalu antrian terkirim sendiri.
+- Halaman yang pernah dibuka bisa dibuka lagi tanpa sinyal, tetapi halaman yang belum pernah dibuka menampilkan pesan "Tidak ada koneksi".
+- Jangan menghapus data aplikasi di HP selama masih ada isian yang menunggu terkirim.
+
 ---
 
 ## 8. Operasi Umum di Semua Menu
@@ -515,6 +531,8 @@ Semua menu di portal web memakai pola yang sama:
 | Rata-rata rapot terlihat salah | Rata-rata dihitung dari nilai yang terisi. Periksa apakah ada mapel yang belum diberi nilai atau nilai terinput dobel. |
 | PDF rapot tidak terbuka | Pastikan masih login, dan rapot memang milik/anak Anda. Cek juga apakah *pop-up blocker* browser menghalangi tab baru. |
 | Aplikasi mobile "Network Error" | Pastikan HP terhubung internet dan alamat server benar. Jika memakai server lokal, HP & komputer harus satu jaringan WiFi. |
+| Muncul "N isian menunggu terkirim" | Nilai sudah aman di HP tetapi belum sampai ke server. Sambungkan internet lalu tekan **Kirim sekarang**. |
+| Nilai yang diisi saat luring belum terlihat di portal web | Nilai baru sampai ke server setelah antrian terkirim. Buka aplikasi guru dalam keadaan online, tunggu pita kuning hilang. |
 | Data di aplikasi mobile belum terbarui | Tarik layar ke bawah (*pull-to-refresh*). |
 
 ---

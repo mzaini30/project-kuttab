@@ -16,11 +16,20 @@ class EnsureMobileUser
     {
         $user = Auth::user();
 
+        // Permintaan dari antrian offline dikirim lewat fetch — balas dengan
+        // kode status, bukan pengalihan, agar antriannya bisa membedakan
+        // "sesi habis" (tahan dulu) dari "ditolak" (buang).
         if (! $user) {
-            return redirect()->guest(route('m.login'));
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'pesan' => 'Sesi berakhir.'], 401)
+                : redirect()->guest(route('m.login'));
         }
 
         if (! $user->canUseMobileApp()) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'pesan' => 'Aplikasi ini khusus untuk guru.'], 403);
+            }
+
             Auth::logout();
 
             return redirect()->route('m.login')

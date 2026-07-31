@@ -297,6 +297,85 @@ class MobileAppTest extends TestCase
             ->assertForbidden();
     }
 
+    // -------------------------------------------------------- ANTRIAN OFFLINE
+
+    public function test_simpan_lewat_antrian_dibalas_json(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor)
+            ->postJson(route('m.sikap.simpan', $sheet), [
+                'index' => 0,
+                'nilai' => [$row->id => ['d' => 30, 't' => 25, 'a' => 20]],
+            ])
+            ->assertSuccessful()
+            ->assertJson(['ok' => true])
+            ->assertJsonStructure(['ok', 'pesan']);
+
+        $this->assertSame(75.0, $row->fresh()->attitude_average);
+    }
+
+    public function test_pengiriman_ulang_antrian_tidak_menggandakan_nilai(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $muatan = [
+            'index' => 1,
+            'nilai' => [$row->id => ['d' => 30, 't' => 30, 'a' => 25]],
+        ];
+
+        // Antrian bisa mengirim ulang bila balasan sempat hilang di jaringan.
+        $this->actingAs($this->tutor)->postJson(route('m.sikap.simpan', $sheet), $muatan);
+        $this->actingAs($this->tutor)->postJson(route('m.sikap.simpan', $sheet), $muatan);
+
+        $row->refresh();
+        $this->assertSame(['d' => 30, 't' => 30, 'a' => 25], $row->meetingAspects(1));
+        // Tetap satu pertemuan, bukan dua.
+        $this->assertCount(2, $row->attitude_meetings);
+        $this->assertSame([85.0], $row->attitude_meeting_totals);
+    }
+
+    public function test_sesi_habis_dibalas_401_agar_antrian_menahan_data(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->postJson(route('m.sikap.simpan', $sheet), [
+            'index' => 0,
+            'nilai' => [$row->id => ['d' => 30, 't' => 30, 'a' => 30]],
+        ])->assertUnauthorized();
+    }
+
+    public function test_data_tidak_valid_dibalas_422_agar_antrian_membuangnya(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor)
+            ->postJson(route('m.sikap.simpan', $sheet), [
+                'index' => 0,
+                'nilai' => [$row->id => ['d' => 27, 't' => 30, 'a' => 30]],
+            ])
+            ->assertStatus(422);
+    }
+
+    public function test_formulir_nilai_ditandai_untuk_antrian(): void
+    {
+        $sheet = $this->makeSheet(1);
+
+        $this->actingAs($this->tutor);
+
+        foreach ([
+            route('m.sikap', $sheet),
+            route('m.akademik', [$sheet, 'assignments']),
+            route('m.ujian', [$sheet, 'mid']),
+        ] as $url) {
+            $this->get($url)->assertSee('data-antrian', escape: false);
+        }
+    }
+
     // ------------------------------------------------------------------- PWA
 
     public function test_berkas_pwa_tersedia(): void

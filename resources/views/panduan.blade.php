@@ -240,10 +240,13 @@ Predikat <span class="bold">NAK</span>: &ge;93 Istimewa &middot; &ge;88 Sangat B
 <p class="bold" style="margin-bottom:3px;">d. Mencetak &amp; menyalin ke rapot</p>
 <table>
     <tr><th style="width:190px">Tombol</th><th>Fungsi</th></tr>
-    <tr><td class="bold">Cetak Rekap</td><td>PDF rekap seluruh komponen nilai satu kelas</td></tr>
-    <tr><td class="bold">Cetak Nilai Rapot</td><td>PDF daftar nilai rapot + keterangan + deskripsi</td></tr>
+    <tr><td class="bold">Cetak &rarr; Daftar Nilai Sikap</td><td>Sepadan sheet <span class="bold">Sikap</span>: aspek D/T/A tiap pertemuan + ujian (D/T/J)</td></tr>
+    <tr><td class="bold">Cetak &rarr; Daftar Nilai Akademik</td><td>Sepadan sheet <span class="bold">Akademik</span>: tugas harian 1&ndash;10, ulangan 1&ndash;5, MID, semester</td></tr>
+    <tr><td class="bold">Cetak &rarr; Rekap Nilai</td><td>Sepadan sheet <span class="bold">Rekap</span>: total sikap, rata-rata, NTH, NUH, NAK, keterangan, NAK perbaikan</td></tr>
+    <tr><td class="bold">Cetak &rarr; Nilai Rapot</td><td>Sepadan sheet <span class="bold">RAPORT</span>: nilai rapot, keterangan, deskripsi</td></tr>
     <tr><td class="bold">Salin ke Rapot Akademik</td><td>Menulis nilai &amp; deskripsi tiap santri ke Rapot Akademik semester berjalan</td></tr>
 </table>
+<div class="tip"><span class="h">Catatan.</span> Tanggal penilaian yang diisi pada lembar ikut tercetak sebagai sub-judul kolom.</div>
 <div class="warn"><span class="h">Penting.</span> Nilai tidak berpindah ke rapot dengan sendirinya — klik
 <span class="bold">Salin ke Rapot Akademik</span>. Rapot semester santri dibuat bila belum ada, dan nilai lama pada
 mata pelajaran yang sama akan ditimpa (aman dijalankan ulang setelah perbaikan). Santri yang belum punya nilai dilewati.</div>
@@ -296,6 +299,8 @@ Buka salah satu, lalu gunakan tombol cetak untuk mengunduh <span class="bold">PD
     <tr><td class="bold">Rapot MID Semester</td><td>Laporan nilai tengah semester (termasuk ringkasan Qur'an bila ada).</td></tr>
     <tr><td class="bold">Rapot Tahsin</td><td>Penilaian bacaan Al-Qur'an.</td></tr>
     <tr><td class="bold">Rapot Tahfidz &amp; Juziyah</td><td>Capaian hafalan &amp; form juz.</td></tr>
+    <tr><td class="bold">Daftar Nilai Sikap</td><td>Nilai aspek sikap per pertemuan satu kelas (khusus Admin &amp; Guru).</td></tr>
+    <tr><td class="bold">Daftar Nilai Akademik</td><td>Nilai tugas, ulangan, MID, &amp; semester satu kelas (khusus Admin &amp; Guru).</td></tr>
     <tr><td class="bold">Rekap Olah Nilai</td><td>Rekap seluruh komponen nilai satu kelas (khusus Admin &amp; Guru).</td></tr>
     <tr><td class="bold">Nilai Rapot per Mapel</td><td>Daftar nilai rapot satu kelas + keterangan &amp; deskripsi (khusus Admin &amp; Guru).</td></tr>
 </table>

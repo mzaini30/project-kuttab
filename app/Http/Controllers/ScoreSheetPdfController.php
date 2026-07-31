@@ -14,6 +14,26 @@ use Symfony\Component\HttpFoundation\Response;
 class ScoreSheetPdfController extends Controller
 {
     /**
+     * Sheet "Sikap" — nilai tiap aspek (D/T/A) per pertemuan + ujian.
+     */
+    public function sikap(ScoreSheet $scoreSheet): Response
+    {
+        $this->authorizeSheet($scoreSheet);
+
+        return $this->stream($scoreSheet, 'olah-nilai.sikap', 'daftar nilai sikap', 'landscape');
+    }
+
+    /**
+     * Sheet "Akademik" — nilai tugas & ulangan harian, MID, dan semester.
+     */
+    public function akademik(ScoreSheet $scoreSheet): Response
+    {
+        $this->authorizeSheet($scoreSheet);
+
+        return $this->stream($scoreSheet, 'olah-nilai.akademik', 'daftar nilai akademik', 'landscape');
+    }
+
+    /**
      * Sheet "Rekap" — seluruh komponen nilai + nilai akhir akademik.
      */
     public function rekap(ScoreSheet $scoreSheet): Response

@@ -364,12 +364,23 @@ class ScoreSheetTest extends TestCase
             ->assertSuccessful();
     }
 
-    public function test_cetak_pdf_rekap_dan_nilai_rapot(): void
+    public function test_cetak_empat_lembar_sepadan_sheet_excel(): void
     {
         $sheet = $this->makeSheet();
         $this->makeRafiRow($sheet, $this->makeStudent('Abdurrahman Rafi'));
 
-        foreach (['olah-nilai.rekap', 'olah-nilai.raport'] as $route) {
+        $sheet->update([
+            'meeting_dates' => [['date' => '2026-08-03']],
+            'assignment_dates' => [['date' => '2026-08-10']],
+            'quiz_dates' => [['date' => '2026-08-17']],
+        ]);
+
+        foreach ([
+            'olah-nilai.sikap',
+            'olah-nilai.akademik',
+            'olah-nilai.rekap',
+            'olah-nilai.raport',
+        ] as $route) {
             $response = $this->actingAs($this->tutor)->get(route($route, $sheet));
 
             $response->assertSuccessful();
@@ -388,7 +399,10 @@ class ScoreSheetTest extends TestCase
             'role' => 'tutor',
         ]);
 
-        $this->actingAs($other)->get(route('olah-nilai.rekap', $sheet))->assertForbidden();
-        $this->actingAs($this->tutor)->get(route('olah-nilai.rekap', $sheet))->assertSuccessful();
+        // Keempat cetakan sama-sama dilindungi.
+        foreach (['olah-nilai.sikap', 'olah-nilai.akademik', 'olah-nilai.rekap', 'olah-nilai.raport'] as $route) {
+            $this->actingAs($other)->get(route($route, $sheet))->assertForbidden();
+            $this->actingAs($this->tutor)->get(route($route, $sheet))->assertSuccessful();
+        }
     }
 }

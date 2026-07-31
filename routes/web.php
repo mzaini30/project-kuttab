@@ -77,7 +77,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/raport/juziyah/{tahfidzReport}', [QuranReportPdfController::class, 'juziyah'])
         ->name('raport.juziyah');
 
-    // Cetak lembar Olah Nilai Mapel (rekap perhitungan & daftar nilai rapot).
+    // Cetak lembar Olah Nilai Mapel — empat cetakan sepadan sheet Excel:
+    // Sikap, Akademik, Rekap, dan Raport.
+    Route::get('/olah-nilai/{scoreSheet}/sikap', [ScoreSheetPdfController::class, 'sikap'])
+        ->name('olah-nilai.sikap');
+    Route::get('/olah-nilai/{scoreSheet}/akademik', [ScoreSheetPdfController::class, 'akademik'])
+        ->name('olah-nilai.akademik');
     Route::get('/olah-nilai/{scoreSheet}/rekap', [ScoreSheetPdfController::class, 'rekap'])
         ->name('olah-nilai.rekap');
     Route::get('/olah-nilai/{scoreSheet}/raport', [ScoreSheetPdfController::class, 'raport'])

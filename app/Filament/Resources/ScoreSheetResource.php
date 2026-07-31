@@ -192,8 +192,19 @@ class ScoreSheetResource extends Resource
                 Tables\Actions\EditAction::make()
                     ->label('Isi Nilai'),
                 Tables\Actions\ActionGroup::make([
+                    // Empat cetakan sepadan sheet pada berkas Excel.
+                    Tables\Actions\Action::make('cetakSikap')
+                        ->label('Cetak Daftar Nilai Sikap')
+                        ->icon('heroicon-o-printer')
+                        ->url(fn (ScoreSheet $record): string => route('olah-nilai.sikap', $record))
+                        ->openUrlInNewTab(),
+                    Tables\Actions\Action::make('cetakAkademik')
+                        ->label('Cetak Daftar Nilai Akademik')
+                        ->icon('heroicon-o-printer')
+                        ->url(fn (ScoreSheet $record): string => route('olah-nilai.akademik', $record))
+                        ->openUrlInNewTab(),
                     Tables\Actions\Action::make('rekap')
-                        ->label('Cetak Rekap')
+                        ->label('Cetak Rekap Nilai')
                         ->icon('heroicon-o-printer')
                         ->url(fn (ScoreSheet $record): string => route('olah-nilai.rekap', $record))
                         ->openUrlInNewTab(),

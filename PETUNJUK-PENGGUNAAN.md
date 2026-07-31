@@ -328,10 +328,21 @@ Predikat **NAK**: ≥93 Istimewa · ≥88 Sangat Baik · ≥76 Baik · ≥65 Cuk
 
 Tombol di kanan atas halaman lembar nilai (juga tersedia di daftar lembar):
 
+Tersedia **empat cetakan** yang sepadan dengan keempat sheet pada berkas Excel aslinya:
+
+| Tombol | Isi | Sepadan sheet |
+|---|---|---|
+| **Cetak Daftar Nilai Sikap** | Nilai tiap aspek (D/T/A) per pertemuan + ujian MID & Semester (D/T/J), lengkap dengan keterangan penilaian | `Sikap` |
+| **Cetak Daftar Nilai Akademik** | Nilai tugas harian (1–10), ulangan harian (1–5), MID, dan semester | `Akademik` |
+| **Cetak Rekap Nilai** | Total sikap per pertemuan, rata-rata, NTH, NUH, MID, Semester, NAK, keterangan, dan NAK perbaikan | `Rekap` |
+| **Cetak Nilai Rapot** | Nilai rapot, keterangan, dan deskripsi capaian | `RAPORT` |
+
+Tanggal penilaian yang Anda isi ikut tercetak sebagai sub-judul kolom.
+
+Selain mencetak, tersedia juga:
+
 | Tombol | Fungsi |
 |---|---|
-| **Cetak Rekap** | PDF rekap seluruh komponen nilai satu kelas (landscape) |
-| **Cetak Nilai Rapot** | PDF daftar nilai rapot + keterangan + deskripsi |
 | **Salin ke Rapot Akademik** | Menulis nilai & deskripsi tiap santri ke Rapot Akademik semester berjalan |
 
 > **Salin ke Rapot Akademik** membuat rapot semester santri bila belum ada, lalu mengisi nilai mata pelajaran ini. Nilai lama pada mapel yang sama **akan ditimpa**, jadi aman dijalankan ulang setelah ada perbaikan. Santri yang belum punya nilai dilewati.

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mobile;
 
 use App\Http\Controllers\Controller;
 use App\Models\ScoreSheet;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,7 +45,7 @@ class ScoreController extends Controller
         ]);
     }
 
-    public function simpanSikap(ScoreSheet $sheet, Request $request): RedirectResponse
+    public function simpanSikap(ScoreSheet $sheet, Request $request): RedirectResponse|JsonResponse
     {
         $this->authorizeSheet($sheet);
 
@@ -67,7 +68,7 @@ class ScoreController extends Controller
             $row->save();
         }
 
-        return back()->with('status', 'Nilai sikap pertemuan '.($data['index'] + 1).' tersimpan.');
+        return $this->tersimpan($request, 'Nilai sikap pertemuan '.($data['index'] + 1).' tersimpan.');
     }
 
     // --------------------------------------------------------------- AKADEMIK
@@ -91,7 +92,7 @@ class ScoreController extends Controller
         ]);
     }
 
-    public function simpanAkademik(ScoreSheet $sheet, string $jenis, Request $request): RedirectResponse
+    public function simpanAkademik(ScoreSheet $sheet, string $jenis, Request $request): RedirectResponse|JsonResponse
     {
         $this->authorizeSheet($sheet);
         $meta = $this->academicMeta($jenis);
@@ -111,7 +112,7 @@ class ScoreController extends Controller
             $row->save();
         }
 
-        return back()->with('status', $meta['label'].' ke-'.($data['index'] + 1).' tersimpan.');
+        return $this->tersimpan($request, $meta['label'].' ke-'.($data['index'] + 1).' tersimpan.');
     }
 
     // ------------------------------------------------------------------ UJIAN
@@ -130,7 +131,7 @@ class ScoreController extends Controller
         ]);
     }
 
-    public function simpanUjian(ScoreSheet $sheet, string $jenis, Request $request): RedirectResponse
+    public function simpanUjian(ScoreSheet $sheet, string $jenis, Request $request): RedirectResponse|JsonResponse
     {
         $this->authorizeSheet($sheet);
         $column = $this->examColumn($jenis);
@@ -149,7 +150,7 @@ class ScoreController extends Controller
             $row->update([$column => ($value === null || $value === '') ? null : (float) $value]);
         }
 
-        return back()->with('status', 'Nilai tersimpan.');
+        return $this->tersimpan($request, 'Nilai tersimpan.');
     }
 
     // ------------------------------------------------------------------ REKAP
@@ -165,6 +166,22 @@ class ScoreController extends Controller
     }
 
     // ----------------------------------------------------------------- HELPER
+
+    /**
+     * Balasan setelah menyimpan.
+     *
+     * Antrian offline mengirim ulang lewat fetch dan butuh balasan JSON —
+     * redirect akan diikuti fetch dan menyulitkan pembedaan sukses dari
+     * pengalihan ke halaman login saat sesi habis.
+     */
+    protected function tersimpan(Request $request, string $pesan): RedirectResponse|JsonResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'pesan' => $pesan]);
+        }
+
+        return back()->with('status', $pesan);
+    }
 
     /**
      * Baris nilai diurutkan seperti daftar hadir (nama santri).

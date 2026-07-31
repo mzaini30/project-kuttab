@@ -25,7 +25,8 @@
             Belum ada santri pada lembar ini.
         </div>
     @else
-        <form method="POST" action="{{ route('m.sikap.simpan', $sheet) }}" x-data>
+        {{-- data-antrian: bila jaringan mati, isian diantre di perangkat. --}}
+        <form method="POST" action="{{ route('m.sikap.simpan', $sheet) }}" data-antrian x-data>
             @csrf
             <input type="hidden" name="index" value="{{ $index }}">
 

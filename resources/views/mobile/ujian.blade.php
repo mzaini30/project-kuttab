@@ -18,7 +18,8 @@
             Belum ada santri pada lembar ini.
         </div>
     @else
-        <form method="POST" action="{{ route('m.ujian.simpan', [$sheet, $jenis]) }}">
+        {{-- data-antrian: bila jaringan mati, isian diantre di perangkat. --}}
+        <form method="POST" action="{{ route('m.ujian.simpan', [$sheet, $jenis]) }}" data-antrian>
             @csrf
 
             <div class="overflow-hidden rounded-2xl bg-white shadow-sm">

@@ -19,7 +19,8 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="h-full bg-[#f6f4ef] text-slate-800 antialiased">
+<body class="h-full bg-[#f6f4ef] text-slate-800 antialiased"
+      @auth data-pengguna="{{ auth()->id() }}" @endauth>
 
 @isset($header)
     <header class="sticky top-0 z-20 bg-kuttab-700 text-white shadow-sm">
@@ -28,6 +29,10 @@
         </div>
     </header>
 @endisset
+
+@auth
+    @include('mobile.partials.antrian')
+@endauth
 
 <main class="mx-auto max-w-lg px-4 pb-28 pt-4">
     @if (session('status'))

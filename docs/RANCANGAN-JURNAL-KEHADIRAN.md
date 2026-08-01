@@ -357,10 +357,18 @@ Tidak ada satu pun yang mengubah perhitungan nilai yang sudah stabil.
 3. ~~Fase 3 masuk lingkup aplikasi ini?~~ → **ya, dimasukkan** (1 Agustus 2026).
    Menempati grup navigasi tersendiri, "Kepegawaian".
 
-**Keputusan yang masih terbuka:**
+4. ~~Perlukah importer dari berkas C?~~ → **ya, dibuat** (1 Agustus 2026). Ada di menu
+   Siswa/Santri sebagai aksi **Impor Excel**. Tingkat & paralel diambil dari judul A1;
+   nama sheet dipakai sebagai *kode* rombel — di situ ia justru cocok dan unik.
 
-4. Perlukah importer dari berkas C untuk memuat daftar santri lama? Jika ya, ingat bahwa
-   **nama sheet tidak bisa dipercaya** — pakai judul A1 (lihat §4).
+**Temuan dari impor berkas asli:** 110 baris nama, tetapi hanya **109 nama unik** —
+"Muhammad Fatih Karim" muncul di sheet `tamhidi` dan `6A` sekaligus. Karena importer
+memakai nama sebagai kunci santri, keduanya tergabung menjadi satu orang di dua rombel.
+Tamhidi dan Saadis berjarak enam tingkat, jadi ini hampir pasti dua anak berbeda.
+Importer sekarang melaporkannya sebagai peringatan alih-alih menggabungkan diam-diam,
+tetapi datanya tetap perlu dirapikan di sisi sekolah (mis. dengan mengisi NIS).
+
+**Keputusan yang masih terbuka:** tidak ada.
 
 ---
 

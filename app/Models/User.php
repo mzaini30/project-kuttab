@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,11 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements FilamentUser
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
@@ -137,22 +139,48 @@ class User extends Authenticatable implements FilamentUser
     */
 
     /**
-     * ID siswa yang diampu tutor ini (via jadwal yang ia ampu).
+     * ID rombel yang ditangani guru ini — sebagai wali kelas, pendamping,
+     * maupun pengampu salah satu mata pelajarannya.
      *
-     * @return \Illuminate\Support\Collection<int, int>
+     * @return Collection<int, int>
      */
-    public function taughtStudentIds(): \Illuminate\Support\Collection
+    public function handledRombelIds(): Collection
     {
-        return Student::whereHas('schedules', fn ($q) => $q->where('tutor_id', $this->id))
+        return Rombel::query()
+            ->where('homeroom_teacher_id', $this->id)
+            ->orWhere('assistant_teacher_id', $this->id)
+            ->orWhereIn('id', ScoreSheet::query()
+                ->where('tutor_id', $this->id)
+                ->whereNotNull('rombel_id')
+                ->select('rombel_id'))
+            ->pluck('id');
+    }
+
+    /**
+     * ID siswa yang diampu tutor ini.
+     *
+     * Sumber utamanya rombel — itulah rombongan belajar yang sebenarnya.
+     * Jadwal tetap disertakan karena masih dipakai untuk kegiatan yang tidak
+     * terikat rombel, dan pernah menjadi satu-satunya sumber di sini.
+     *
+     * @return Collection<int, int>
+     */
+    public function taughtStudentIds(): Collection
+    {
+        $rombelIds = $this->handledRombelIds();
+
+        return Student::query()
+            ->whereHas('rombels', fn ($q) => $q->whereIn('rombels.id', $rombelIds))
+            ->orWhereHas('schedules', fn ($q) => $q->where('tutor_id', $this->id))
             ->pluck('id');
     }
 
     /**
      * ID anak (siswa) milik orang tua ini.
      *
-     * @return \Illuminate\Support\Collection<int, int>
+     * @return Collection<int, int>
      */
-    public function childrenIds(): \Illuminate\Support\Collection
+    public function childrenIds(): Collection
     {
         return $this->children()->pluck('students.id');
     }

@@ -463,6 +463,23 @@ class StudentImportTest extends TestCase
         $this->assertSame('Rafi', Student::firstOrFail()->nickname);
     }
 
+    public function test_santri_hasil_impor_menyimpan_penanda_pencatat(): void
+    {
+        $guru = User::factory()->create(['role' => 'tutor']);
+        $this->actingAs($guru);
+
+        $path = $this->makeFlatWorkbook(
+            ['Nama Lengkap'],
+            [['Abdurrahman Rafi']]
+        );
+
+        $this->import($path);
+
+        // Tanpa penanda ini, santri hasil impor yang belum masuk rombel akan
+        // langsung hilang dari daftar guru yang mengimpornya.
+        $this->assertSame($guru->id, Student::firstOrFail()->created_by);
+    }
+
     public function test_berkas_tanpa_kolom_nama_dilaporkan(): void
     {
         $path = $this->makeFlatWorkbook(

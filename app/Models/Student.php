@@ -27,6 +27,7 @@ class Student extends Model
         'registration_class',
         'registered_at',
         'status',
+        'created_by',
     ];
 
     protected function casts(): array
@@ -35,6 +36,14 @@ class Student extends Model
             'birth_date' => 'date',
             'registered_at' => 'date',
         ];
+    }
+
+    /**
+     * User yang mencatat santri ini (guru atau admin).
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     /**
@@ -125,6 +134,6 @@ class Student extends Model
      */
     public function getGradeLabelAttribute(): string
     {
-        return 'Kelas ' . $this->grade_level . ' SD';
+        return 'Kelas '.$this->grade_level.' SD';
     }
 }

@@ -24,7 +24,7 @@ class ListStudents extends ListRecords
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('gray')
                 ->modalHeading('Impor Daftar Santri dari Excel')
-                ->modalDescription('Berkas "DAFTAR HADIR SANTRI ....xlsx": satu sheet per rombel, nama santri pada kolom NAMA. Santri dan rombel yang sudah ada dipakai ulang, jadi berkas yang sama aman diimpor berulang.')
+                ->modalDescription('Dua bentuk berkas diterima. (1) Tabel datar: satu baris per santri, dengan baris kepala bernama — mis. No | Nama Lengkap | Kampus | Jenis Kelamin | Kelas. Yang wajib hanya kolom nama. (2) Daftar hadir: berkas "DAFTAR HADIR SANTRI ....xlsx", satu sheet per rombel, dan santrinya langsung ditautkan ke rombel. Santri yang sudah ada dipakai ulang, jadi berkas yang sama aman diimpor berulang.')
                 ->modalSubmitActionLabel('Impor')
                 ->form([
                     Forms\Components\FileUpload::make('berkas')
@@ -41,16 +41,16 @@ class ListStudents extends ListRecords
                         ->options(fn (): array => Campus::orderBy('name')->pluck('name', 'id')->all())
                         ->required()
                         ->searchable()
-                        ->helperText('Kampus tidak tercantum di dalam berkas, jadi harus dipilih di sini.'),
+                        ->helperText('Dipakai bila berkas tidak punya kolom kampus, atau nama kampusnya belum terdaftar.'),
                     Forms\Components\TextInput::make('academic_year')
                         ->label('Tahun Ajaran')
                         ->placeholder('Ikuti berkas')
                         ->maxLength(20)
-                        ->helperText('Kosongkan untuk memakai tahun ajaran yang tertulis pada tiap sheet.'),
+                        ->helperText('Hanya untuk berkas daftar hadir. Kosongkan untuk memakai tahun ajaran yang tertulis pada tiap sheet.'),
                     Forms\Components\Toggle::make('buat_rombel')
                         ->label('Buat rombel yang belum ada')
                         ->default(true)
-                        ->helperText('Bila dimatikan, sheet yang rombelnya belum ada akan dilewati.'),
+                        ->helperText('Hanya untuk berkas daftar hadir. Bila dimatikan, sheet yang rombelnya belum ada akan dilewati.'),
                 ])
                 ->action(fn (array $data) => $this->impor($data)),
             Actions\CreateAction::make(),
@@ -105,22 +105,32 @@ class ListStudents extends ListRecords
         $baris = [];
 
         foreach ($summary['sheets'] as $sheet) {
-            if ($sheet['rombel'] === null) {
+            if ($sheet['label'] === null) {
                 continue;
             }
 
-            $baris[] = "• {$sheet['rombel']}: {$sheet['created']} santri baru, {$sheet['linked']} ditautkan"
-                .($sheet['skipped'] > 0 ? ", {$sheet['skipped']} sudah tertaut" : '');
+            $rincian = ["{$sheet['created']} baru"];
+
+            // Hanya sebut yang benar-benar terjadi, agar ringkasannya pendek.
+            foreach (['linked' => 'ditautkan', 'updated' => 'dilengkapi', 'skipped' => 'sudah ada'] as $kunci => $label) {
+                if ($sheet[$kunci] > 0) {
+                    $rincian[] = "{$sheet[$kunci]} {$label}";
+                }
+            }
+
+            $baris[] = "• {$sheet['label']}: ".implode(', ', $rincian);
         }
 
-        $berhasil = $summary['students_created'] > 0 || $summary['students_linked'] > 0;
+        $tersentuh = $summary['students_created'] + $summary['students_linked'] + $summary['students_updated'];
+
+        $judul = $summary['students_created'] > 0
+            ? "{$summary['students_created']} santri baru diimpor."
+            : ($tersentuh > 0 ? 'Data santri diperbarui.' : 'Tidak ada santri baru yang diimpor.');
 
         Notification::make()
-            ->title($berhasil
-                ? "{$summary['students_created']} santri baru, {$summary['students_linked']} ditautkan ke rombel."
-                : 'Tidak ada santri baru yang diimpor.')
+            ->title($judul)
             ->body(implode("\n", array_merge($baris, $summary['warnings'])))
-            ->color($berhasil ? 'success' : 'warning')
+            ->color($tersentuh > 0 ? 'success' : 'warning')
             ->persistent()
             ->send();
     }

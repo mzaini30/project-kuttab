@@ -71,6 +71,29 @@ class StudentImportTest extends TestCase
         return $path;
     }
 
+    /**
+     * Tulis berkas tabel datar seperti public/siswa/ROMBEL.xlsx.
+     *
+     * @param  array<int, string>  $header
+     * @param  array<int, array<int, string>>  $rows
+     */
+    private function makeFlatWorkbook(array $header, array $rows): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'datar').'.xlsx';
+
+        $writer = new Writer;
+        $writer->openToFile($path);
+        $writer->addRow(Row::fromValues($header));
+
+        foreach ($rows as $row) {
+            $writer->addRow(Row::fromValues($row));
+        }
+
+        $writer->close();
+
+        return $path;
+    }
+
     private function import(string $path, ?string $year = null, bool $createRombels = true): array
     {
         return app(StudentImporter::class)->import($path, $this->campus, $year, $createRombels);
@@ -324,6 +347,133 @@ class StudentImportTest extends TestCase
 
         $this->assertSame(0, $summary['students_created']);
         $this->assertStringContainsString('tidak dikenali', $summary['warnings'][0]);
+    }
+
+    // ----------------------------------------------------------- TABEL DATAR
+
+    public function test_mengimpor_tabel_datar_biasa(): void
+    {
+        // Bentuk berkas public/siswa/ROMBEL.xlsx.
+        $path = $this->makeFlatWorkbook(
+            ['No', 'Nama Lengkap', 'Kampus / Rumah Belajar', 'Jenis Kelamin', 'Kelas (SD)'],
+            [
+                ['1', 'Abdurrahman Rafi', 'Kampus Monas', 'Laki-laki', 'Kelas 1'],
+                ['2', ' Aliyah', 'Kampus Monas', 'Perempuan', 'Kelas 1'],
+                ['3', 'Ahmad Aydan', 'Kampus Monas', 'Laki-laki', 'Kelas 5'],
+            ]
+        );
+
+        $summary = $this->import($path);
+
+        $this->assertSame(3, $summary['students_created']);
+        $this->assertSame([], $summary['warnings']);
+
+        $aliyah = Student::where('name', 'Aliyah')->firstOrFail();
+        $this->assertSame('P', $aliyah->gender);
+        $this->assertSame(1, $aliyah->grade_level);
+        $this->assertSame($this->campus->id, $aliyah->campus_id);
+
+        $this->assertSame(5, Student::where('name', 'Ahmad Aydan')->firstOrFail()->grade_level);
+
+        // Tabel datar tidak menautkan ke rombel — tingkat & tahun ajarannya
+        // tidak diketahui, jadi rombel tidak bisa ditentukan tanpa menebak.
+        $this->assertSame(0, Rombel::count());
+    }
+
+    public function test_kolom_jenis_kelamin_tidak_terbaca_sebagai_nis(): void
+    {
+        // "jeNIS kelamin" memuat "nis" di tengah kata; pernah membuat kolom
+        // jenis kelamin tertulis ke kolom NIS dan melanggar unique-nya.
+        $path = $this->makeFlatWorkbook(
+            ['No', 'Nama Lengkap', 'Jenis Kelamin'],
+            [
+                ['1', 'Santri Satu', 'Laki-laki'],
+                ['2', 'Santri Dua', 'Laki-laki'],
+            ]
+        );
+
+        $summary = $this->import($path);
+
+        $this->assertSame(2, $summary['students_created']);
+        $this->assertNull(Student::where('name', 'Santri Satu')->firstOrFail()->nis);
+        $this->assertSame('L', Student::where('name', 'Santri Dua')->firstOrFail()->gender);
+    }
+
+    public function test_nama_kampus_dicocokkan_longgar(): void
+    {
+        // Berkas menulis "MONAS", kampus tercatat "Kampus Monas".
+        $path = $this->makeFlatWorkbook(
+            ['Nama Lengkap', 'Kampus'],
+            [['Abdurrahman Rafi', 'MONAS']]
+        );
+
+        $summary = $this->import($path);
+
+        $this->assertSame([], $summary['warnings']);
+        $this->assertSame($this->campus->id, Student::firstOrFail()->campus_id);
+    }
+
+    public function test_kampus_tak_dikenali_jatuh_ke_pilihan_form_dan_dilaporkan(): void
+    {
+        $path = $this->makeFlatWorkbook(
+            ['Nama Lengkap', 'Kampus'],
+            [['Abdurrahman Rafi', 'KAHOI']]
+        );
+
+        $summary = $this->import($path);
+
+        $this->assertSame(1, $summary['students_created']);
+        $this->assertSame($this->campus->id, Student::firstOrFail()->campus_id);
+        $this->assertStringContainsString('Kampus tidak dikenali', $summary['warnings'][0]);
+        $this->assertStringContainsString('KAHOI', $summary['warnings'][0]);
+    }
+
+    public function test_impor_ulang_tabel_datar_tidak_menggandakan(): void
+    {
+        $path = $this->makeFlatWorkbook(
+            ['Nama Lengkap', 'Jenis Kelamin'],
+            [['Abdurrahman Rafi', 'Laki-laki']]
+        );
+
+        $this->import($path);
+        $kedua = $this->import($path);
+
+        $this->assertSame(0, $kedua['students_created']);
+        $this->assertSame(1, $kedua['sheets'][0]['skipped']);
+        $this->assertSame(1, Student::count());
+    }
+
+    public function test_kolom_kosong_melengkapi_data_yang_belum_terisi(): void
+    {
+        Student::create([
+            'campus_id' => $this->campus->id,
+            'name' => 'Abdurrahman Rafi',
+            'status' => 'active',
+        ]);
+
+        $path = $this->makeFlatWorkbook(
+            ['Nama Lengkap', 'Nama Panggilan'],
+            [['Abdurrahman Rafi', 'Rafi']]
+        );
+
+        $summary = $this->import($path);
+
+        $this->assertSame(0, $summary['students_created']);
+        $this->assertSame(1, $summary['students_updated']);
+        $this->assertSame('Rafi', Student::firstOrFail()->nickname);
+    }
+
+    public function test_berkas_tanpa_kolom_nama_dilaporkan(): void
+    {
+        $path = $this->makeFlatWorkbook(
+            ['No', 'Keterangan'],
+            [['1', 'entah apa']]
+        );
+
+        $summary = $this->import($path);
+
+        $this->assertSame(0, $summary['students_created']);
+        $this->assertStringContainsString('Tidak ada sheet', $summary['warnings'][0]);
     }
 
     // -------------------------------------------------------------- FILAMENT

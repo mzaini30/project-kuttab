@@ -11,6 +11,7 @@ use App\Filament\Resources\ScoreSheetResource;
 use App\Filament\Resources\StudentResource;
 use App\Filament\Resources\TahfidzReportResource;
 use App\Filament\Resources\TahsinReportResource;
+use App\Filament\Resources\TeacherAttendanceResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -54,6 +55,7 @@ class GuruPanelProvider extends PanelProvider
                 ReportCardResource::class,
                 TahsinReportResource::class,
                 TahfidzReportResource::class,
+                TeacherAttendanceResource::class,
             ])
             ->pages([
                 Pages\Dashboard::class,

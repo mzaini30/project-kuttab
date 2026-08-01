@@ -14,6 +14,21 @@
         </div>
     </div>
 
+    {{-- Kehadiran diisi tiap hari, terlepas dari ada tidaknya lembar nilai. --}}
+    <a href="{{ route('m.kehadiran') }}"
+       class="mb-5 flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+        </span>
+        <span class="min-w-0">
+            <span class="block text-sm font-bold text-slate-900">Kehadiran Saya</span>
+            <span class="block text-xs text-slate-500">Jam tiba &amp; pulang, piket, rapat, kegiatan lain</span>
+        </span>
+    </a>
+
     <h2 class="mb-3 px-1 text-sm font-semibold uppercase tracking-wide text-slate-500">
         Lembar Nilai Saya
     </h2>

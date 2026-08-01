@@ -207,7 +207,11 @@ class AttendanceRecap
         return JournalEntry::query()
             ->whereNotNull('held_on')
             ->whereNotNull('attendance_recorded_at')
-            ->whereBetween('held_on', [$from->toDateString(), $to->toDateString()])
+            // whereDate, bukan whereBetween: kolom date disimpan lengkap dengan
+            // jam, sehingga pertemuan pada tanggal terakhir rentang ("2026-12-31
+            // 00:00:00" > "2026-12-31") akan terlewat begitu saja.
+            ->whereDate('held_on', '>=', $from->toDateString())
+            ->whereDate('held_on', '<=', $to->toDateString())
             ->whereHas('scoreSheet', fn ($query) => $query->where('rombel_id', $rombel->getKey()))
             ->with('absences')
             ->get()

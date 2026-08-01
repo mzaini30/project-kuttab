@@ -279,6 +279,28 @@ class AttendanceRecapTest extends TestCase
         $this->assertSame(0, app(AttendanceRecap::class)->fillReportCards([$card]));
     }
 
+    public function test_pertemuan_pada_hari_terakhir_rentang_ikut_terhitung(): void
+    {
+        $a = $this->students[0];
+        $kisah = $this->makeSheet('Kisah');
+
+        // 31 Desember 2026 adalah hari terakhir semester ganjil. Kolom date
+        // disimpan lengkap dengan jam, jadi batas rentang mudah meleset.
+        $this->makeEntry($kisah, 1, '2026-12-31', [$a->id => 'alpha']);
+
+        $card = ReportCard::create([
+            'student_id' => $a->id,
+            'rombel_id' => $this->rombel->id,
+            'type' => 'semester',
+            'semester' => 1,
+            'academic_year' => self::YEAR,
+        ]);
+
+        app(AttendanceRecap::class)->fillReportCards([$card]);
+
+        $this->assertSame(1, $card->refresh()->absent_days);
+    }
+
     public function test_rekap_semester_tidak_mengambil_semester_lain(): void
     {
         $a = $this->students[0];

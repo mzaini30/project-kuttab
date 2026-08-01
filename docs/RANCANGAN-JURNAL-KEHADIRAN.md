@@ -312,7 +312,7 @@ formatter yang sama persis dengan `raport/`, jangan memperkenalkan `IntlDateForm
 |---|---|---|---|
 | 1 | Jurnal mapel + presensi per pertemuan + cetak | Kecil–Sedang | **Selesai** (1 Agustus 2026) |
 | 2 | Rekap turunan: matriks bulanan, cetak, isi otomatis rapot | Kecil | **Selesai** (1 Agustus 2026) |
-| 3 | Jurnal kehadiran asatidzah (siklus 26–25) | Sedang–Besar | Belum — bisa paralel |
+| 3 | Jurnal kehadiran asatidzah (siklus 26–25) | Sedang–Besar | **Selesai** (1 Agustus 2026) |
 
 **Yang dikerjakan pada Fase 1:** tabel `journal_entries` & `journal_absences`; model
 `JournalEntry` & `JournalAbsence`; `JournalRelationManager` di portal guru/admin
@@ -326,6 +326,18 @@ Santri** di panel admin & guru, ter-scope ke rombel yang diampu; `DaftarHadirPdf
 + cetakan landscape sepadan berkas C; aksi **Isi Ketidakhadiran dari Jurnal** (satuan &
 massal) di `ReportCardResource`. Ditutup 16 test. Tidak ada tabel baru — Fase 2 murni
 turunan, sesuai rancangan.
+
+**Yang dikerjakan pada Fase 3:** tabel `teacher_attendance_periods` &
+`teacher_attendance_days`; model dengan `boundsFor()`/`forDate()` yang menangani siklus
+26–25 (termasuk yang melintasi pergantian tahun); `TeacherAttendanceResource` +
+`DaysRelationManager` beserta aksi "Siapkan Hari Kerja"; layar `/m/kehadiran` di PWA;
+`KehadiranAsatidzahPdfController` + cetakan landscape satu halaman lengkap dengan pita
+rekap mendatar. Ditutup 18 test.
+
+Angka rekap tidak disimpan, dihitung dari baris harian — persis seperti rencana.
+Kehadiran (`status`) dan keterlambatan (`is_late`) dipisah karena pada berkas aslinya
+"IZIN/SAKIT" dan "TERLAMBAT" adalah dua baris rekap berbeda, dan yang terlambat tetap
+terhitung hadir.
 
 Satu perbaikan ikutan di luar jurnal: locale Carbon dikunci ke bahasa Indonesia di
 `AppServiceProvider`. Sebelumnya nama hari & bulan tercetak berbahasa Inggris
@@ -342,10 +354,11 @@ Tidak ada satu pun yang mengubah perhitungan nilai yang sudah stabil.
    (1 Agustus 2026). Tetap tampil di matriks sebagai huruf kecil, tetapi tidak
    menambah angka pada rapot.
 
+3. ~~Fase 3 masuk lingkup aplikasi ini?~~ → **ya, dimasukkan** (1 Agustus 2026).
+   Menempati grup navigasi tersendiri, "Kepegawaian".
+
 **Keputusan yang masih terbuka:**
 
-3. Apakah Fase 3 (kehadiran asatidzah) memang masuk lingkup aplikasi ini, atau dikelola
-   terpisah oleh bagian kepegawaian? Sifatnya administrasi honor, bukan akademik.
 4. Perlukah importer dari berkas C untuk memuat daftar santri lama? Jika ya, ingat bahwa
    **nama sheet tidak bisa dipercaya** — pakai judul A1 (lihat §4).
 

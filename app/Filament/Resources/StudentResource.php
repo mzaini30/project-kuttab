@@ -4,6 +4,8 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\StudentResource\Pages;
+use App\Models\Campus;
+use App\Models\Rombel;
 use App\Models\Student;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -11,6 +13,8 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class StudentResource extends Resource
 {
@@ -70,7 +74,10 @@ class StudentResource extends Resource
                             ->relationship('campus', 'name')
                             ->searchable()
                             ->preload()
-                            ->required(),
+                            ->required()
+                            // Guru hampir selalu mengajar di satu kampus saja;
+                            // isikan dari rombelnya agar tak perlu dicari.
+                            ->default(fn () => self::defaultCampusId()),
                         Forms\Components\Select::make('gender')
                             ->label('Jenis Kelamin')
                             ->options(['L' => 'Laki-laki', 'P' => 'Perempuan'])
@@ -94,6 +101,21 @@ class StudentResource extends Resource
                         Forms\Components\TextInput::make('address')
                             ->label('Alamat')
                             ->maxLength(255)
+                            ->columnSpanFull(),
+                        Forms\Components\Select::make('rombels')
+                            ->label('Rombel / Kelas')
+                            // Di panel guru hanya rombel yang ia tangani, agar
+                            // santri tidak sengaja ditaruh di kelas orang lain.
+                            ->relationship('rombels', 'name', fn (Builder $query): Builder => self::isGuruPanel()
+                                ? $query->whereIn('rombels.id', auth()->user()?->handledRombelIds() ?? [])
+                                : $query)
+                            ->multiple()
+                            ->searchable()
+                            ->preload()
+                            ->required(fn (): bool => self::isGuruPanel() && self::hasHandledRombels())
+                            ->helperText(fn (): string => self::isGuruPanel()
+                                ? 'Santri langsung masuk ke rombel ini, sehingga ikut muncul di lembar nilai dan jurnal.'
+                                : 'Boleh dikosongkan; keanggotaan rombel juga bisa diatur dari menu Rombel.')
                             ->columnSpanFull(),
                     ]),
                 Forms\Components\Section::make('Data Pendaftaran')
@@ -129,7 +151,7 @@ class StudentResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nama')
-                    ->description(fn (Student $record): ?string => $record->nis ? 'NIS: ' . $record->nis : null)
+                    ->description(fn (Student $record): ?string => $record->nis ? 'NIS: '.$record->nis : null)
                     ->searchable()
                     ->sortable()
                     ->weight('medium'),
@@ -140,7 +162,7 @@ class StudentResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('grade_level')
                     ->label('Kelas')
-                    ->formatStateUsing(fn (int $state): string => 'Kelas ' . $state . ' SD')
+                    ->formatStateUsing(fn (int $state): string => 'Kelas '.$state.' SD')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('gender')
                     ->label('L/P')
@@ -176,6 +198,7 @@ class StudentResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -183,6 +206,69 @@ class StudentResource extends Resource
                 ]),
             ])
             ->defaultSort('name');
+    }
+
+    /**
+     * Guru hanya boleh menghapus santri yang ia catat sendiri.
+     *
+     * Satu santri dipakai bersama lintas mapel dan rombel, jadi menghapusnya
+     * berdampak jauh melampaui kelas si guru. Merapikan data milik bersama
+     * tetap urusan admin.
+     */
+    public static function canDelete(Model $record): bool
+    {
+        if (self::isOrtuPanel()) {
+            return false;
+        }
+
+        $user = auth()->user();
+
+        if (self::isGuruPanel() && ! $user?->isSuperAdmin()) {
+            return $record->created_by === $user?->id;
+        }
+
+        return true;
+    }
+
+    /** Hapus massal terlalu berisiko bagi guru — biarkan per baris saja. */
+    public static function canDeleteAny(): bool
+    {
+        return ! self::isOrtuPanel()
+            && (! self::isGuruPanel() || (auth()->user()?->isSuperAdmin() ?? false));
+    }
+
+    /**
+     * Rombel yang ditangani guru yang sedang login.
+     *
+     * @return Collection<int, int>
+     */
+    protected static function handledRombelIds(): Collection
+    {
+        return auth()->user()?->handledRombelIds() ?? collect();
+    }
+
+    protected static function hasHandledRombels(): bool
+    {
+        return self::handledRombelIds()->isNotEmpty();
+    }
+
+    /**
+     * Kampus yang diisikan lebih dulu pada form.
+     *
+     * Bagi guru: kampus rombel pertama yang ia tangani. Bagi peran lain, dan
+     * bila kampusnya cuma satu, kampus itu — tidak ada yang perlu dipilih.
+     */
+    protected static function defaultCampusId(): ?int
+    {
+        if (self::isGuruPanel()) {
+            $campusId = Rombel::whereIn('id', self::handledRombelIds())->value('campus_id');
+
+            if ($campusId) {
+                return $campusId;
+            }
+        }
+
+        return Campus::count() === 1 ? Campus::value('id') : null;
     }
 
     public static function getEloquentQuery(): Builder
@@ -195,7 +281,11 @@ class StudentResource extends Resource
         }
 
         if (self::isGuruPanel()) {
-            return $query->whereIn('id', $user->taughtStudentIds());
+            // Santri yang baru dicatat guru belum tentu sudah masuk rombel —
+            // tanpa cabang created_by, ia langsung hilang dari pembuatnya.
+            return $query->where(fn (Builder $q) => $q
+                ->whereIn('id', $user->taughtStudentIds())
+                ->orWhere('created_by', $user->id));
         }
 
         if (self::isOrtuPanel()) {

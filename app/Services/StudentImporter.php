@@ -274,6 +274,9 @@ class StudentImporter
             'campus_id' => $campus->getKey(),
             'name' => $name,
             'status' => 'active',
+            // Penanda pencatat: santri hasil impor yang belum masuk rombel
+            // tetap terlihat oleh guru yang mengimpornya.
+            'created_by' => auth()->id(),
         ]);
     }
 

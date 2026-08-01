@@ -356,7 +356,8 @@ class ScoreSheetTest extends TestCase
             'assignment_dates' => [['date' => '2026-08-17']],
         ]);
 
-        $this->assertSame('03 Aug 2026', $sheet->fresh()->dateLabel('meeting_dates', 0));
+        // Nama bulan mengikuti locale Carbon yang dikunci ke bahasa Indonesia.
+        $this->assertSame('03 Agt 2026', $sheet->fresh()->dateLabel('meeting_dates', 0));
         $this->assertNull($sheet->dateLabel('meeting_dates', 5));
 
         $this->actingAs($this->tutor)

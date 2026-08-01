@@ -26,6 +26,15 @@ class ScoreSheet extends Model
     /** Jumlah maksimal Nilai Ulangan Harian. */
     public const MAX_QUIZZES = 5;
 
+    /**
+     * Jumlah pertemuan pada jurnal pembelajaran.
+     *
+     * Jurnal cetak sudah bernomor 1–14, jadi angka ini yang dipakai untuk
+     * menyiapkan baris kosong dan memberi nomor pada aplikasi mobile. Bukan
+     * batas keras: pertemuan susulan boleh melewatinya.
+     */
+    public const JOURNAL_MEETINGS = 14;
+
     protected $fillable = [
         'rombel_id',
         'subject_id',
@@ -81,6 +90,12 @@ class ScoreSheet extends Model
     public function rows(): HasMany
     {
         return $this->hasMany(ScoreSheetStudent::class);
+    }
+
+    /** Jurnal pembelajaran, urut menurut nomor pertemuan. */
+    public function journalEntries(): HasMany
+    {
+        return $this->hasMany(JournalEntry::class)->orderBy('meeting_no');
     }
 
     public function getSemesterLabelAttribute(): string

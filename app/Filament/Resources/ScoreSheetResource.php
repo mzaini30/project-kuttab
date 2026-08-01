@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\ScoreSheetResource\Pages;
+use App\Filament\Resources\ScoreSheetResource\RelationManagers\JournalRelationManager;
 use App\Filament\Resources\ScoreSheetResource\RelationManagers\RowsRelationManager;
 use App\Models\Rombel;
 use App\Models\ScoreSheet;
@@ -213,6 +214,11 @@ class ScoreSheetResource extends Resource
                         ->icon('heroicon-o-document-text')
                         ->url(fn (ScoreSheet $record): string => route('olah-nilai.raport', $record))
                         ->openUrlInNewTab(),
+                    Tables\Actions\Action::make('cetakJurnal')
+                        ->label('Cetak Jurnal Pembelajaran')
+                        ->icon('heroicon-o-book-open')
+                        ->url(fn (ScoreSheet $record): string => route('jurnal.cetak', $record))
+                        ->openUrlInNewTab(),
                     Tables\Actions\Action::make('publish')
                         ->label('Salin ke Rapot Akademik')
                         ->icon('heroicon-o-arrow-right-on-rectangle')
@@ -262,6 +268,7 @@ class ScoreSheetResource extends Resource
     {
         return [
             RowsRelationManager::class,
+            JournalRelationManager::class,
         ];
     }
 

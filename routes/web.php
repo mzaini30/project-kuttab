@@ -1,8 +1,13 @@
 <?php
 
+use App\Http\Controllers\DaftarHadirPdfController;
+use App\Http\Controllers\JurnalPdfController;
+use App\Http\Controllers\KehadiranAsatidzahPdfController;
 use App\Http\Controllers\Mobile\AuthController as MobileAuthController;
 use App\Http\Controllers\Mobile\DashboardController as MobileDashboardController;
+use App\Http\Controllers\Mobile\JournalController as MobileJournalController;
 use App\Http\Controllers\Mobile\ScoreController as MobileScoreController;
+use App\Http\Controllers\Mobile\TeacherAttendanceController as MobileTeacherAttendanceController;
 use App\Http\Controllers\QuranReportPdfController;
 use App\Http\Controllers\ReportCardPdfController;
 use App\Http\Controllers\ScoreSheetPdfController;
@@ -49,7 +54,14 @@ Route::prefix('m')->name('m.')->group(function () {
         Route::get('/santri', [MobileDashboardController::class, 'students'])->name('santri');
         Route::get('/profil', [MobileDashboardController::class, 'profile'])->name('profil');
 
+        // Jurnal kehadiran guru sendiri — satu layar per hari.
+        Route::get('/kehadiran', [MobileTeacherAttendanceController::class, 'index'])->name('kehadiran');
+        Route::post('/kehadiran', [MobileTeacherAttendanceController::class, 'simpan'])->name('kehadiran.simpan');
+
         Route::prefix('lembar/{sheet}')->group(function () {
+            Route::get('/jurnal', [MobileJournalController::class, 'index'])->name('jurnal');
+            Route::post('/jurnal', [MobileJournalController::class, 'simpan'])->name('jurnal.simpan');
+
             Route::get('/sikap', [MobileScoreController::class, 'sikap'])->name('sikap');
             Route::post('/sikap', [MobileScoreController::class, 'simpanSikap'])->name('sikap.simpan');
 
@@ -87,4 +99,16 @@ Route::middleware('auth')->group(function () {
         ->name('olah-nilai.rekap');
     Route::get('/olah-nilai/{scoreSheet}/raport', [ScoreSheetPdfController::class, 'raport'])
         ->name('olah-nilai.raport');
+
+    // Cetak Jurnal Pembelajaran Guru Mapel.
+    Route::get('/jurnal/{scoreSheet}', [JurnalPdfController::class, 'cetak'])
+        ->name('jurnal.cetak');
+
+    // Cetak Daftar Hadir Santri — matriks sebulan, diturunkan dari jurnal.
+    Route::get('/daftar-hadir/{rombel}', [DaftarHadirPdfController::class, 'cetak'])
+        ->name('daftar-hadir.cetak');
+
+    // Cetak Jurnal Kehadiran Asatidzah — satu siklus 26 s.d. 25.
+    Route::get('/kehadiran-asatidzah/{period}', [KehadiranAsatidzahPdfController::class, 'cetak'])
+        ->name('kehadiran-asatidzah.cetak');
 });

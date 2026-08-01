@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Mobile;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Mobile\Concerns\HandlesSheetForms;
 use App\Models\ScoreSheet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,6 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ScoreController extends Controller
 {
+    use HandlesSheetForms;
+
     /** Kolom akademik yang boleh diisi lewat aplikasi mobile. */
     private const ACADEMIC = [
         'assignments' => ['label' => 'Tugas Harian', 'max' => ScoreSheet::MAX_ASSIGNMENTS],
@@ -168,22 +170,6 @@ class ScoreController extends Controller
     // ----------------------------------------------------------------- HELPER
 
     /**
-     * Balasan setelah menyimpan.
-     *
-     * Antrian offline mengirim ulang lewat fetch dan butuh balasan JSON —
-     * redirect akan diikuti fetch dan menyulitkan pembedaan sukses dari
-     * pengalihan ke halaman login saat sesi habis.
-     */
-    protected function tersimpan(Request $request, string $pesan): RedirectResponse|JsonResponse
-    {
-        if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'pesan' => $pesan]);
-        }
-
-        return back()->with('status', $pesan);
-    }
-
-    /**
      * Baris nilai diurutkan seperti daftar hadir (nama santri).
      *
      * @return \Illuminate\Support\Collection<int, \App\Models\ScoreSheetStudent>
@@ -195,17 +181,6 @@ class ScoreController extends Controller
             ->get()
             ->sortBy(fn ($row): string => $row->student?->name ?? '')
             ->values();
-    }
-
-    protected function authorizeSheet(ScoreSheet $sheet): void
-    {
-        $user = Auth::user();
-
-        abort_unless(
-            $user->isSuperAdmin() || $sheet->tutor_id === $user->id,
-            Response::HTTP_FORBIDDEN,
-            'Lembar nilai ini bukan milik Anda.'
-        );
     }
 
     /**

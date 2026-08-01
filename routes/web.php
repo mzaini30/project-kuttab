@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\DaftarHadirPdfController;
+use App\Http\Controllers\JurnalPdfController;
 use App\Http\Controllers\Mobile\AuthController as MobileAuthController;
 use App\Http\Controllers\Mobile\DashboardController as MobileDashboardController;
+use App\Http\Controllers\Mobile\JournalController as MobileJournalController;
 use App\Http\Controllers\Mobile\ScoreController as MobileScoreController;
 use App\Http\Controllers\QuranReportPdfController;
 use App\Http\Controllers\ReportCardPdfController;
@@ -50,6 +53,9 @@ Route::prefix('m')->name('m.')->group(function () {
         Route::get('/profil', [MobileDashboardController::class, 'profile'])->name('profil');
 
         Route::prefix('lembar/{sheet}')->group(function () {
+            Route::get('/jurnal', [MobileJournalController::class, 'index'])->name('jurnal');
+            Route::post('/jurnal', [MobileJournalController::class, 'simpan'])->name('jurnal.simpan');
+
             Route::get('/sikap', [MobileScoreController::class, 'sikap'])->name('sikap');
             Route::post('/sikap', [MobileScoreController::class, 'simpanSikap'])->name('sikap.simpan');
 
@@ -87,4 +93,12 @@ Route::middleware('auth')->group(function () {
         ->name('olah-nilai.rekap');
     Route::get('/olah-nilai/{scoreSheet}/raport', [ScoreSheetPdfController::class, 'raport'])
         ->name('olah-nilai.raport');
+
+    // Cetak Jurnal Pembelajaran Guru Mapel.
+    Route::get('/jurnal/{scoreSheet}', [JurnalPdfController::class, 'cetak'])
+        ->name('jurnal.cetak');
+
+    // Cetak Daftar Hadir Santri — matriks sebulan, diturunkan dari jurnal.
+    Route::get('/daftar-hadir/{rombel}', [DaftarHadirPdfController::class, 'cetak'])
+        ->name('daftar-hadir.cetak');
 });

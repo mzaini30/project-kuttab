@@ -6,6 +6,7 @@
 /public/hot
 /public/storage
 /public/raport
+/public/jurnal
 /storage/*.key
 /storage/pail
 /vendor

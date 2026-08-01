@@ -6,14 +6,17 @@ use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\ReportCardResource\Pages;
 use App\Filament\Resources\ReportCardResource\RelationManagers\GradesRelationManager;
 use App\Models\ReportCard;
+use App\Services\AttendanceRecap;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Infolists;
 use Filament\Infolists\Infolist;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class ReportCardResource extends Resource
 {
@@ -135,13 +138,47 @@ class ReportCardResource extends Resource
                         ? route('raport.mid', $record)
                         : route('raport.akademik', $record))
                     ->openUrlInNewTab(),
+                Tables\Actions\Action::make('rekapKehadiran')
+                    ->label('Isi Ketidakhadiran dari Jurnal')
+                    ->icon('heroicon-o-clipboard-document-check')
+                    ->color('gray')
+                    ->visible(fn (): bool => ! self::isOrtuPanel())
+                    ->requiresConfirmation()
+                    ->modalDescription('Jumlah hari sakit, izin, dan tanpa keterangan dihitung ulang dari presensi jurnal sepanjang semester ini. Isian lama akan ditimpa.')
+                    ->action(fn (ReportCard $record) => self::isiRekapKehadiran([$record])),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('rekapKehadiran')
+                        ->label('Isi Ketidakhadiran dari Jurnal')
+                        ->icon('heroicon-o-clipboard-document-check')
+                        ->requiresConfirmation()
+                        ->deselectRecordsAfterCompletion()
+                        ->action(fn (Collection $records) => self::isiRekapKehadiran($records)),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /**
+     * Hitung ulang rekap ketidakhadiran dari presensi jurnal.
+     *
+     * Rapot tanpa rombel dilewati — tanpa rombel, tidak ada daftar hadir yang
+     * bisa dirujuk.
+     *
+     * @param  iterable<int, ReportCard>  $records
+     */
+    protected static function isiRekapKehadiran(iterable $records): void
+    {
+        $filled = app(AttendanceRecap::class)->fillReportCards($records);
+
+        Notification::make()
+            ->title($filled > 0
+                ? "Ketidakhadiran {$filled} rapot diperbarui dari jurnal."
+                : 'Tidak ada rapot yang bisa diisi — pastikan rapot tertaut ke rombel dan jurnalnya sudah dipresensi.')
+            ->color($filled > 0 ? 'success' : 'warning')
+            ->send();
     }
 
     public static function infolist(Infolist $infolist): Infolist

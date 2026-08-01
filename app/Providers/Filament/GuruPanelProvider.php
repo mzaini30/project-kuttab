@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Guru\Widgets\GuruStatsOverview;
+use App\Filament\Pages\DaftarHadir;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\ReportCardResource;
 use App\Filament\Resources\ScheduleResource;
@@ -56,6 +57,7 @@ class GuruPanelProvider extends PanelProvider
             ])
             ->pages([
                 Pages\Dashboard::class,
+                DaftarHadir::class,
             ])
             ->widgets([
                 GuruStatsOverview::class,

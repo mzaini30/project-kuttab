@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Foundation\Events\LocaleUpdated;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Nama hari & bulan pada rapot, jurnal, dan aplikasi guru harus
+        // berbahasa Indonesia. Yang diubah hanya locale Carbon — bukan locale
+        // aplikasi — supaya pesan bawaan Laravel dan antarmuka Filament tidak
+        // ikut berpindah bahasa.
         //
+        // Terjemahan tanggal dibawa Carbon sendiri, tidak lewat ekstensi intl,
+        // jadi tetap jalan di produksi.
+        Carbon::setLocale('id');
+
+        // Carbon mengikuti locale aplikasi, dan Filament menyetel ulang locale
+        // saat panelnya di-boot — tanpa pengait ini, tanggal di halaman panel
+        // kembali berbahasa Inggris sementara di halaman lain tetap Indonesia.
+        Event::listen(LocaleUpdated::class, fn () => Carbon::setLocale('id'));
     }
 }

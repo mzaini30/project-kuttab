@@ -361,6 +361,22 @@ Tidak ada satu pun yang mengubah perhitungan nilai yang sudah stabil.
    Siswa/Santri sebagai aksi **Impor Excel**. Tingkat & paralel diambil dari judul A1;
    nama sheet dipakai sebagai *kode* rombel — di situ ia justru cocok dan unik.
 
+   Importer menerima **dua bentuk berkas**, dibedakan dari baris kepalanya:
+
+   | Bentuk | Penanda | Perilaku |
+   |---|---|---|
+   | Daftar hadir | kepala `NO` + `NAMA` persis | satu sheet = satu rombel; santri langsung ditautkan ke rombel |
+   | Tabel datar | kepala bernama lain, mis. `Nama Lengkap` | satu baris = satu santri; **tidak** menautkan ke rombel |
+
+   Tabel datar (contoh: `public/siswa/ROMBEL.xlsx`) mengenali kolom Nama, Nama
+   Panggilan, NIS, Jenis Kelamin, Kampus, Kelas, dan Kuttab/Rombel. Urutan kolom bebas,
+   yang tidak dikenali diabaikan, dan hanya kolom nama yang wajib. Sengaja tidak
+   menautkan ke rombel: tanpa tingkat dan tahun ajaran, rombel hanya bisa ditebak.
+   Nilai kolom Kuttab/Rombel disimpan ke `students.kuttab`, bukan dipakai membuat rombel.
+
+   Nama kolom dicocokkan **per kata utuh**, bukan potongan huruf — "Je**nis** Kelamin"
+   sempat terbaca sebagai kolom NIS dan menabrak unique-nya.
+
 **Temuan dari impor berkas asli:** 110 baris nama, tetapi hanya **109 nama unik** —
 "Muhammad Fatih Karim" muncul di sheet `tamhidi` dan `6A` sekaligus. Karena importer
 memakai nama sebagai kunci santri, keduanya tergabung menjadi satu orang di dua rombel.

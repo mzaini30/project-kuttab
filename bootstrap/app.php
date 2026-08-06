@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'mobile' => \App\Http\Middleware\EnsureMobileUser::class,
+            'ppdb.access' => \App\Http\Middleware\EnsurePpdbAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

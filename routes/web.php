@@ -8,6 +8,7 @@ use App\Http\Controllers\Mobile\DashboardController as MobileDashboardController
 use App\Http\Controllers\Mobile\JournalController as MobileJournalController;
 use App\Http\Controllers\Mobile\ScoreController as MobileScoreController;
 use App\Http\Controllers\Mobile\TeacherAttendanceController as MobileTeacherAttendanceController;
+use App\Http\Controllers\PpdbController;
 use App\Http\Controllers\QuranReportPdfController;
 use App\Http\Controllers\ReportCardPdfController;
 use App\Http\Controllers\ScoreSheetPdfController;
@@ -36,6 +37,25 @@ Route::get('/panduan', function () {
         ->setPaper('a4', 'portrait')
         ->stream('panduan-penggunaan-homeschooling.pdf');
 })->name('panduan');
+
+/*
+|--------------------------------------------------------------------------
+| Penerimaan Santri Baru (PPDB) — publik, dikunci kode akses
+|--------------------------------------------------------------------------
+| Kode akses dibuat admin dan dikirim ke calon santri lewat WhatsApp
+| setelah pembayaran pendaftaran diterima. Formulir baru terbuka setelah
+| kode diverifikasi (lihat App\Http\Middleware\EnsurePpdbAccess).
+*/
+Route::prefix('pendaftaran')->name('ppdb.')->group(function () {
+    Route::get('/', [PpdbController::class, 'gate'])->name('gate');
+    Route::post('/', [PpdbController::class, 'verify'])->name('verify')->middleware('throttle:10,1');
+    Route::get('/sukses', [PpdbController::class, 'success'])->name('success');
+
+    Route::middleware('ppdb.access')->group(function () {
+        Route::get('/formulir', [PpdbController::class, 'form'])->name('form');
+        Route::post('/formulir', [PpdbController::class, 'store'])->name('store');
+    });
+});
 
 /*
 |--------------------------------------------------------------------------

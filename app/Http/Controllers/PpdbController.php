@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Campus;
+use App\Models\RegistrationAccessCode;
+use App\Models\StudentRegistration;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+/**
+ * Formulir pendaftaran santri baru (PPDB) publik — terkunci di belakang
+ * kode akses yang diberikan admin lewat WhatsApp setelah pembayaran
+ * pendaftaran diterima. Lihat App\Http\Middleware\EnsurePpdbAccess.
+ */
+class PpdbController extends Controller
+{
+    public function gate(): View
+    {
+        return view('ppdb.gate', [
+            'adminWhatsapp' => config('ppdb.admin_whatsapp'),
+        ]);
+    }
+
+    public function verify(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32'],
+        ], [], ['code' => 'Kode akses']);
+
+        $code = RegistrationAccessCode::where('code', strtoupper(trim($data['code'])))->first();
+
+        if (! $code || ! $code->isUsable()) {
+            return back()
+                ->withErrors(['code' => 'Kode akses tidak valid, sudah dipakai, atau kedaluwarsa. Silakan hubungi admin.'])
+                ->withInput();
+        }
+
+        $request->session()->put('ppdb_code_id', $code->id);
+
+        return redirect()->route('ppdb.form');
+    }
+
+    public function form(Request $request): View
+    {
+        $code = RegistrationAccessCode::find($request->session()->get('ppdb_code_id'));
+
+        return view('ppdb.form', [
+            'code' => $code,
+            'campuses' => Campus::orderBy('name')->get(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $code = RegistrationAccessCode::find($request->session()->get('ppdb_code_id'));
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'nickname' => ['nullable', 'string', 'max:255'],
+            'gender' => ['required', 'in:L,P'],
+            'birth_place' => ['nullable', 'string', 'max:255'],
+            'birth_date' => ['nullable', 'date'],
+            'nik' => ['nullable', 'string', 'max:32'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'previous_school' => ['nullable', 'string', 'max:255'],
+            'registration_class' => ['nullable', 'string', 'max:255'],
+            'campus_id' => ['nullable', 'exists:campuses,id'],
+            'father_name' => ['nullable', 'string', 'max:255'],
+            'father_phone' => ['nullable', 'string', 'max:32'],
+            'father_occupation' => ['nullable', 'string', 'max:255'],
+            'mother_name' => ['nullable', 'string', 'max:255'],
+            'mother_phone' => ['nullable', 'string', 'max:32'],
+            'mother_occupation' => ['nullable', 'string', 'max:255'],
+            'guardian_name' => ['nullable', 'string', 'max:255'],
+            'guardian_phone' => ['nullable', 'string', 'max:32'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ], [], [
+            'name' => 'Nama lengkap',
+            'gender' => 'Jenis kelamin',
+        ]);
+
+        if (! $code || ! $code->isUsable()) {
+            $request->session()->forget('ppdb_code_id');
+
+            return redirect()->route('ppdb.gate')
+                ->withErrors(['code' => 'Sesi kode akses sudah berakhir, silakan masukkan kembali.']);
+        }
+
+        $registration = DB::transaction(function () use ($data, $code) {
+            $registration = StudentRegistration::create($data + [
+                'registration_access_code_id' => $code->id,
+            ]);
+
+            $code->update(['status' => 'terpakai', 'used_at' => now()]);
+
+            return $registration;
+        });
+
+        $request->session()->forget('ppdb_code_id');
+        $request->session()->flash('ppdb_registration_id', $registration->id);
+
+        return redirect()->route('ppdb.success');
+    }
+
+    public function success(Request $request): View|RedirectResponse
+    {
+        $registrationId = $request->session()->get('ppdb_registration_id');
+        $registration = $registrationId ? StudentRegistration::find($registrationId) : null;
+
+        if (! $registration) {
+            return redirect()->route('ppdb.gate');
+        }
+
+        return view('ppdb.success', [
+            'registration' => $registration,
+            'adminWhatsapp' => config('ppdb.admin_whatsapp'),
+        ]);
+    }
+}

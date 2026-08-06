@@ -22,4 +22,15 @@ php artisan route:cache
 # Jalankan migrasi database (aman diulang tiap deploy)
 php artisan migrate --force || true
 
+# Pemicu Laravel Scheduler — container ini tidak punya cron sistem, jadi
+# jadwal (generate SPP bulanan, reminder WA tagihan, dst. di routes/console.php)
+# tidak akan pernah jalan tanpa loop ini. Berjalan di background, satu proses
+# per menit, berdampingan dengan Apache di container yang sama.
+(
+    while true; do
+        php artisan schedule:run >> /dev/null 2>&1
+        sleep 60
+    done
+) &
+
 exec apache2-foreground

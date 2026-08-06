@@ -12,3 +12,8 @@ Artisan::command('inspire', function () {
 Schedule::command('billing:generate-spp', ['--month' => now()->month])
     ->monthlyOn(1, '00:05')
     ->timezone('Asia/Jakarta');
+
+// Reminder WA tagihan/SPP belum lunas: H-3, hari-H, lalu tiap 3 hari saat menunggak.
+Schedule::command('billing:send-reminders')
+    ->dailyAt('08:00')
+    ->timezone('Asia/Jakarta');

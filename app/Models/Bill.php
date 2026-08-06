@@ -23,6 +23,8 @@ class Bill extends Model
         'method',
         'notes',
         'recorded_by',
+        'last_reminder_at',
+        'reminder_count',
     ];
 
     protected function casts(): array
@@ -30,6 +32,7 @@ class Bill extends Model
         return [
             'due_date' => 'date',
             'paid_at' => 'date',
+            'last_reminder_at' => 'datetime',
         ];
     }
 

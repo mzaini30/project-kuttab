@@ -6,8 +6,10 @@ use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\BillResource\Pages;
 use App\Models\Bill;
 use App\Models\FeeType;
+use App\Services\BillReminderService;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -153,6 +155,11 @@ class BillResource extends Resource
                     ->date()
                     ->placeholder('—')
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('last_reminder_at')
+                    ->label('Reminder WA Terakhir')
+                    ->dateTime('d M Y H:i')
+                    ->placeholder('Belum pernah')
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
@@ -193,6 +200,16 @@ class BillResource extends Resource
                             'recorded_by' => auth()->id(),
                         ]);
                     }),
+                Tables\Actions\Action::make('remind')
+                    ->label('Kirim Reminder WA')
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->color('gray')
+                    ->visible(fn (Bill $record): bool => $record->status !== 'paid' && ! self::isOrtuPanel())
+                    ->requiresConfirmation()
+                    ->modalDescription(fn (Bill $record, BillReminderService $reminders): string => $reminders->messageFor($record))
+                    ->action(function (Bill $record, BillReminderService $reminders): void {
+                        self::notifyReminderResult($reminders->remind($record));
+                    }),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
@@ -211,6 +228,27 @@ class BillResource extends Resource
                                 'recorded_by' => auth()->id(),
                             ]));
                         }),
+                    Tables\Actions\BulkAction::make('remindBulk')
+                        ->label('Kirim Reminder WA')
+                        ->icon('heroicon-o-chat-bubble-left-right')
+                        ->color('gray')
+                        ->visible(fn (): bool => ! self::isOrtuPanel())
+                        ->requiresConfirmation()
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (Collection $records, BillReminderService $reminders): void {
+                            $unpaid = $records->filter(fn (Bill $bill): bool => $bill->status !== 'paid');
+
+                            $totals = $unpaid->reduce(function (array $carry, Bill $bill) use ($reminders): array {
+                                $result = $reminders->remind($bill);
+
+                                return [
+                                    'sent' => $carry['sent'] + $result['sent'],
+                                    'failed' => $carry['failed'] + $result['failed'],
+                                ];
+                            }, ['sent' => 0, 'failed' => 0]);
+
+                            self::notifyReminderResult($totals);
+                        }),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ])
@@ -228,6 +266,27 @@ class BillResource extends Resource
         }
 
         return $query;
+    }
+
+    /** @param  array{sent: int, failed: int}  $result */
+    protected static function notifyReminderResult(array $result): void
+    {
+        $total = $result['sent'] + $result['failed'];
+
+        if ($total === 0) {
+            Notification::make()
+                ->title('Tidak ada wali dengan nomor WA yang bisa dihubungi.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->title("Reminder terkirim ke {$result['sent']} dari {$total} nomor wali.")
+            ->body($result['failed'] > 0 ? "{$result['failed']} nomor gagal dikirim — cek pengaturan Watzap atau log aplikasi." : null)
+            ->color($result['failed'] > 0 ? 'warning' : 'success')
+            ->send();
     }
 
     /** @return array<int, string> */

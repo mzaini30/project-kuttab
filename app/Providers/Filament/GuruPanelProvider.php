@@ -6,6 +6,7 @@ use App\Filament\Guru\Widgets\GuruStatsOverview;
 use App\Filament\Pages\DaftarHadir;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\ReportCardResource;
+use App\Filament\Resources\RpkResource;
 use App\Filament\Resources\ScheduleResource;
 use App\Filament\Resources\ScoreSheetResource;
 use App\Filament\Resources\StudentResource;
@@ -50,6 +51,7 @@ class GuruPanelProvider extends PanelProvider
             ->resources([
                 ScheduleResource::class,
                 MaterialResource::class,
+                RpkResource::class,
                 StudentResource::class,
                 ScoreSheetResource::class,
                 ReportCardResource::class,

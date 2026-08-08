@@ -19,9 +19,9 @@ class Subject extends Model
      */
     public const CATEGORIES = [
         'muatan_khusus' => 'Muatan Khusus',
-        'tsaqofah'      => 'Tsaqofah',
-        'murofaqot'     => 'Murofaqot',
-        'quran'         => 'Qur\'an',
+        'tsaqofah' => 'Tsaqofah',
+        'murofaqot' => 'Murofaqot',
+        'quran' => 'Qur\'an',
     ];
 
     protected $fillable = [
@@ -66,5 +66,13 @@ class Subject extends Model
     public function schedules(): HasMany
     {
         return $this->hasMany(Schedule::class);
+    }
+
+    /**
+     * RPK (rencana pembelajaran) pada mata pelajaran ini.
+     */
+    public function rpks(): HasMany
+    {
+        return $this->hasMany(Rpk::class);
     }
 }

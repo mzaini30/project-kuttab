@@ -8,6 +8,7 @@
 /public/raport
 /public/jurnal
 /public/siswa
+/public/rpk
 /storage/*.key
 /storage/pail
 /vendor

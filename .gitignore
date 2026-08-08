@@ -9,6 +9,10 @@
 /public/jurnal
 /public/siswa
 /public/rpk
+# Dokumen spesifikasi dari pengelola. Folder public/ disajikan langsung ke
+# internet dan `railway up` mengikuti berkas ini, jadi dokumen internal tidak
+# boleh berada di sana tanpa dikecualikan.
+/public/Spesifikasi_*.pdf
 /storage/*.key
 /storage/pail
 /vendor

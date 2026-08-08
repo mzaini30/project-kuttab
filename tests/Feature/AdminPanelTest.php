@@ -61,6 +61,15 @@ class AdminPanelTest extends TestCase
             'score-sheets create' => ['/admin/score-sheets/create'],
             'rpks index' => ['/admin/rpks'],
             'rpks create' => ['/admin/rpks/create'],
+            'announcements index' => ['/admin/announcements'],
+            'announcements create' => ['/admin/announcements/create'],
+            'foster-guardians index' => ['/admin/foster-guardians'],
+            'foster-guardians create' => ['/admin/foster-guardians/create'],
+            'foster-sponsorships index' => ['/admin/foster-sponsorships'],
+            'foster-sponsorships create' => ['/admin/foster-sponsorships/create'],
+            'foster-contributions index' => ['/admin/foster-contributions'],
+            'foster-contributions create' => ['/admin/foster-contributions/create'],
+            'reminder wali asuh' => ['/admin/reminder-wali-asuh'],
         ];
     }
 

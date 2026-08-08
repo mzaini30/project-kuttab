@@ -17,3 +17,9 @@ Schedule::command('billing:generate-spp', ['--month' => now()->month])
 Schedule::command('billing:send-reminders')
     ->dailyAt('08:00')
     ->timezone('Asia/Jakarta');
+
+// Reminder WA wali asuh GOTAPS, jadwal sama dengan reminder tagihan.
+// Dipisah jamnya agar tidak menumpuk di antrean pengiriman Watzap.
+Schedule::command('gotaps:send-reminders')
+    ->dailyAt('08:30')
+    ->timezone('Asia/Jakarta');

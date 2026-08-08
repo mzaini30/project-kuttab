@@ -130,6 +130,24 @@ class Student extends Model
     }
 
     /**
+     * Pembiayaan GOTAPS yang diterima santri ini.
+     */
+    public function fosterSponsorships(): HasMany
+    {
+        return $this->hasMany(FosterSponsorship::class);
+    }
+
+    /**
+     * Wali asuh yang menanggung santri ini.
+     */
+    public function fosterGuardians(): BelongsToMany
+    {
+        return $this->belongsToMany(FosterGuardian::class, 'foster_sponsorships')
+            ->withPivot(['amount', 'cycle', 'status'])
+            ->withTimestamps();
+    }
+
+    /**
      * Label kelas SD yang mudah dibaca, mis. "Kelas 3 SD".
      */
     public function getGradeLabelAttribute(): string

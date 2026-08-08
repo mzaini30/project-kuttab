@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\FeeTypeResource\Pages;
 use App\Models\FeeType;
 use Filament\Forms;
@@ -12,6 +13,8 @@ use Filament\Tables\Table;
 
 class FeeTypeResource extends Resource
 {
+    use HasAccessControl;
+
     protected static ?string $model = FeeType::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-tag';

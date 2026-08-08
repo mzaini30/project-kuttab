@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Models\Rombel;
 use App\Models\ScoreSheet;
 use App\Services\AttendanceRecap;
@@ -20,6 +21,8 @@ use Illuminate\Support\Collection;
  */
 class DaftarHadir extends Page
 {
+    use HasAccessControl;
+
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
 
     protected static ?string $navigationGroup = 'Akademik';

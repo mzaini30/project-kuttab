@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\AccessControl;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -18,6 +20,8 @@ class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    use LogsActivity;
 
     /**
      * The attributes that are mass assignable.
@@ -43,6 +47,9 @@ class User extends Authenticatable implements FilamentUser
         'password',
         'remember_token',
     ];
+
+    /** Cache peran, diisi oleh roleModel(). */
+    protected ?Role $resolvedRole = null;
 
     /**
      * Get the attributes that should be cast.
@@ -186,11 +193,25 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Akses panel per peran:
+     * Peran pengguna ini pada tabel `roles`. Null bila perannya belum
+     * terdaftar di sana.
+     */
+    public function roleModel(): ?Role
+    {
+        // Diingat sepanjang instance hidup: canAccessPanel dipanggil berkali-kali
+        // dalam satu request.
+        return $this->resolvedRole ??= Role::query()->where('key', $this->role)->first();
+    }
+
+    /**
+     * Akses panel per peran. Peran bawaan tetap seperti semula:
      * - admin (/admin) : super_admin
      * - guru  (/guru)  : tutor
      * - ortu  (/ortu)  : parent
-     * Super admin boleh masuk semua panel.
+     *
+     * Peran tambahan yang dibuat lewat menu Hak Akses memakai kolom `panel`
+     * pada tabel roles. Menu yang terlihat di dalamnya diatur terpisah oleh
+     * {@see AccessControl}.
      */
     public function canAccessPanel(Panel $panel): bool
     {
@@ -198,11 +219,16 @@ class User extends Authenticatable implements FilamentUser
             return true;
         }
 
-        return match ($panel->getId()) {
-            'admin' => $this->isSuperAdmin(),
+        $allowed = match ($panel->getId()) {
             'guru' => $this->isTutor(),
             'ortu' => $this->isParent(),
             default => false,
         };
+
+        if ($allowed) {
+            return true;
+        }
+
+        return $this->roleModel()?->panel === $panel->getId();
     }
 }

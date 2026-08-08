@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\StudentRegistrationResource\Pages;
 use App\Models\Campus;
 use App\Models\Student;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\DB;
 
 class StudentRegistrationResource extends Resource
 {
+    use HasAccessControl;
+
     protected static ?string $model = StudentRegistration::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-inbox-arrow-down';

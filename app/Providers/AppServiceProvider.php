@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\AccessControl;
 use Illuminate\Foundation\Events\LocaleUpdated;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -14,7 +15,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Singleton supaya izin satu peran cukup diambil sekali per request —
+        // sidebar memanggil canAccess() untuk tiap menu.
+        $this->app->singleton(AccessControl::class);
     }
 
     /**

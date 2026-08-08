@@ -2,17 +2,23 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\UserResource\Pages;
+use App\Models\Role;
 use App\Models\User;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserResource extends Resource
 {
+    use HasAccessControl;
+
     protected static ?string $model = User::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
@@ -28,16 +34,14 @@ class UserResource extends Resource
     /**
      * Pilihan peran pengguna yang dipakai bersama di form & filter.
      *
+     * Diambil dari tabel `roles` supaya peran tambahan yang dibuat lewat menu
+     * Hak Akses langsung bisa dipilih di sini.
+     *
      * @return array<string, string>
      */
     public static function roleOptions(): array
     {
-        return [
-            'super_admin' => 'Super Admin',
-            'tutor' => 'Tutor',
-            'parent' => 'Orang Tua',
-            'student' => 'Siswa',
-        ];
+        return Role::options();
     }
 
     public static function form(Form $form): Form
@@ -122,6 +126,36 @@ class UserResource extends Resource
                     ->options(self::roleOptions()),
             ])
             ->actions([
+                Tables\Actions\Action::make('resetPassword')
+                    ->label('Reset Password')
+                    ->icon('heroicon-o-key')
+                    ->color('warning')
+                    ->modalHeading(fn (User $record): string => "Reset Password — {$record->name}")
+                    ->modalSubmitActionLabel('Simpan Password Baru')
+                    ->form([
+                        Forms\Components\TextInput::make('password')
+                            ->label('Password Baru')
+                            ->password()
+                            ->revealable()
+                            ->required()
+                            ->minLength(8)
+                            ->maxLength(255)
+                            ->default(fn (): string => Str::password(12, symbols: false))
+                            ->helperText('Sudah diisikan password acak. Ganti bila ingin menentukan sendiri, lalu sampaikan ke pengguna.'),
+                    ])
+                    ->action(function (User $record, array $data): void {
+                        $record->update(['password' => Hash::make($data['password'])]);
+
+                        // Sesi lama ikut gugur supaya perangkat yang masih
+                        // login memakai password lama tidak bisa lanjut.
+                        $record->tokens()->delete();
+
+                        Notification::make()
+                            ->title('Password berhasil direset.')
+                            ->body("Sampaikan password baru ke {$record->name}.")
+                            ->success()
+                            ->send();
+                    }),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\GuardianResource\Pages;
 use App\Models\Guardian;
 use Filament\Forms;
@@ -12,6 +13,8 @@ use Filament\Tables\Table;
 
 class GuardianResource extends Resource
 {
+    use HasAccessControl;
+
     protected static ?string $model = Guardian::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-users';

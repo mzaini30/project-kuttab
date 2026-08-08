@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\FosterSponsorshipResource;
 use App\Models\FosterSponsorship;
 use App\Services\FosterReminderService;
@@ -20,6 +21,7 @@ use Filament\Tables\Table;
  */
 class ReminderWaliAsuh extends Page implements HasTable
 {
+    use HasAccessControl;
     use InteractsWithTable;
 
     protected static ?string $navigationIcon = 'heroicon-o-bell-alert';

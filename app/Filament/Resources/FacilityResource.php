@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\FacilityResource\Pages;
 use App\Models\Facility;
 use Filament\Forms;
@@ -12,6 +13,8 @@ use Filament\Tables\Table;
 
 class FacilityResource extends Resource
 {
+    use HasAccessControl;
+
     protected static ?string $model = Facility::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-wrench-screwdriver';

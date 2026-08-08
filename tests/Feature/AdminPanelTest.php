@@ -82,6 +82,9 @@ class AdminPanelTest extends TestCase
             'case-books create' => ['/admin/case-books/create'],
             'bbo index' => ['/admin/bbo-activities'],
             'bbo create' => ['/admin/bbo-activities/create'],
+            'roles index' => ['/admin/roles'],
+            'roles create' => ['/admin/roles/create'],
+            'activity-logs index' => ['/admin/activity-logs'],
         ];
     }
 

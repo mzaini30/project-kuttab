@@ -130,6 +130,22 @@ class Student extends Model
     }
 
     /**
+     * Surat izin (sakit/keperluan) santri ini.
+     */
+    public function permits(): HasMany
+    {
+        return $this->hasMany(StudentPermit::class);
+    }
+
+    /**
+     * Kasus pembinaan adab santri ini di Klinik Adab.
+     */
+    public function adabCases(): HasMany
+    {
+        return $this->hasMany(AdabCase::class);
+    }
+
+    /**
      * Pembiayaan GOTAPS yang diterima santri ini.
      */
     public function fosterSponsorships(): HasMany

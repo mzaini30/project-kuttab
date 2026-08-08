@@ -70,6 +70,10 @@ class AdminPanelTest extends TestCase
             'foster-contributions index' => ['/admin/foster-contributions'],
             'foster-contributions create' => ['/admin/foster-contributions/create'],
             'reminder wali asuh' => ['/admin/reminder-wali-asuh'],
+            'student-permits index' => ['/admin/student-permits'],
+            'student-permits create' => ['/admin/student-permits/create'],
+            'adab-cases index' => ['/admin/adab-cases'],
+            'adab-cases create' => ['/admin/adab-cases/create'],
         ];
     }
 

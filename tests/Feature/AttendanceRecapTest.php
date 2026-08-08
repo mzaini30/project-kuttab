@@ -9,6 +9,7 @@ use App\Models\ReportCard;
 use App\Models\Rombel;
 use App\Models\ScoreSheet;
 use App\Models\Student;
+use App\Models\StudentPermit;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\AttendanceRecap;
@@ -385,5 +386,149 @@ class AttendanceRecapTest extends TestCase
         $this->actingAs($this->tutor)
             ->get(route('daftar-hadir.cetak', [$this->rombel, 'bulan' => 'bukan-tanggal']))
             ->assertSuccessful();
+    }
+
+    // ------------------------------------------------------- SURAT IZIN
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function makePermit(Student $student, string $from, string $to, array $overrides = []): StudentPermit
+    {
+        return StudentPermit::create(array_merge([
+            'student_id' => $student->id,
+            'type' => 'sakit',
+            'start_date' => $from,
+            'end_date' => $to,
+            'reason' => 'Demam',
+            'status' => 'disetujui',
+        ], $overrides));
+    }
+
+    public function test_izin_disetujui_mengisi_hari_yang_belum_dicatat_guru(): void
+    {
+        $a = $this->students[0];
+        $this->makeSheet('Kisah');
+
+        // 12–14 Agustus 2026 = Rabu–Jumat, tidak ada pertemuan tercatat.
+        $this->makePermit($a, '2026-08-12', '2026-08-14');
+
+        $recap = $this->recapForMonth();
+
+        $this->assertSame('sakit', $recap['status'][$a->id]['2026-08-12']);
+        $this->assertSame('sakit', $recap['status'][$a->id]['2026-08-14']);
+        $this->assertSame(3, $recap['totals'][$a->id]['sakit']);
+
+        // Tanggalnya ikut jadi kolom matriks, supaya angka rapot dan cetakan seiring.
+        $this->assertSame(['2026-08-12', '2026-08-13', '2026-08-14'], $recap['dates']);
+    }
+
+    public function test_catatan_guru_menang_atas_surat_izin(): void
+    {
+        $a = $this->students[0];
+        $kisah = $this->makeSheet('Kisah');
+
+        // Gurunya menandai alpha di hari yang sama dengan surat izin sakit.
+        $this->makeEntry($kisah, 1, '2026-08-12', [$a->id => 'alpha']);
+        $this->makePermit($a, '2026-08-12', '2026-08-12');
+
+        $recap = $this->recapForMonth();
+
+        $this->assertSame('alpha', $recap['status'][$a->id]['2026-08-12']);
+        $this->assertSame(1, $recap['totals'][$a->id]['alpha']);
+        $this->assertSame(0, $recap['totals'][$a->id]['sakit']);
+    }
+
+    public function test_izin_tidak_menimpa_hari_yang_gurunya_menandai_hadir(): void
+    {
+        $a = $this->students[0];
+        $kisah = $this->makeSheet('Kisah');
+
+        // Presensi terisi tanpa baris absen untuk $a — berarti dia hadir,
+        // barangkali izinnya batal dipakai.
+        $this->makeEntry($kisah, 1, '2026-08-12');
+        $this->makePermit($a, '2026-08-12', '2026-08-12');
+
+        $recap = $this->recapForMonth();
+
+        $this->assertSame(AttendanceRecap::PRESENT, $recap['status'][$a->id]['2026-08-12']);
+        $this->assertSame(0, $recap['totals'][$a->id]['sakit']);
+    }
+
+    public function test_akhir_pekan_dalam_rentang_izin_tidak_dihitung(): void
+    {
+        $a = $this->students[0];
+        $this->makeSheet('Kisah');
+
+        // 7–10 Agustus = Jumat, Sabtu, Ahad, Senin. Hanya Jumat & Senin hari kerja.
+        $this->makePermit($a, '2026-08-07', '2026-08-10');
+
+        $recap = $this->recapForMonth();
+
+        $this->assertSame(['2026-08-07', '2026-08-10'], $recap['dates']);
+        $this->assertSame(2, $recap['totals'][$a->id]['sakit']);
+        $this->assertArrayNotHasKey('2026-08-08', $recap['status'][$a->id]);
+    }
+
+    public function test_izin_belum_disetujui_atau_ditolak_diabaikan(): void
+    {
+        $a = $this->students[0];
+        $this->makeSheet('Kisah');
+
+        $this->makePermit($a, '2026-08-12', '2026-08-12', ['status' => 'diajukan']);
+        $this->makePermit($a, '2026-08-13', '2026-08-13', ['status' => 'ditolak']);
+
+        $recap = $this->recapForMonth();
+
+        $this->assertSame([], $recap['dates']);
+        $this->assertSame(0, $recap['totals'][$a->id]['sakit']);
+    }
+
+    public function test_izin_dipotong_pada_batas_periode(): void
+    {
+        $a = $this->students[0];
+        $this->makeSheet('Kisah');
+
+        // Menyeberang dari Juli ke Agustus; hanya bagian Agustus yang dihitung.
+        $this->makePermit($a, '2026-07-29', '2026-08-04', ['type' => 'izin']);
+
+        $recap = $this->recapForMonth();
+
+        $this->assertSame(['2026-08-03', '2026-08-04'], $recap['dates']);
+        $this->assertSame(2, $recap['totals'][$a->id]['izin']);
+    }
+
+    public function test_izin_hanya_berlaku_bagi_santri_pemiliknya(): void
+    {
+        [$a, $b] = $this->students;
+        $this->makeSheet('Kisah');
+
+        $this->makePermit($a, '2026-08-12', '2026-08-12');
+
+        $recap = $this->recapForMonth();
+
+        $this->assertSame(1, $recap['totals'][$a->id]['sakit']);
+        $this->assertSame(0, $recap['totals'][$b->id]['sakit']);
+        $this->assertArrayNotHasKey('2026-08-12', $recap['status'][$b->id]);
+    }
+
+    public function test_izin_terhitung_pada_rekap_rapot(): void
+    {
+        $a = $this->students[0];
+        $this->makeSheet('Kisah');
+
+        $this->makePermit($a, '2026-08-12', '2026-08-14', ['type' => 'izin']);
+
+        $card = ReportCard::create([
+            'student_id' => $a->id,
+            'rombel_id' => $this->rombel->id,
+            'type' => 'semester',
+            'semester' => 1,
+            'academic_year' => self::YEAR,
+        ]);
+
+        app(AttendanceRecap::class)->fillReportCards([$card]);
+
+        $this->assertSame(3, $card->fresh()->permit_days);
     }
 }

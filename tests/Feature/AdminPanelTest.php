@@ -74,6 +74,14 @@ class AdminPanelTest extends TestCase
             'student-permits create' => ['/admin/student-permits/create'],
             'adab-cases index' => ['/admin/adab-cases'],
             'adab-cases create' => ['/admin/adab-cases/create'],
+            'quran-classes index' => ['/admin/quran-classes'],
+            'quran-classes create' => ['/admin/quran-classes/create'],
+            'monthly-targets index' => ['/admin/monthly-targets'],
+            'monthly-targets create' => ['/admin/monthly-targets/create'],
+            'case-books index' => ['/admin/case-books'],
+            'case-books create' => ['/admin/case-books/create'],
+            'bbo index' => ['/admin/bbo-activities'],
+            'bbo create' => ['/admin/bbo-activities/create'],
         ];
     }
 

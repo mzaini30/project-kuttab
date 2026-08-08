@@ -130,6 +130,24 @@ class Student extends Model
     }
 
     /**
+     * Halaqah Qur'an yang diikuti santri — terpisah dari rombel akademik.
+     */
+    public function quranClasses(): BelongsToMany
+    {
+        return $this->belongsToMany(QuranClass::class, 'quran_class_student')
+            ->withPivot('roll_number')
+            ->withTimestamps();
+    }
+
+    /**
+     * Catatan kejadian pada Buku Kasus.
+     */
+    public function caseBooks(): HasMany
+    {
+        return $this->hasMany(CaseBook::class);
+    }
+
+    /**
      * Surat izin (sakit/keperluan) santri ini.
      */
     public function permits(): HasMany

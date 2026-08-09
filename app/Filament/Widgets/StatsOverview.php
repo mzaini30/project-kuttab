@@ -41,7 +41,7 @@ class StatsOverview extends BaseWidget
                 ->description('Total santri berstatus aktif')
                 ->descriptionIcon('heroicon-m-academic-cap')
                 ->color('success'),
-            Stat::make('Tutor / Guru', $tutors)
+            Stat::make('Asatidz / Guru', $tutors)
                 ->description($campuses.' kampus / rumah belajar')
                 ->descriptionIcon('heroicon-m-user-group')
                 ->color('info'),

@@ -4,13 +4,17 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\AcademicCalendarEventResource;
 use App\Filament\Resources\StudentResource;
+use App\Filament\Widgets\BillStatusChart;
 use App\Filament\Widgets\PengingatKajian;
 use App\Filament\Widgets\PengingatKalender;
+use App\Filament\Widgets\PengumumanTerbaru;
+use App\Filament\Widgets\StudentsPerCampusChart;
 use App\Models\AcademicCalendarEvent;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AcademicCalendarImporter;
 use App\Services\AccessControl;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -354,6 +358,73 @@ class KalenderPendidikanTest extends TestCase
         $this->assertTrue(PengingatKajian::canView());
 
         Carbon::setTestNow();
+    }
+
+    /**
+     * Dashboard Kepala Kuttab harus berisi persis poin 1 spesifikasi:
+     * statistik, reminder kalender, reminder kajian, dan pengumuman —
+     * tanpa grafik operasional yang bukan bagiannya.
+     */
+    public function test_dashboard_kepala_kuttab_berisi_persis_poin_satu(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs(User::factory()->create(['role' => 'kepala_kuttab']));
+        app(AccessControl::class)->forget();
+
+        $tampil = collect(Filament::getPanel('admin')->getWidgets())
+            ->filter(fn (string $w): bool => $w::canView())
+            ->map(fn (string $w): string => class_basename($w))
+            ->values()
+            ->all();
+
+        $this->assertContains('StatsOverview', $tampil);
+        $this->assertContains('PengingatKalender', $tampil);
+        $this->assertContains('PengingatKajian', $tampil);
+        $this->assertContains('PengumumanTerbaru', $tampil);
+
+        $this->assertNotContains('StudentsPerCampusChart', $tampil);
+        $this->assertNotContains('BillStatusChart', $tampil);
+        $this->assertNotContains('MonthlyPaymentChart', $tampil);
+
+        app(AccessControl::class)->forget();
+    }
+
+    public function test_super_admin_tetap_melihat_grafik_operasional(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']));
+        app(AccessControl::class)->forget();
+
+        $this->assertTrue(BillStatusChart::canView());
+        $this->assertTrue(StudentsPerCampusChart::canView());
+
+        app(AccessControl::class)->forget();
+    }
+
+    /**
+     * Bagi Kepala Kuttab, kotak kosong lebih jujur daripada widget yang
+     * menghilang — poin 1 menyebut kedua bagian ini.
+     */
+    public function test_widget_kajian_dan_pengumuman_tetap_tampil_untuk_kepala_kuttab_meski_kosong(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'kepala_kuttab']));
+        app(AccessControl::class)->forget();
+
+        $this->assertSame(0, AcademicCalendarEvent::query()->kajian()->count());
+
+        $this->assertTrue(PengingatKajian::canView());
+        $this->assertTrue(PengumumanTerbaru::canView());
+
+        app(AccessControl::class)->forget();
+    }
+
+    public function test_widget_info_filament_tidak_dipasang(): void
+    {
+        $terpasang = collect(Filament::getPanel('admin')->getWidgets())
+            ->map(fn (string $w): string => class_basename($w))
+            ->all();
+
+        $this->assertNotContains('FilamentInfoWidget', $terpasang);
     }
 
     public function test_menu_kepala_kuttab_tidak_muncul_di_navigasi(): void

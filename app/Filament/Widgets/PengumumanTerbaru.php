@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Announcement;
+use App\Services\AccessControl;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
@@ -21,8 +22,16 @@ class PengumumanTerbaru extends BaseWidget
 
     protected static ?string $heading = 'Pengumuman';
 
+    /**
+     * Sama seperti widget kajian: bagian tetap poin 1 spesifikasi bagi peran
+     * yang panelnya hanya dashboard, disembunyikan saat kosong bagi yang lain.
+     */
     public static function canView(): bool
     {
+        if (app(AccessControl::class)->isDashboardOnly()) {
+            return true;
+        }
+
         return Announcement::query()->active()->exists();
     }
 
@@ -37,6 +46,8 @@ class PengumumanTerbaru extends BaseWidget
                     ->limit(5)
             )
             ->paginated(false)
+            ->emptyStateHeading('Belum ada pengumuman tayang')
+            ->emptyStateDescription('Pengumuman dibuat lewat menu Humas.')
             ->columns([
                 Tables\Columns\IconColumn::make('is_pinned')
                     ->label('')

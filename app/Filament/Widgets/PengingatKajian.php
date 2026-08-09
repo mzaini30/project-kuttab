@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\AcademicCalendarEvent;
+use App\Services\AccessControl;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
@@ -25,8 +26,21 @@ class PengingatKajian extends BaseWidget
 
     protected static ?string $heading = 'Reminder Kajian';
 
+    /**
+     * Bagi peran yang panelnya hanya berisi dashboard (mis. Kepala Kuttab),
+     * widget ini bagian tetap dari poin 1 spesifikasi — tetap ditampilkan
+     * meski kosong, supaya keadaan "belum ada kajian" terbaca sebagai
+     * keterangan, bukan seolah fiturnya tidak ada.
+     *
+     * Bagi pengguna lain yang dashboardnya sudah padat, kotak kosong hanya
+     * jadi gangguan, jadi disembunyikan.
+     */
     public static function canView(): bool
     {
+        if (app(AccessControl::class)->isDashboardOnly()) {
+            return true;
+        }
+
         return AcademicCalendarEvent::query()->aktif()->kajian()->mendatang()->exists();
     }
 
@@ -42,6 +56,8 @@ class PengingatKajian extends BaseWidget
                     ->limit(5)
             )
             ->paginated(false)
+            ->emptyStateHeading('Belum ada kajian terjadwal')
+            ->emptyStateDescription('Kajian dicatat di Kalender Pendidikan dengan kategori "Kajian".')
             ->columns([
                 Tables\Columns\TextColumn::make('start_date')
                     ->label('Tanggal')

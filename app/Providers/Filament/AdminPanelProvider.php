@@ -50,7 +50,9 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 Widgets\AccountWidget::class,
-                Widgets\FilamentInfoWidget::class,
+                // FilamentInfoWidget sengaja tidak dipasang: isinya versi &
+                // tautan dokumentasi Filament, tidak ada gunanya bagi pengelola
+                // kuttab dan mengganggu dashboard Kepala Kuttab.
             ])
             ->middleware([
                 EncryptCookies::class,

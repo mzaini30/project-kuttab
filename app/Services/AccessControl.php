@@ -53,6 +53,29 @@ class AccessControl
     }
 
     /**
+     * Pengguna yang panel adminnya hanya berisi dashboard — tidak satu pun
+     * menu boleh dibuka.
+     *
+     * Dipakai widget agar dashboard peran seperti Kepala Kuttab berisi persis
+     * yang diminta poin 1 spesifikasi, tanpa grafik operasional yang bukan
+     * bagiannya.
+     */
+    public function isDashboardOnly(?User $user = null): bool
+    {
+        $user ??= Auth::user();
+
+        if (! $user || $user->isSuperAdmin()) {
+            return false;
+        }
+
+        if ($user->roleModel()?->panel !== 'admin') {
+            return false;
+        }
+
+        return $this->permissionsFor($user->role) === [];
+    }
+
+    /**
      * Izin milik satu peran, di-cache selama satu request agar tiap menu
      * pada sidebar tidak menembak query sendiri-sendiri.
      *

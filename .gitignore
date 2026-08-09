@@ -13,6 +13,8 @@
 # internet dan `railway up` mengikuti berkas ini, jadi dokumen internal tidak
 # boleh berada di sana tanpa dikecualikan.
 /public/Spesifikasi_*.pdf
+# Lembar BBO contoh dari pengelola — memuat nama santri asli.
+/public/BBO*.pdf
 /storage/*.key
 /storage/pail
 /vendor

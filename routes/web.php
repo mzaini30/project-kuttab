@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BboPdfController;
 use App\Http\Controllers\DaftarHadirPdfController;
 use App\Http\Controllers\JurnalPdfController;
 use App\Http\Controllers\KehadiranAsatidzahPdfController;
@@ -131,4 +132,11 @@ Route::middleware('auth')->group(function () {
     // Cetak Jurnal Kehadiran Asatidzah — satu siklus 26 s.d. 25.
     Route::get('/kehadiran-asatidzah/{period}', [KehadiranAsatidzahPdfController::class, 'cetak'])
         ->name('kehadiran-asatidzah.cetak');
+
+    // Cetak lembar BBO. Lembarnya per santri, jadi cetak sekelas menghasilkan
+    // satu berkas berisi banyak lembar.
+    Route::get('/bbo/santri/{report}', [BboPdfController::class, 'santri'])
+        ->name('bbo.santri');
+    Route::get('/bbo/rombel/{activity}', [BboPdfController::class, 'rombel'])
+        ->name('bbo.rombel');
 });

@@ -32,6 +32,19 @@ class ReportsRelationManager extends RelationManager
                     ->preload()
                     ->required()
                     ->columnSpanFull(),
+                Forms\Components\Fieldset::make('Target Qur\'an Ananda')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\TextInput::make('tahsin_target')
+                            ->label('Tahsin')
+                            ->placeholder('mis. Ghorib')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('tahfidz_target')
+                            ->label('Muroja\'ah / Hafalan')
+                            ->placeholder('mis. Juz 1')
+                            ->maxLength(255),
+                    ])
+                    ->columnSpanFull(),
                 Forms\Components\Select::make('status')
                     ->label('Status')
                     ->options(BboReport::statusOptions())
@@ -40,11 +53,28 @@ class ReportsRelationManager extends RelationManager
                     ->native(false)
                     ->live(),
                 Forms\Components\DatePicker::make('done_on')
-                    ->label('Tanggal Dikerjakan')
+                    ->label('Tanggal Dikembalikan')
                     ->visible(fn (Forms\Get $get): bool => $get('status') === 'sudah'),
-                Forms\Components\Textarea::make('parent_note')
-                    ->label('Catatan Orang Tua')
-                    ->rows(3)
+                Forms\Components\Fieldset::make('Catatan Orang Tua')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Textarea::make('note_sholat')
+                            ->label('Sholat 5 Waktu')
+                            ->rows(3),
+                        Forms\Components\Textarea::make('note_tahsin')
+                            ->label('Tahsin & Muroja\'ah/Ziyadah')
+                            ->rows(3),
+                        Forms\Components\Textarea::make('note_adab')
+                            ->label('Adab Keseharian')
+                            ->rows(3),
+                        Forms\Components\Textarea::make('note_learning')
+                            ->label('Belajar Bersama & Dialog Iman')
+                            ->rows(3),
+                        Forms\Components\Textarea::make('suggestion')
+                            ->label('Saran')
+                            ->rows(2)
+                            ->columnSpanFull(),
+                    ])
                     ->columnSpanFull(),
                 Forms\Components\FileUpload::make('proof_path')
                     ->label('Foto / Bukti')
@@ -78,8 +108,16 @@ class ReportsRelationManager extends RelationManager
                         'tidak_bisa' => 'danger',
                         default => 'gray',
                     }),
+                Tables\Columns\TextColumn::make('target')
+                    ->label('Target Qur\'an')
+                    ->state(fn (BboReport $record): string => trim(implode(' · ', array_filter([
+                        $record->tahsin_target,
+                        $record->tahfidz_target,
+                    ]))) ?: '—')
+                    ->badge()
+                    ->color('gray'),
                 Tables\Columns\TextColumn::make('done_on')
-                    ->label('Dikerjakan')
+                    ->label('Dikembalikan')
                     ->date('d M Y')
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('parent_note')
@@ -108,6 +146,12 @@ class ReportsRelationManager extends RelationManager
                     }),
             ])
             ->actions([
+                Tables\Actions\Action::make('cetak')
+                    ->label('Cetak Lembar')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->url(fn (BboReport $record): string => route('bbo.santri', $record))
+                    ->openUrlInNewTab(),
                 Tables\Actions\EditAction::make()
                     ->mutateFormDataUsing(function (array $data): array {
                         $data['reported_by'] = auth()->id();

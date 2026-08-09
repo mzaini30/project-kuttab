@@ -55,24 +55,24 @@ class BboActivityResource extends Resource
                             ->placeholder('Tidak terkait mapel tertentu'),
                         Forms\Components\TextInput::make('title')
                             ->label('Judul Kegiatan')
+                            ->default('Belajar Bersama Orangtua')
                             ->required()
-                            ->maxLength(255)
-                            ->columnSpanFull(),
-                        Forms\Components\Textarea::make('material')
-                            ->label('Materi')
-                            ->rows(3)
-                            ->columnSpanFull(),
-                        Forms\Components\Textarea::make('instruction')
-                            ->label('Yang Dikerjakan Bersama Orang Tua')
-                            ->rows(4)
-                            ->required()
-                            ->columnSpanFull(),
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('subject_line')
+                            ->label('Baris Mapel pada Kop')
+                            ->placeholder("Kisah, Syu'abul Iman, dan Matematika")
+                            ->helperText('Dicetak di bawah nama kelas, dalam kurung.')
+                            ->maxLength(255),
                         Forms\Components\DatePicker::make('assigned_on')
-                            ->label('Tanggal Diberikan')
+                            ->label('Periode Mulai')
                             ->default(now())
                             ->required(),
+                        Forms\Components\DatePicker::make('period_end')
+                            ->label('Periode Selesai')
+                            ->afterOrEqual('assigned_on'),
                         Forms\Components\DatePicker::make('due_on')
-                            ->label('Batas Pelaporan'),
+                            ->label('Lembar Dikembalikan')
+                            ->helperText('Tanggal lembar BBO harus dikembalikan orang tua.'),
                         Forms\Components\Select::make('tutor_id')
                             ->label('Guru Pemberi Tugas')
                             ->relationship('tutor', 'name',
@@ -158,6 +158,13 @@ class BboActivityResource extends Resource
                             ->success()
                             ->send();
                     }),
+                Tables\Actions\Action::make('cetak')
+                    ->label('Cetak Sekelas')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->visible(fn (BboActivity $record): bool => $record->reports()->exists())
+                    ->url(fn (BboActivity $record): string => route('bbo.rombel', $record))
+                    ->openUrlInNewTab(),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
@@ -189,6 +196,7 @@ class BboActivityResource extends Resource
     public static function getRelations(): array
     {
         return [
+            RelationManagers\TasksRelationManager::class,
             RelationManagers\ReportsRelationManager::class,
         ];
     }

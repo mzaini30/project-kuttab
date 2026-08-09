@@ -50,14 +50,18 @@ class ManajemenPenggunaTest extends TestCase
 
     // ------------------------------------------------------------ PERAN
 
-    public function test_empat_peran_bawaan_ikut_terpasang(): void
+    /**
+     * Empat peran asal ditambah Kepala Kuttab, yang menyusul lewat migrasi
+     * tersendiri. Semuanya bawaan sistem sehingga tidak bisa terhapus.
+     */
+    public function test_peran_bawaan_ikut_terpasang(): void
     {
         $this->assertEqualsCanonicalizing(
-            ['super_admin', 'tutor', 'parent', 'student'],
+            ['super_admin', 'tutor', 'parent', 'student', 'kepala_kuttab'],
             Role::pluck('key')->all()
         );
 
-        $this->assertTrue(Role::where('key', 'super_admin')->first()->is_system);
+        $this->assertSame(5, Role::where('is_system', true)->count());
     }
 
     public function test_pilihan_peran_di_form_pengguna_ikut_peran_tambahan(): void

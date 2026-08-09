@@ -85,6 +85,8 @@ class AdminPanelTest extends TestCase
             'roles index' => ['/admin/roles'],
             'roles create' => ['/admin/roles/create'],
             'activity-logs index' => ['/admin/activity-logs'],
+            'kalender index' => ['/admin/academic-calendar-events'],
+            'kalender create' => ['/admin/academic-calendar-events/create'],
         ];
     }
 

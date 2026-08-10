@@ -25,6 +25,7 @@ class MonthlyTarget extends Model
         'quran_class_id',
         'year',
         'month',
+        'semester',
         'target',
         'notes',
         'created_by',
@@ -63,10 +64,8 @@ class MonthlyTarget extends Model
             ->all() ?? [];
 
         foreach ($missing as $studentId) {
-            $this->achievements()->create([
-                'student_id' => $studentId,
-                'status' => 'belum',
-            ]);
+            // Target & capaian dibiarkan kosong: keduanya diisi guru per santri.
+            $this->achievements()->create(['student_id' => $studentId]);
         }
 
         return count($missing);
@@ -75,6 +74,34 @@ class MonthlyTarget extends Model
     public function getPeriodLabelAttribute(): string
     {
         return (self::MONTHS[$this->month] ?? $this->month).' '.$this->year;
+    }
+
+    /**
+     * Semester seperti tertulis pada kop berkas rekap. Sengaja mengikuti isian,
+     * bukan dihitung dari bulan: pada berkas contoh, Januari 2026 pada
+     * TP 2025-2026 masih ditulis Semester Ganjil.
+     */
+    public function getSemesterLabelAttribute(): ?string
+    {
+        return match ($this->semester) {
+            1 => 'Ganjil',
+            2 => 'Genap',
+            default => null,
+        };
+    }
+
+    /**
+     * Tahun pelajaran mengikuti halaqahnya, mis. "2025-2026".
+     */
+    public function getAcademicYearLabelAttribute(): string
+    {
+        return str_replace('/', '-', (string) $this->quranClass?->academic_year);
+    }
+
+    /** @return array<int, string> */
+    public static function semesterOptions(): array
+    {
+        return [1 => 'Ganjil', 2 => 'Genap'];
     }
 
     /** @return array<int, string> */

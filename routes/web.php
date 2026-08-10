@@ -10,6 +10,7 @@ use App\Http\Controllers\Mobile\JournalController as MobileJournalController;
 use App\Http\Controllers\Mobile\ScoreController as MobileScoreController;
 use App\Http\Controllers\Mobile\TeacherAttendanceController as MobileTeacherAttendanceController;
 use App\Http\Controllers\PpdbController;
+use App\Http\Controllers\QuranAchievementPdfController;
 use App\Http\Controllers\QuranReportPdfController;
 use App\Http\Controllers\ReportCardPdfController;
 use App\Http\Controllers\ScoreSheetPdfController;
@@ -132,6 +133,10 @@ Route::middleware('auth')->group(function () {
     // Cetak Jurnal Kehadiran Asatidzah — satu siklus 26 s.d. 25.
     Route::get('/kehadiran-asatidzah/{period}', [KehadiranAsatidzahPdfController::class, 'cetak'])
         ->name('kehadiran-asatidzah.cetak');
+
+    // Cetak Rekapitulasi Capaian Kelas Qur'an — satu lembar per halaqah per bulan.
+    Route::get('/quran/capaian/{target}', [QuranAchievementPdfController::class, 'cetak'])
+        ->name('quran.capaian');
 
     // Cetak lembar BBO. Lembarnya per santri, jadi cetak sekelas menghasilkan
     // satu berkas berisi banyak lembar.

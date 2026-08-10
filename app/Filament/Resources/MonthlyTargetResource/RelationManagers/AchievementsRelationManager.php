@@ -10,7 +10,9 @@ use Filament\Tables;
 use Filament\Tables\Table;
 
 /**
- * Capaian tiap santri terhadap target bulanan halaqahnya.
+ * Capaian tiap santri pada bulan berjalan — sepadan tabel pada berkas
+ * "Laporan Capaian Kelas Qur'an": Tahsin dan Tahfidz masing-masing punya
+ * target, capaian, dan keterangannya sendiri.
  */
 class AchievementsRelationManager extends RelationManager
 {
@@ -23,7 +25,6 @@ class AchievementsRelationManager extends RelationManager
     public function form(Form $form): Form
     {
         return $form
-            ->columns(2)
             ->schema([
                 Forms\Components\Select::make('student_id')
                     ->label('Santri')
@@ -32,20 +33,46 @@ class AchievementsRelationManager extends RelationManager
                     ->preload()
                     ->required()
                     ->columnSpanFull(),
-                Forms\Components\Textarea::make('achievement')
-                    ->label('Capaian')
-                    ->placeholder('mis. An-Naba ayat 1–15')
-                    ->rows(2)
-                    ->columnSpanFull(),
-                Forms\Components\Select::make('status')
-                    ->label('Status')
-                    ->options(MonthlyTargetStudent::statusOptions())
-                    ->default('belum')
-                    ->required()
-                    ->native(false),
+                Forms\Components\Fieldset::make('Tahsin')
+                    ->columns(3)
+                    ->schema([
+                        Forms\Components\TextInput::make('tahsin_target')
+                            ->label('Target')
+                            ->placeholder('mis. Ummi 6')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('tahsin_achievement')
+                            ->label('Capaian')
+                            ->placeholder('mis. Ummi 3 Hal 36')
+                            ->maxLength(255),
+                        Forms\Components\Select::make('tahsin_status')
+                            ->label('Keterangan')
+                            ->options(MonthlyTargetStudent::statusOptions())
+                            ->default('belum')
+                            ->required()
+                            ->native(false),
+                    ]),
+                Forms\Components\Fieldset::make('Tahfidz')
+                    ->columns(3)
+                    ->schema([
+                        Forms\Components\TextInput::make('tahfidz_target')
+                            ->label('Target')
+                            ->placeholder('mis. Asy Syams')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('tahfidz_achievement')
+                            ->label('Capaian')
+                            ->placeholder('mis. Al Fajr')
+                            ->maxLength(255),
+                        Forms\Components\Select::make('tahfidz_status')
+                            ->label('Keterangan')
+                            ->options(MonthlyTargetStudent::statusOptions())
+                            ->default('belum')
+                            ->required()
+                            ->native(false),
+                    ]),
                 Forms\Components\Textarea::make('note')
                     ->label('Catatan')
-                    ->rows(2),
+                    ->rows(2)
+                    ->columnSpanFull(),
             ]);
     }
 
@@ -53,34 +80,45 @@ class AchievementsRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('id')
+            ->modifyQueryUsing(fn ($query) => $query->with('student'))
             ->columns([
                 Tables\Columns\TextColumn::make('student.name')
                     ->label('Santri')
                     ->searchable()
                     ->sortable()
-                    ->weight('medium'),
-                Tables\Columns\TextColumn::make('achievement')
-                    ->label('Capaian')
-                    ->placeholder('Belum diisi')
-                    ->wrap(),
-                Tables\Columns\TextColumn::make('status')
-                    ->label('Status')
+                    ->weight('medium')
+                    // Kolom "KUTTAB" pada berkas rekap; santri satu halaqah
+                    // bisa berasal dari kelas akademik yang berbeda-beda.
+                    ->description(fn (MonthlyTargetStudent $record): string => $record->kuttabLabel()),
+                Tables\Columns\TextColumn::make('tahsin_target')
+                    ->label('Tahsin — Target')
+                    ->placeholder('—'),
+                Tables\Columns\TextColumn::make('tahsin_achievement')
+                    ->label('Tahsin — Capaian')
+                    ->placeholder('—'),
+                Tables\Columns\TextColumn::make('tahsin_status')
+                    ->label('Tahsin — Ket.')
                     ->badge()
-                    ->formatStateUsing(fn (?string $state): string => MonthlyTargetStudent::statusOptions()[$state] ?? (string) $state)
-                    ->color(fn (?string $state): string => match ($state) {
-                        'terlampaui' => 'success',
-                        'tercapai' => 'info',
-                        default => 'warning',
-                    }),
-                Tables\Columns\TextColumn::make('note')
-                    ->label('Catatan')
-                    ->limit(40)
-                    ->placeholder('—')
-                    ->toggleable(),
+                    ->formatStateUsing(fn (?string $state): string => MonthlyTargetStudent::statusLabel($state))
+                    ->color(fn (?string $state): string => static::warnaStatus($state)),
+                Tables\Columns\TextColumn::make('tahfidz_target')
+                    ->label('Tahfidz — Target')
+                    ->placeholder('—'),
+                Tables\Columns\TextColumn::make('tahfidz_achievement')
+                    ->label('Tahfidz — Capaian')
+                    ->placeholder('—'),
+                Tables\Columns\TextColumn::make('tahfidz_status')
+                    ->label('Tahfidz — Ket.')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => MonthlyTargetStudent::statusLabel($state))
+                    ->color(fn (?string $state): string => static::warnaStatus($state)),
             ])
             ->filters([
-                Tables\Filters\SelectFilter::make('status')
-                    ->label('Status')
+                Tables\Filters\SelectFilter::make('tahsin_status')
+                    ->label('Keterangan Tahsin')
+                    ->options(MonthlyTargetStudent::statusOptions()),
+                Tables\Filters\SelectFilter::make('tahfidz_status')
+                    ->label('Keterangan Tahfidz')
                     ->options(MonthlyTargetStudent::statusOptions()),
             ])
             ->headerActions([
@@ -102,5 +140,14 @@ class AchievementsRelationManager extends RelationManager
                 Tables\Actions\DeleteAction::make(),
             ])
             ->defaultSort('id');
+    }
+
+    protected static function warnaStatus(?string $status): string
+    {
+        return match ($status) {
+            'terlampaui' => 'success',
+            'tercapai' => 'info',
+            default => 'warning',
+        };
     }
 }

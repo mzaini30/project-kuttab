@@ -70,7 +70,15 @@ class QuranClass extends Model
         return $suffix === '' ? $this->name : "{$this->name} — {$suffix}";
     }
 
-    /** @return array<string, string> */
+    /**
+     * Penekanan halaqah, sekadar keterangan.
+     *
+     * Bukan penentu: berkas "Laporan Capaian Kelas Qur'an" menunjukkan satu
+     * halaqah melacak tahsin dan tahfidz sekaligus untuk tiap santrinya, jadi
+     * kolom ini tidak boleh memaksa memilih salah satu.
+     *
+     * @return array<string, string>
+     */
     public static function stageOptions(): array
     {
         return [

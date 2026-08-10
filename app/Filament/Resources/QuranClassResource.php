@@ -51,11 +51,11 @@ class QuranClassResource extends Resource
                             ->preload()
                             ->required(),
                         Forms\Components\Select::make('stage')
-                            ->label('Jenjang')
+                            ->label('Penekanan')
                             ->options(QuranClass::stageOptions())
-                            ->default('tahsin')
-                            ->required()
-                            ->native(false),
+                            ->placeholder('Tahsin & Tahfidz')
+                            ->native(false)
+                            ->helperText('Opsional. Capaian tiap santri tetap dicatat pada kedua jalur.'),
                         Forms\Components\TextInput::make('level')
                             ->label('Tingkat')
                             ->placeholder('mis. Jilid 2 atau Juz 30')
@@ -95,8 +95,9 @@ class QuranClassResource extends Resource
                     ->weight('medium')
                     ->description(fn (QuranClass $record): ?string => $record->schedule_note),
                 Tables\Columns\TextColumn::make('stage')
-                    ->label('Jenjang')
+                    ->label('Penekanan')
                     ->badge()
+                    ->placeholder('Tahsin & Tahfidz')
                     ->formatStateUsing(fn (?string $state): string => QuranClass::stageOptions()[$state] ?? (string) $state)
                     ->color(fn (?string $state): string => $state === 'tahfidz' ? 'success' : 'info'),
                 Tables\Columns\TextColumn::make('level')

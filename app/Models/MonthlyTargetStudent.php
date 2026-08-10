@@ -7,7 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Capaian satu santri terhadap target bulanan halaqahnya.
+ * Capaian satu santri pada bulan berjalan.
+ *
+ * Targetnya melekat di sini, bukan di kelasnya: pada berkas "Laporan Capaian
+ * Kelas Qur'an" seorang santri bertarget "Ummi 6" sementara temannya di
+ * halaqah yang sama bertarget "Ghorib".
  */
 class MonthlyTargetStudent extends Model
 {
@@ -16,8 +20,12 @@ class MonthlyTargetStudent extends Model
     protected $fillable = [
         'monthly_target_id',
         'student_id',
-        'achievement',
-        'status',
+        'tahsin_target',
+        'tahsin_achievement',
+        'tahsin_status',
+        'tahfidz_target',
+        'tahfidz_achievement',
+        'tahfidz_status',
         'note',
         'recorded_by',
     ];
@@ -38,6 +46,31 @@ class MonthlyTargetStudent extends Model
     }
 
     /**
+     * Kelas akademik santri — kolom "KUTTAB" pada berkas rekap. Tidak disimpan
+     * karena sudah ada pada rombelnya.
+     */
+    public function kuttabLabel(): string
+    {
+        $rombel = $this->student?->currentRombel();
+
+        if (! $rombel) {
+            return '—';
+        }
+
+        return trim($rombel->level.' '.$rombel->paralel) ?: $rombel->name;
+    }
+
+    /**
+     * Sudah ada isinya pada salah satu jalur? Baris yang benar-benar kosong
+     * tidak perlu ikut dicetak sebagai capaian.
+     */
+    public function terisi(): bool
+    {
+        return filled($this->tahsin_target) || filled($this->tahsin_achievement)
+            || filled($this->tahfidz_target) || filled($this->tahfidz_achievement);
+    }
+
+    /**
      * Kosakata status sengaja disamakan dengan rapot tahfidz supaya
      * pembacaannya konsisten lintas modul.
      *
@@ -46,5 +79,14 @@ class MonthlyTargetStudent extends Model
     public static function statusOptions(): array
     {
         return TahfidzReport::STATUSES;
+    }
+
+    /**
+     * Keterangan seperti tertulis pada berkas rekap ("Belum Tercapai",
+     * "Terlampaui").
+     */
+    public static function statusLabel(?string $status): string
+    {
+        return self::statusOptions()[$status] ?? '—';
     }
 }

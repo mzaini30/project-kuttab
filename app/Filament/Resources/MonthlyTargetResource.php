@@ -62,11 +62,15 @@ class MonthlyTargetResource extends Resource
                             ->maxValue(2100)
                             ->default(fn (): int => (int) now()->year)
                             ->required(),
+                        Forms\Components\Select::make('semester')
+                            ->label('Semester')
+                            ->options(MonthlyTarget::semesterOptions())
+                            ->native(false)
+                            ->helperText('Ikuti kop lembar rekap; tidak dihitung otomatis dari bulan.'),
                         Forms\Components\Textarea::make('target')
-                            ->label('Target')
-                            ->placeholder('mis. An-Naba ayat 1–20, atau Jilid 2 hal. 10–25')
-                            ->rows(3)
-                            ->required()
+                            ->label('Catatan Target Kelas')
+                            ->placeholder('Opsional — target tiap santri diisi pada tabel Capaian Santri.')
+                            ->rows(2)
                             ->columnSpanFull(),
                         Forms\Components\Textarea::make('notes')
                             ->label('Catatan')
@@ -92,20 +96,24 @@ class MonthlyTargetResource extends Resource
                     ->state(fn (MonthlyTarget $record): string => $record->period_label)
                     ->badge()
                     ->color('info'),
-                Tables\Columns\TextColumn::make('target')
-                    ->label('Target')
-                    ->limit(60)
-                    ->wrap(),
                 Tables\Columns\TextColumn::make('achievements_count')
-                    ->label('Santri Dinilai')
+                    ->label('Santri')
                     ->counts('achievements')
                     ->badge()
                     ->color('gray')
                     ->alignCenter(),
-                Tables\Columns\TextColumn::make('tercapai')
-                    ->label('Tercapai')
+                Tables\Columns\TextColumn::make('tahsin_tercapai')
+                    ->label('Tahsin Tercapai')
                     ->state(fn (MonthlyTarget $record): int => $record->achievements()
-                        ->whereIn('status', ['tercapai', 'terlampaui'])
+                        ->whereIn('tahsin_status', ['tercapai', 'terlampaui'])
+                        ->count())
+                    ->badge()
+                    ->color('success')
+                    ->alignCenter(),
+                Tables\Columns\TextColumn::make('tahfidz_tercapai')
+                    ->label('Tahfidz Tercapai')
+                    ->state(fn (MonthlyTarget $record): int => $record->achievements()
+                        ->whereIn('tahfidz_status', ['tercapai', 'terlampaui'])
                         ->count())
                     ->badge()
                     ->color('success')
@@ -146,6 +154,12 @@ class MonthlyTargetResource extends Resource
                             ->success()
                             ->send();
                     }),
+                Tables\Actions\Action::make('cetak')
+                    ->label('Cetak Rekap')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->url(fn (MonthlyTarget $record): string => route('quran.capaian', $record))
+                    ->openUrlInNewTab(),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([

@@ -12,6 +12,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -32,16 +33,50 @@ class UserResource extends Resource
     protected static ?int $navigationSort = 1;
 
     /**
-     * Pilihan peran pengguna yang dipakai bersama di form & filter.
+     * Seluruh peran yang dikenal sistem — dipakai untuk menampilkan label pada
+     * tabel dan filter, jadi tetap memuat Super Admin agar barisnya terbaca
+     * sebagaimana adanya.
      *
      * Diambil dari tabel `roles` supaya peran tambahan yang dibuat lewat menu
-     * Hak Akses langsung bisa dipilih di sini.
+     * Hak Akses langsung ikut terbaca di sini.
      *
      * @return array<string, string>
      */
     public static function roleOptions(): array
     {
         return Role::options();
+    }
+
+    /**
+     * Peran yang boleh diberikan oleh pengguna yang sedang login.
+     *
+     * Hanya super admin yang boleh mengangkat super admin baru. Tanpa batas
+     * ini, peran mana pun yang dititipi menu Pengguna bisa mengangkat dirinya
+     * sendiri menjadi super admin dan seluruh Hak Akses jadi tidak ada artinya.
+     *
+     * @return array<string, string>
+     */
+    public static function assignableRoleOptions(): array
+    {
+        $options = static::roleOptions();
+
+        if (auth()->user()?->isSuperAdmin()) {
+            return $options;
+        }
+
+        return array_diff_key($options, ['super_admin' => null]);
+    }
+
+    /**
+     * Bolehkah pengguna yang sedang login mengutak-atik baris ini?
+     *
+     * Akun super admin hanya boleh disentuh sesama super admin — formulir
+     * suntingnya memuat kolom password, jadi tanpa penjagaan ini peran biasa
+     * bisa mengganti password super admin lalu masuk sebagai dia.
+     */
+    public static function canManage(User $record): bool
+    {
+        return ! $record->isSuperAdmin() || (bool) auth()->user()?->isSuperAdmin();
     }
 
     public static function form(Form $form): Form
@@ -63,9 +98,12 @@ class UserResource extends Resource
                             ->maxLength(255),
                         Forms\Components\Select::make('role')
                             ->label('Peran')
-                            ->options(self::roleOptions())
+                            ->options(self::assignableRoleOptions())
                             ->required()
-                            ->native(false),
+                            ->native(false)
+                            // Pilihan disaring di atas; ini menjaga bila nilainya
+                            // disodorkan langsung ke request tanpa lewat formulir.
+                            ->in(fn (): array => array_keys(self::assignableRoleOptions())),
                         Forms\Components\TextInput::make('phone')
                             ->label('No. Telepon')
                             ->tel()
@@ -143,12 +181,19 @@ class UserResource extends Resource
                             ->default(fn (): string => Str::password(12, symbols: false))
                             ->helperText('Sudah diisikan password acak. Ganti bila ingin menentukan sendiri, lalu sampaikan ke pengguna.'),
                     ])
+                    ->visible(fn (User $record): bool => self::canManage($record))
                     ->action(function (User $record, array $data): void {
                         $record->update(['password' => Hash::make($data['password'])]);
 
-                        // Sesi lama ikut gugur supaya perangkat yang masih
-                        // login memakai password lama tidak bisa lanjut.
-                        $record->tokens()->delete();
+                        // Perangkat yang masih memegang sesi lama ikut gugur,
+                        // supaya password lama benar-benar tidak berlaku lagi.
+                        $record->invalidateSessions();
+
+                        // Dicatat sendiri: LogsActivity sengaja membuang kolom
+                        // password, sehingga simpanan ini tidak menyisakan
+                        // perubahan apa pun untuk dicatat otomatis — padahal
+                        // justru inilah tindakan yang paling perlu berjejak.
+                        $record->recordActivity('password_reset');
 
                         Notification::make()
                             ->title('Password berhasil direset.')
@@ -156,7 +201,8 @@ class UserResource extends Resource
                             ->success()
                             ->send();
                     }),
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->visible(fn (User $record): bool => self::canManage($record)),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -164,6 +210,21 @@ class UserResource extends Resource
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /**
+     * Penjagaan yang sama seperti tombolnya, tapi di sisi halaman — supaya
+     * alamat sunting yang diketik langsung ikut tertutup, bukan cuma tombolnya
+     * yang hilang dari tabel.
+     */
+    public static function canEdit(Model $record): bool
+    {
+        return static::canManage($record);
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return static::canManage($record);
     }
 
     public static function getRelations(): array

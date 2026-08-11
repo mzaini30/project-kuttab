@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Filament\Resources\MonthlyTargetResource;
 use App\Models\MonthlyTarget;
 use App\Models\MonthlyTargetStudent;
 use App\Models\User;
+use App\Services\AccessControl;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,7 +45,12 @@ class QuranAchievementPdfController extends Controller
     }
 
     /**
-     * Super admin bebas; tutor hanya halaqah yang ia ampu.
+     * Super admin bebas; peran yang dititipi menu Target Bulanan ikut boleh
+     * mencetak seluruh halaqah; tutor hanya halaqah yang ia ampu.
+     *
+     * Izin menunya yang jadi patokan, bukan daftar peran yang ditulis di sini —
+     * kalau tidak, peran staf baru bisa melihat capaiannya di panel tapi
+     * ditolak begitu menekan tombol Cetak.
      */
     protected function authorizeTarget(MonthlyTarget $target): void
     {
@@ -52,7 +59,7 @@ class QuranAchievementPdfController extends Controller
 
         abort_unless($user, Response::HTTP_FORBIDDEN);
 
-        if ($user->isSuperAdmin()) {
+        if (app(AccessControl::class)->grantsAdminMenu(MonthlyTargetResource::getSlug(), $user)) {
             return;
         }
 

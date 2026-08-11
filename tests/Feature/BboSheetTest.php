@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\BboActivityResource;
 use App\Models\BboActivity;
 use App\Models\BboTask;
 use App\Models\Campus;
+use App\Models\Role;
 use App\Models\Rombel;
 use App\Models\Student;
 use App\Models\User;
@@ -278,6 +280,42 @@ class BboSheetTest extends TestCase
         $lembar = $this->siapkanLembarLengkap();
 
         $this->get(route('bbo.rombel', $lembar))->assertRedirect();
+    }
+
+    /**
+     * Peran staf yang dititipi menu BBO harus bisa mencetaknya juga — percuma
+     * lembarnya terlihat di panel kalau tombol Cetak menjawab 403.
+     */
+    public function test_peran_staf_bermenu_bbo_boleh_mencetak(): void
+    {
+        $lembar = $this->siapkanLembarLengkap();
+
+        $role = Role::create([
+            'key' => 'kesiswaan',
+            'name' => 'Kesiswaan',
+            'panel' => 'admin',
+        ]);
+        $role->syncPermissions([BboActivityResource::getSlug()]);
+
+        $this->actingAs(User::factory()->create(['role' => 'kesiswaan']))
+            ->get(route('bbo.rombel', $lembar))
+            ->assertSuccessful();
+    }
+
+    public function test_peran_staf_tanpa_menu_bbo_tetap_ditolak(): void
+    {
+        $lembar = $this->siapkanLembarLengkap();
+
+        $role = Role::create([
+            'key' => 'bendahara',
+            'name' => 'Bendahara',
+            'panel' => 'admin',
+        ]);
+        $role->syncPermissions(['bills']);
+
+        $this->actingAs(User::factory()->create(['role' => 'bendahara']))
+            ->get(route('bbo.rombel', $lembar))
+            ->assertForbidden();
     }
 
     // -------------------------------------------------- CATATAN ORTU

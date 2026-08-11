@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Filament\Resources\BboActivityResource;
 use App\Models\BboActivity;
 use App\Models\BboReport;
 use App\Models\User;
+use App\Services\AccessControl;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -71,7 +73,12 @@ class BboPdfController extends Controller
     }
 
     /**
-     * Super admin bebas; tutor hanya lembar yang ia buat sendiri.
+     * Super admin bebas; peran yang dititipi menu BBO ikut boleh mencetak
+     * seluruh lembar; tutor hanya lembar yang ia buat sendiri.
+     *
+     * Izin menunya yang jadi patokan, bukan daftar peran yang ditulis di sini —
+     * kalau tidak, peran staf baru bisa melihat lembarnya di panel tapi ditolak
+     * begitu menekan tombol Cetak.
      */
     protected function authorizeActivity(BboActivity $activity): void
     {
@@ -80,7 +87,7 @@ class BboPdfController extends Controller
 
         abort_unless($user, Response::HTTP_FORBIDDEN);
 
-        if ($user->isSuperAdmin()) {
+        if (app(AccessControl::class)->grantsAdminMenu(BboActivityResource::getSlug(), $user)) {
             return;
         }
 

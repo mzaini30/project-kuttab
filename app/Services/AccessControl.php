@@ -39,14 +39,51 @@ class AccessControl
             return true;
         }
 
+        $role = $user->roleModel();
+
+        // Peran yang tidak terdaftar di tabel roles tidak punya dasar apa pun
+        // untuk diberi izin. canAccessPanel() memang sudah menolaknya di pintu
+        // panel, tapi penjagaan itu ada di berkas lain — di sini ditutup sendiri
+        // supaya tidak ada jalur yang menganggapnya berizin penuh.
+        if (! $role) {
+            return false;
+        }
+
         // Yang diatur Hak Akses hanya menu di dalam panel admin, jadi
         // penyaringan ditentukan oleh peran penggunanya — bukan oleh panel yang
         // sedang aktif. Guru dan wali sudah dijegal di pintu panel admin lewat
         // canAccessPanel(), dan canAccess() sendiri kerap dipanggil di luar
         // konteks panel (portal guru, perintah terjadwal, pengujian) yang akan
         // jatuh ke panel bawaan dan salah menolak mereka.
-        if ($user->roleModel()?->panel !== 'admin') {
+        if ($role->panel !== 'admin') {
             return true;
+        }
+
+        return in_array($permission, $this->permissionsFor($user->role), true);
+    }
+
+    /**
+     * Apakah pengguna ini benar-benar dititipi menu panel admin tersebut?
+     *
+     * Berbeda dari {@see allows()}, peran di luar panel admin — guru dan wali —
+     * tidak diloloskan begitu saja di sini. Dipakai tempat yang menanyakan
+     * "boleh melihat data milik siapa pun", misalnya cetak PDF lintas rombel:
+     * kelonggaran allows() di sana justru akan membuka lembar guru lain.
+     */
+    public function grantsAdminMenu(string $permission, ?User $user = null): bool
+    {
+        $user ??= Auth::user();
+
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        if ($user->roleModel()?->panel !== 'admin') {
+            return false;
         }
 
         return in_array($permission, $this->permissionsFor($user->role), true);

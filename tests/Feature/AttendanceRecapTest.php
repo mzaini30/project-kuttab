@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\DaftarHadir;
+use App\Filament\Widgets\StatsOverview;
 use App\Models\Campus;
 use App\Models\JournalEntry;
 use App\Models\ReportCard;
@@ -530,5 +531,53 @@ class AttendanceRecapTest extends TestCase
         app(AttendanceRecap::class)->fillReportCards([$card]);
 
         $this->assertSame(3, $card->fresh()->permit_days);
+    }
+
+    // ------------------------------------- KEHADIRAN DI WIDGET DASHBOARD
+
+    private function kehadiranSantriDiDashboard(): ?float
+    {
+        $method = new \ReflectionMethod(StatsOverview::class, 'hitungKehadiranSantri');
+        $method->setAccessible(true);
+
+        return $method->invoke(new StatsOverview);
+    }
+
+    /**
+     * Penyebutnya hanya menghitung pertemuan yang lembarnya terikat rombel,
+     * jadi pembilangnya harus dibatasi persis sama. Ketidakhadiran pada lembar
+     * tanpa rombel — mis. kegiatan lintas kelas — tidak boleh ikut dikurangkan
+     * dari kursi yang tidak pernah menghitungnya.
+     */
+    public function test_kehadiran_dashboard_tidak_mengurangi_absen_lembar_tanpa_rombel(): void
+    {
+        $hariIni = now()->toDateString();
+
+        // 1 pertemuan × 3 santri = 3 kursi, 1 di antaranya tidak hadir.
+        $this->makeEntry($this->makeSheet('Tahsin'), 1, $hariIni, [
+            $this->students[0]->id => 'sakit',
+        ]);
+
+        // Lembar tanpa rombel: kursinya tidak pernah dihitung, jadi
+        // ketidakhadirannya juga tidak boleh mengurangi apa pun.
+        $lintasKelas = ScoreSheet::create([
+            'rombel_id' => null,
+            'subject_id' => Subject::create(['name' => 'Mabit'])->id,
+            'tutor_id' => $this->tutor->id,
+            'semester' => 1,
+            'academic_year' => self::YEAR,
+        ]);
+
+        $this->makeEntry($lintasKelas, 1, $hariIni, [
+            $this->students[1]->id => 'alpha',
+            $this->students[2]->id => 'alpha',
+        ]);
+
+        $this->assertEqualsWithDelta(2 / 3, $this->kehadiranSantriDiDashboard(), 0.0001);
+    }
+
+    public function test_kehadiran_dashboard_kosong_bila_belum_ada_presensi(): void
+    {
+        $this->assertNull($this->kehadiranSantriDiDashboard());
     }
 }

@@ -17,6 +17,13 @@ use Illuminate\Support\Collection;
  */
 class FosterReminderService
 {
+    /**
+     * Kandidat yang sudah terbaca sepanjang request ini.
+     *
+     * @var Collection<int, FosterSponsorship>|null
+     */
+    protected ?Collection $remindable = null;
+
     public function __construct(protected WatzapService $watzap) {}
 
     /**
@@ -26,10 +33,33 @@ class FosterReminderService
      */
     public function dueForScheduledReminder(): Collection
     {
-        return $this->remindableQuery()
-            ->get()
+        return $this->remindable()
             ->filter(fn (FosterSponsorship $s): bool => $this->isOnScheduleToday($s) && ! $this->remindedToday($s))
             ->values();
+    }
+
+    /**
+     * Kandidat reminder, dibaca sekali saja per request.
+     *
+     * Satu halaman bisa menanyakan daftar ini beberapa kali — badge sidebar,
+     * kueri tabel, lalu penyaringnya — dan badge-nya ikut dirender di setiap
+     * halaman panel admin, bukan cuma halaman Reminder Wali Asuh.
+     *
+     * @return Collection<int, FosterSponsorship>
+     */
+    public function remindable(): Collection
+    {
+        return $this->remindable ??= $this->remindableQuery()->get();
+    }
+
+    /**
+     * Lupakan hasil yang sudah dibaca — dipanggil setelah pengiriman mengubah
+     * status, dan oleh perintah terjadwal yang berjalan lebih lama dari satu
+     * request web.
+     */
+    public function forget(): void
+    {
+        $this->remindable = null;
     }
 
     /**
@@ -59,8 +89,7 @@ class FosterReminderService
      */
     public function outstandingSponsorshipIds(): array
     {
-        return $this->remindableQuery()
-            ->get()
+        return $this->remindable()
             ->reject(fn (FosterSponsorship $s): bool => $this->isSettled($s))
             ->pluck('id')
             ->all();
@@ -151,10 +180,11 @@ class FosterReminderService
         $sent = $this->watzap->send($phone, $this->messageFor($sponsorship));
 
         if ($sent) {
-            $sponsorship->update([
-                'last_reminder_at' => now(),
-                'reminder_count' => $sponsorship->reminder_count + 1,
-            ]);
+            // increment(): kirim manual dari panel bisa bersamaan dengan
+            // perintah terjadwal, jadi hitungannya jangan dibaca dulu di PHP.
+            $sponsorship->increment('reminder_count', 1, ['last_reminder_at' => now()]);
+
+            $this->forget();
         }
 
         return ['sent' => $sent ? 1 : 0, 'failed' => $sent ? 0 : 1, 'phones' => 1];

@@ -16,6 +16,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\AccessControl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -70,6 +71,44 @@ class ManajemenPenggunaTest extends TestCase
 
         $this->assertArrayHasKey('bendahara', UserResource::roleOptions());
         $this->assertArrayHasKey('super_admin', UserResource::roleOptions());
+    }
+
+    /**
+     * Menu Pengguna boleh dititipkan ke peran staf, tapi jangan sampai peran
+     * itu bisa mengangkat dirinya sendiri jadi super admin — kalau bisa,
+     * seluruh Hak Akses tidak ada artinya.
+     */
+    public function test_peran_biasa_tidak_bisa_mengangkat_super_admin(): void
+    {
+        $this->actingAs($this->bendahara(['users']));
+
+        $pilihan = UserResource::assignableRoleOptions();
+
+        $this->assertArrayNotHasKey('super_admin', $pilihan);
+        $this->assertArrayHasKey('tutor', $pilihan);
+    }
+
+    public function test_super_admin_tetap_bisa_mengangkat_super_admin(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']));
+
+        $this->assertArrayHasKey('super_admin', UserResource::assignableRoleOptions());
+    }
+
+    /**
+     * Formulir sunting memuat kolom password, jadi tanpa penjagaan ini peran
+     * staf bisa mengganti password super admin lalu masuk sebagai dia.
+     */
+    public function test_akun_super_admin_tidak_bisa_disunting_peran_lain(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $tutor = User::factory()->create(['role' => 'tutor']);
+
+        $this->actingAs($this->bendahara(['users']));
+
+        $this->assertFalse(UserResource::canEdit($admin));
+        $this->assertFalse(UserResource::canDelete($admin));
+        $this->assertTrue(UserResource::canEdit($tutor));
     }
 
     public function test_sync_permissions_mengganti_bukan_menumpuk(): void
@@ -170,6 +209,20 @@ class ManajemenPenggunaTest extends TestCase
         $this->actingAs($ortu)->get('/ortu')->assertSuccessful();
     }
 
+    /**
+     * Peran yang keynya tidak ada di tabel roles tidak punya dasar apa pun
+     * untuk diberi izin. Pintu panel memang sudah menolaknya, tapi penyaringan
+     * menu harus menolak sendiri juga — bukan menumpang penjagaan berkas lain.
+     */
+    public function test_peran_yang_tidak_terdaftar_tidak_membuka_menu_apa_pun(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'peran-hantu']));
+
+        $this->assertFalse(BillResource::canAccess());
+        $this->assertFalse(StudentResource::canAccess());
+        $this->assertFalse(app(AccessControl::class)->allows('bills'));
+    }
+
     public function test_katalog_menu_diambil_dari_resource_terdaftar(): void
     {
         $catalog = app(AccessControl::class)->catalog();
@@ -200,6 +253,59 @@ class ManajemenPenggunaTest extends TestCase
 
         $this->assertTrue(Hash::check('rahasia-baru-123', $target->password));
         $this->assertFalse(Hash::check('lama-sekali', $target->password));
+    }
+
+    /**
+     * Aplikasi ini memakai autentikasi sesi, bukan token, jadi password baru
+     * belum berarti apa-apa selama sesi lama masih dipegang perangkat lain.
+     */
+    public function test_reset_password_menggugurkan_sesi_lama(): void
+    {
+        config(['session.driver' => 'database']);
+
+        $target = User::factory()->create(['role' => 'tutor']);
+        $target->forceFill(['remember_token' => 'token-lama'])->save();
+
+        DB::table('sessions')->insert([
+            ['id' => 'sesi-target', 'user_id' => $target->id, 'payload' => '', 'last_activity' => time()],
+            ['id' => 'sesi-orang-lain', 'user_id' => null, 'payload' => '', 'last_activity' => time()],
+        ]);
+
+        Livewire::actingAs(User::factory()->create(['role' => 'super_admin']))
+            ->test(UserResource\Pages\ListUsers::class)
+            ->callTableAction('resetPassword', $target, ['password' => 'rahasia-baru-123'])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertNotSame('token-lama', $target->refresh()->remember_token);
+        $this->assertFalse(DB::table('sessions')->where('id', 'sesi-target')->exists());
+        // Sesi pengguna lain tidak boleh ikut terbawa.
+        $this->assertTrue(DB::table('sessions')->where('id', 'sesi-orang-lain')->exists());
+    }
+
+    /**
+     * LogsActivity sengaja membuang kolom password, sehingga reset password
+     * tidak menyisakan perubahan apa pun untuk dicatat otomatis. Padahal
+     * justru inilah tindakan yang paling perlu berjejak.
+     */
+    public function test_reset_password_tercatat_di_log_aktivitas(): void
+    {
+        $target = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Salim']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
+
+        Livewire::actingAs($admin)
+            ->test(UserResource\Pages\ListUsers::class)
+            ->callTableAction('resetPassword', $target, ['password' => 'rahasia-baru-123'])
+            ->assertHasNoTableActionErrors();
+
+        $log = ActivityLog::where('subject_type', User::class)
+            ->where('subject_id', $target->id)
+            ->where('action', 'password_reset')
+            ->firstOrFail();
+
+        $this->assertSame($admin->id, $log->user_id);
+        $this->assertSame('Ustadz Salim', $log->subject_label);
+        // Passwordnya sendiri tetap tidak boleh ikut tersimpan.
+        $this->assertNull($log->changes);
     }
 
     public function test_reset_password_menolak_kata_sandi_terlalu_pendek(): void

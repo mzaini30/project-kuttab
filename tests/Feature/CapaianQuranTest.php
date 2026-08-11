@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\MonthlyTargetResource;
 use App\Models\Campus;
 use App\Models\MonthlyTarget;
 use App\Models\MonthlyTargetStudent;
 use App\Models\QuranClass;
+use App\Models\Role;
 use App\Models\Rombel;
 use App\Models\Student;
 use App\Models\User;
@@ -248,5 +250,41 @@ class CapaianQuranTest extends TestCase
     public function test_tamu_tidak_bisa_mencetak_rekap(): void
     {
         $this->get(route('quran.capaian', $this->targetLengkap()))->assertRedirect();
+    }
+
+    /**
+     * Peran staf yang dititipi menu Target Bulanan harus bisa mencetaknya juga
+     * — percuma capaiannya terlihat di panel kalau tombol Cetak menjawab 403.
+     */
+    public function test_peran_staf_bermenu_target_boleh_mencetak_rekap(): void
+    {
+        $target = $this->targetLengkap();
+
+        $role = Role::create([
+            'key' => 'kepala_tahfidz',
+            'name' => 'Kepala Tahfidz',
+            'panel' => 'admin',
+        ]);
+        $role->syncPermissions([MonthlyTargetResource::getSlug()]);
+
+        $this->actingAs(User::factory()->create(['role' => 'kepala_tahfidz']))
+            ->get(route('quran.capaian', $target))
+            ->assertSuccessful();
+    }
+
+    public function test_peran_staf_tanpa_menu_target_tetap_ditolak(): void
+    {
+        $target = $this->targetLengkap();
+
+        $role = Role::create([
+            'key' => 'bendahara',
+            'name' => 'Bendahara',
+            'panel' => 'admin',
+        ]);
+        $role->syncPermissions(['bills']);
+
+        $this->actingAs(User::factory()->create(['role' => 'bendahara']))
+            ->get(route('quran.capaian', $target))
+            ->assertForbidden();
     }
 }

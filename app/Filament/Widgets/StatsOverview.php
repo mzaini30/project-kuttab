@@ -105,9 +105,15 @@ class StatsOverview extends BaseWidget
             return null;
         }
 
+        // Penyaringnya harus persis sama dengan yang membentuk $kursi di atas
+        // — termasuk rombel_id yang tidak kosong. Tanpa itu, ketidakhadiran
+        // pada lembar yang tidak terikat rombel ikut terkurangkan dari kursi
+        // yang tidak pernah menghitungnya, dan persentasenya jadi terlalu kecil.
         $absen = JournalAbsence::query()
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_absences.journal_entry_id')
+            ->join('score_sheets', 'score_sheets.id', '=', 'journal_entries.score_sheet_id')
             ->whereNotNull('journal_entries.attendance_recorded_at')
+            ->whereNotNull('score_sheets.rombel_id')
             ->whereMonth('journal_entries.held_on', now()->month)
             ->whereYear('journal_entries.held_on', now()->year)
             ->count();

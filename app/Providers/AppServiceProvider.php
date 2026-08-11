@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\AccessControl;
+use App\Services\FosterReminderService;
 use Illuminate\Foundation\Events\LocaleUpdated;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -18,6 +19,11 @@ class AppServiceProvider extends ServiceProvider
         // Singleton supaya izin satu peran cukup diambil sekali per request —
         // sidebar memanggil canAccess() untuk tiap menu.
         $this->app->singleton(AccessControl::class);
+
+        // Sama alasannya: badge sidebar Reminder Wali Asuh dirender di setiap
+        // halaman panel admin, dan halamannya sendiri menanyakan daftar yang
+        // sama tiga kali. Tanpa singleton, memoisasi di dalamnya tidak terpakai.
+        $this->app->singleton(FosterReminderService::class);
     }
 
     /**

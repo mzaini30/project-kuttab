@@ -48,10 +48,14 @@ class ListAcademicCalendarEvents extends ListRecords
                     $berkas = is_array($data['berkas']) ? reset($data['berkas']) : $data['berkas'];
                     $path = Storage::disk('local')->path($berkas);
 
-                    $hasil = $importer->import($path, $data['academic_year'], auth()->id());
-
-                    // Unggahan tidak perlu disimpan setelah terbaca.
-                    Storage::disk('local')->delete($berkas);
+                    try {
+                        $hasil = $importer->import($path, $data['academic_year'], auth()->id());
+                    } finally {
+                        // Unggahan tidak perlu disimpan setelah terbaca — juga
+                        // saat berkasnya ternyata rusak dan pembacaannya gagal,
+                        // supaya tidak menumpuk di storage tanpa ada yang tahu.
+                        Storage::disk('local')->delete($berkas);
+                    }
 
                     $catatan = $hasil['catatan'];
                     $ringkas = array_slice($catatan, 0, 5);

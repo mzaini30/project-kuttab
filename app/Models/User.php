@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements FilamentUser
@@ -190,6 +192,28 @@ class User extends Authenticatable implements FilamentUser
     public function childrenIds(): Collection
     {
         return $this->children()->pluck('students.id');
+    }
+
+    /**
+     * Paksa keluar dari seluruh perangkat yang masih login.
+     *
+     * Seluruh pintu masuk aplikasi memakai autentikasi sesi — panel Filament
+     * maupun aplikasi guru /m — jadi yang harus digugurkan adalah baris sesi
+     * di basis data berikut remember_token yang dipakai cookie "ingat saya".
+     * Token Sanctum tidak pernah diterbitkan aplikasi ini, jadi menghapusnya
+     * saja tidak memutus sesi siapa pun.
+     */
+    public function invalidateSessions(): void
+    {
+        // forceFill: remember_token bukan kolom fillable, dan perubahannya
+        // memang tidak perlu masuk Log Aktivitas.
+        $this->forceFill(['remember_token' => Str::random(60)])->save();
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $this->getKey())
+                ->delete();
+        }
     }
 
     /**

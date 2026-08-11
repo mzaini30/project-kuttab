@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\RegistrationAccessCodeResource\Pages;
 use App\Models\RegistrationAccessCode;
 use Filament\Forms;
@@ -12,6 +13,8 @@ use Filament\Tables\Table;
 
 class RegistrationAccessCodeResource extends Resource
 {
+    use HasAccessControl;
+
     protected static ?string $model = RegistrationAccessCode::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-key';

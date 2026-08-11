@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\AccessControl;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -12,12 +14,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    use LogsActivity;
 
     /**
      * The attributes that are mass assignable.
@@ -43,6 +49,9 @@ class User extends Authenticatable implements FilamentUser
         'password',
         'remember_token',
     ];
+
+    /** Cache peran, diisi oleh roleModel(). */
+    protected ?Role $resolvedRole = null;
 
     /**
      * Get the attributes that should be cast.
@@ -186,11 +195,47 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Akses panel per peran:
+     * Paksa keluar dari seluruh perangkat yang masih login.
+     *
+     * Seluruh pintu masuk aplikasi memakai autentikasi sesi — panel Filament
+     * maupun aplikasi guru /m — jadi yang harus digugurkan adalah baris sesi
+     * di basis data berikut remember_token yang dipakai cookie "ingat saya".
+     * Token Sanctum tidak pernah diterbitkan aplikasi ini, jadi menghapusnya
+     * saja tidak memutus sesi siapa pun.
+     */
+    public function invalidateSessions(): void
+    {
+        // forceFill: remember_token bukan kolom fillable, dan perubahannya
+        // memang tidak perlu masuk Log Aktivitas.
+        $this->forceFill(['remember_token' => Str::random(60)])->save();
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $this->getKey())
+                ->delete();
+        }
+    }
+
+    /**
+     * Peran pengguna ini pada tabel `roles`. Null bila perannya belum
+     * terdaftar di sana.
+     */
+    public function roleModel(): ?Role
+    {
+        // Diingat sepanjang instance hidup: canAccessPanel dipanggil berkali-kali
+        // dalam satu request.
+        return $this->resolvedRole ??= Role::query()->where('key', $this->role)->first();
+    }
+
+    /**
+     * Akses panel per peran. Peran bawaan tetap seperti semula:
      * - admin (/admin) : super_admin
      * - guru  (/guru)  : tutor
      * - ortu  (/ortu)  : parent
-     * Super admin boleh masuk semua panel.
+     *
+     * Peran tambahan yang dibuat lewat menu Hak Akses memakai kolom `panel`
+     * pada tabel roles. Menu yang terlihat di dalamnya diatur terpisah oleh
+     * {@see AccessControl}.
      */
     public function canAccessPanel(Panel $panel): bool
     {
@@ -198,11 +243,16 @@ class User extends Authenticatable implements FilamentUser
             return true;
         }
 
-        return match ($panel->getId()) {
-            'admin' => $this->isSuperAdmin(),
+        $allowed = match ($panel->getId()) {
             'guru' => $this->isTutor(),
             'ortu' => $this->isParent(),
             default => false,
         };
+
+        if ($allowed) {
+            return true;
+        }
+
+        return $this->roleModel()?->panel === $panel->getId();
     }
 }

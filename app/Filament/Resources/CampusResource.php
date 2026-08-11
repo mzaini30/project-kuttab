@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\CampusResource\Pages;
 use App\Models\Campus;
 use Filament\Forms;
@@ -12,6 +13,8 @@ use Filament\Tables\Table;
 
 class CampusResource extends Resource
 {
+    use HasAccessControl;
+
     protected static ?string $model = Campus::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-building-office-2';

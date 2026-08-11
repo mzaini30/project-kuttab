@@ -3,13 +3,24 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Bill;
+use App\Services\AccessControl;
 use Filament\Widgets\ChartWidget;
 
 class BillStatusChart extends ChartWidget
 {
     protected static ?string $heading = 'Status Tagihan';
 
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 6;
+
+    /**
+     * Grafik operasional bukan bagian poin 1 spesifikasi, jadi tidak
+     * ditampilkan kepada peran yang panelnya hanya berisi dashboard
+     * (mis. Kepala Kuttab).
+     */
+    public static function canView(): bool
+    {
+        return ! app(AccessControl::class)->isDashboardOnly();
+    }
 
     protected function getData(): array
     {

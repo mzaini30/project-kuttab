@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Student extends Model
 {
     use HasFactory;
+    use LogsActivity;
 
     protected $fillable = [
         'campus_id',
@@ -127,6 +129,58 @@ class Student extends Model
     public function tahfidzReports(): HasMany
     {
         return $this->hasMany(TahfidzReport::class);
+    }
+
+    /**
+     * Halaqah Qur'an yang diikuti santri — terpisah dari rombel akademik.
+     */
+    public function quranClasses(): BelongsToMany
+    {
+        return $this->belongsToMany(QuranClass::class, 'quran_class_student')
+            ->withPivot('roll_number')
+            ->withTimestamps();
+    }
+
+    /**
+     * Catatan kejadian pada Buku Kasus.
+     */
+    public function caseBooks(): HasMany
+    {
+        return $this->hasMany(CaseBook::class);
+    }
+
+    /**
+     * Surat izin (sakit/keperluan) santri ini.
+     */
+    public function permits(): HasMany
+    {
+        return $this->hasMany(StudentPermit::class);
+    }
+
+    /**
+     * Kasus pembinaan adab santri ini di Klinik Adab.
+     */
+    public function adabCases(): HasMany
+    {
+        return $this->hasMany(AdabCase::class);
+    }
+
+    /**
+     * Pembiayaan GOTAPS yang diterima santri ini.
+     */
+    public function fosterSponsorships(): HasMany
+    {
+        return $this->hasMany(FosterSponsorship::class);
+    }
+
+    /**
+     * Wali asuh yang menanggung santri ini.
+     */
+    public function fosterGuardians(): BelongsToMany
+    {
+        return $this->belongsToMany(FosterGuardian::class, 'foster_sponsorships')
+            ->withPivot(['amount', 'cycle', 'status'])
+            ->withTimestamps();
     }
 
     /**

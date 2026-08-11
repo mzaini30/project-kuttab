@@ -9,6 +9,15 @@
 /public/jurnal
 /public/siswa
 /public/rpk
+# Dokumen spesifikasi dari pengelola. Folder public/ disajikan langsung ke
+# internet dan `railway up` mengikuti berkas ini, jadi dokumen internal tidak
+# boleh berada di sana tanpa dikecualikan.
+/public/Spesifikasi_*.pdf
+# Lembar BBO contoh dari pengelola — memuat nama santri asli.
+/public/BBO*.pdf
+# Template kalender dari pengelola: berisi rencana kegiatan setahun penuh,
+# dan public/ tersaji langsung ke internet.
+/public/Template_Import_*.xlsx
 /storage/*.key
 /storage/pail
 /vendor

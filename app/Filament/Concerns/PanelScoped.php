@@ -18,6 +18,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 trait PanelScoped
 {
+    // Hak Akses per peran ikut terbawa ke seluruh resource yang memakai
+    // trait ini; yang belum memakainya menyertakan HasAccessControl langsung.
+    use HasAccessControl;
+
     protected static function currentPanelId(): ?string
     {
         return Filament::getCurrentPanel()?->getId();

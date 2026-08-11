@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\RombelResource\Pages;
 use App\Filament\Resources\RombelResource\RelationManagers\StudentsRelationManager;
 use App\Models\ReportCard;
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class RombelResource extends Resource
 {
+    use HasAccessControl;
+
     protected static ?string $model = Rombel::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-user-group';

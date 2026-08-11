@@ -6,6 +6,7 @@ use App\Models\JournalEntry;
 use App\Models\ReportCard;
 use App\Models\Rombel;
 use App\Models\Student;
+use App\Models\StudentPermit;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -25,6 +26,9 @@ use Illuminate\Support\Collection;
  *  3. Bila status dalam sehari bercampur, yang menang: alpha > izin > sakit.
  *  4. Pertemuan yang presensinya belum diisi diabaikan seluruhnya. Belum
  *     diisi bukan berarti hadir.
+ *  5. Surat izin yang sudah disetujui mengisi hari yang sama sekali belum
+ *     punya catatan guru. Bila gurunya sudah mencatat, catatan guru menang —
+ *     dialah yang tahu kondisi sebenarnya di kelas.
  */
 class AttendanceRecap
 {
@@ -103,14 +107,64 @@ class AttendanceRecap
             }
         }
 
+        $permitDates = $this->applyApprovedPermits($roster, $from, $to, $status, $totals);
+
         return [
             'students' => $students,
-            'dates' => $byDate->keys()->sort()->values()->all(),
+            'dates' => $byDate->keys()
+                ->merge($permitDates)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all(),
             'status' => $status,
             'partial' => $partial,
             'totals' => $totals,
             'meetings' => $byDate->map->count()->all(),
         ];
+    }
+
+    /**
+     * Tambalkan surat izin yang sudah disetujui ke hari-hari yang belum punya
+     * catatan guru sama sekali.
+     *
+     * Hari yang sudah punya status dari jurnal tidak disentuh — termasuk saat
+     * jurnal menyatakan santrinya hadir, sebab bisa jadi izinnya batal dipakai.
+     *
+     * @param  array<int, int>  $roster
+     * @param  array<int, array<string, string>>  $status
+     * @param  array<int, array{sakit: int, izin: int, alpha: int, sebagian: int}>  $totals
+     * @return array<int, string> tanggal yang baru muncul dari surat izin
+     */
+    protected function applyApprovedPermits(array $roster, Carbon $from, Carbon $to, array &$status, array &$totals): array
+    {
+        if ($roster === []) {
+            return [];
+        }
+
+        $permits = StudentPermit::query()
+            ->disetujui()
+            ->whereIn('student_id', $roster)
+            ->overlapping($from, $to)
+            ->get();
+
+        $added = [];
+
+        foreach ($permits as $permit) {
+            $studentId = $permit->student_id;
+
+            foreach ($permit->coveredWorkdays($from, $to) as $date) {
+                if (isset($status[$studentId][$date])) {
+                    continue;
+                }
+
+                $status[$studentId][$date] = $permit->type;
+                $totals[$studentId][$permit->type]++;
+                $added[] = $date;
+            }
+        }
+
+        return array_values(array_unique($added));
     }
 
     /**

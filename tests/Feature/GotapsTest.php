@@ -392,6 +392,122 @@ class GotapsTest extends TestCase
             ->assertCanNotSeeTableRecords(Announcement::where('audience', 'ortu')->get());
     }
 
+    // ------------------------------------- ISI PENGUMUMAN BISA DIBACA
+
+    /**
+     * Keluhan pengelola: judulnya terlihat tapi isinya tidak, sehingga peran
+     * lain tak punya cara membaca pengumuman sama sekali.
+     */
+    public function test_isi_pengumuman_bisa_dibuka_dari_dashboard_guru(): void
+    {
+        $pengumuman = Announcement::create([
+            'title' => 'Libur Idul Adha',
+            'body' => '<p>Kegiatan belajar diliburkan tanggal <strong>10 Juni</strong>.</p>',
+            'audience' => 'semua',
+            'published_at' => now(),
+        ]);
+
+        Livewire::actingAs(User::factory()->create(['role' => 'tutor']))
+            ->test(PengumumanTerbaru::class)
+            ->callTableAction('baca', $pengumuman)
+            ->assertSuccessful();
+
+        $this->assertStringContainsString('10 Juni', (string) $pengumuman->bodyHtml());
+    }
+
+    public function test_cuplikan_isi_tampil_di_daftar_sebagai_teks_polos(): void
+    {
+        $pengumuman = Announcement::create([
+            'title' => 'Rapat',
+            'body' => '<p>Rapat wali santri <strong>Sabtu</strong> pukul 08.00.</p>',
+            'published_at' => now(),
+        ]);
+
+        $cuplikan = $pengumuman->excerpt();
+
+        $this->assertSame('Rapat wali santri Sabtu pukul 08.00.', $cuplikan);
+        $this->assertStringNotContainsString('<', $cuplikan);
+    }
+
+    /**
+     * Isi pengumuman kini dirender sebagai HTML ke hampir seluruh pengguna,
+     * jadi penyaringnya harus menahan skrip walau kolomnya diisi langsung ke
+     * basis data tanpa lewat RichEditor.
+     */
+    public function test_isi_pengumuman_disanitasi_sebelum_dirender(): void
+    {
+        $pengumuman = Announcement::create([
+            'title' => 'Uji',
+            'body' => '<p onclick="jahat()">Halo</p>'
+                .'<script>alert(1)</script>'
+                .'<img src="x" onerror="jahat()">'
+                .'<a href="javascript:jahat()">tautan jahat</a>'
+                .'<a href="https://kuttab.test">tautan wajar</a>',
+            'published_at' => now(),
+        ]);
+
+        $html = (string) $pengumuman->bodyHtml();
+
+        $this->assertStringNotContainsString('<script', $html);
+        $this->assertStringNotContainsString('onclick', $html);
+        $this->assertStringNotContainsString('onerror', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
+        $this->assertStringNotContainsString('<img', $html);
+
+        // Pemformatan yang wajar tetap utuh, begitu pula tautan yang aman.
+        $this->assertStringContainsString('Halo', $html);
+        $this->assertStringContainsString('https://kuttab.test', $html);
+        $this->assertStringContainsString('rel="noopener noreferrer"', $html);
+    }
+
+    /**
+     * strip_tags() membuang tagnya saja, sehingga isi <script> tersisa sebagai
+     * teks biasa dan ikut terbaca pengguna. Ketahuan saat keluarannya dilihat,
+     * bukan dari tes yang lebih dulu ada.
+     */
+    public function test_isi_script_tidak_menyisakan_teks_di_layar(): void
+    {
+        $pengumuman = Announcement::create([
+            'title' => 'Uji',
+            'body' => '<p>Halo</p><script>alert(1)</script><style>.a{color:red}</style>',
+            'published_at' => now(),
+        ]);
+
+        $this->assertStringNotContainsString('alert(1)', (string) $pengumuman->bodyHtml());
+        $this->assertStringNotContainsString('color:red', (string) $pengumuman->bodyHtml());
+        $this->assertStringNotContainsString('alert(1)', $pengumuman->excerpt());
+    }
+
+    /**
+     * Antar-blok harus tetap berjarak. Tanpa ini akhir satu paragraf dempet
+     * dengan awal paragraf berikutnya: "…10 JuniSantri kembali masuk…".
+     */
+    public function test_cuplikan_tidak_mendempetkan_antar_blok(): void
+    {
+        $pengumuman = Announcement::create([
+            'title' => 'Uji',
+            'body' => '<h3>Pemberitahuan</h3><p>Libur <em>10 Juni</em>.</p><ul><li>Masuk 13 Juni</li></ul>',
+            'published_at' => now(),
+        ]);
+
+        $this->assertSame(
+            'Pemberitahuan Libur 10 Juni. Masuk 13 Juni',
+            $pengumuman->excerpt()
+        );
+    }
+
+    public function test_huruf_beraksen_tidak_rusak_saat_disanitasi(): void
+    {
+        $pengumuman = Announcement::create([
+            'title' => 'Uji',
+            'body' => '<p>Kegiatan diundur — mohon perhatiannya, jazākumullāh.</p>',
+            'published_at' => now(),
+        ]);
+
+        $this->assertStringContainsString('jazākumullāh', (string) $pengumuman->bodyHtml());
+        $this->assertStringContainsString('—', (string) $pengumuman->bodyHtml());
+    }
+
     /**
      * Widget harus benar-benar terpasang di kedua portal — penyaringan yang
      * benar tidak ada gunanya bila widgetnya tidak pernah dirender di sana.

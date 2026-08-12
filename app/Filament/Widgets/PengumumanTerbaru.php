@@ -77,7 +77,10 @@ class PengumumanTerbaru extends BaseWidget
                 Tables\Columns\TextColumn::make('title')
                     ->label('Judul')
                     ->weight('medium')
-                    ->wrap(),
+                    ->wrap()
+                    // Cuplikan isinya ikut tampil supaya pembaca tahu inti
+                    // pengumuman tanpa harus membuka detailnya lebih dulu.
+                    ->description(fn (Announcement $record): string => $record->excerpt()),
                 Tables\Columns\TextColumn::make('category')
                     ->label('Kategori')
                     ->badge()
@@ -90,6 +93,33 @@ class PengumumanTerbaru extends BaseWidget
                     ->label('Berlaku Sampai')
                     ->date('d M Y')
                     ->placeholder('—'),
-            ]);
+            ])
+            ->actions([
+                static::bacaAction(),
+            ])
+            // Seluruh barisnya bisa diklik, bukan cuma tombolnya — di layar
+            // ponsel tombol aksi kerap tergeser ke luar pandangan.
+            ->recordAction('baca');
+    }
+
+    /**
+     * Membuka isi pengumuman.
+     *
+     * Guru dan wali tidak punya menu Humas, jadi tanpa aksi ini judulnya
+     * terbaca tapi isinya tidak pernah bisa dibuka dari mana pun.
+     */
+    protected static function bacaAction(): Tables\Actions\Action
+    {
+        return Tables\Actions\Action::make('baca')
+            ->label('Baca')
+            ->icon('heroicon-o-book-open')
+            ->color('gray')
+            ->modalHeading(fn (Announcement $record): string => $record->title)
+            ->modalContent(fn (Announcement $record) => view(
+                'filament.widgets.pengumuman-detail',
+                ['record' => $record->loadMissing(['campus', 'author'])],
+            ))
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup');
     }
 }

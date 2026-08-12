@@ -195,6 +195,27 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Sasaran pengumuman yang berlaku bagi pengguna ini.
+     *
+     * Diturunkan dari panel perannya, bukan dari daftar peran yang ditulis
+     * tetap — supaya peran tambahan yang dititipkan ke Portal Guru lewat Hak
+     * Akses ikut menerima pengumuman bersasaran "guru" tanpa perlu didaftarkan
+     * ulang di sini.
+     *
+     * Null berarti tanpa penyaringan: pengelola di panel admin melihat seluruh
+     * pengumuman termasuk yang bersasaran khusus, sebab merekalah yang
+     * menerbitkannya dan perlu memastikan isinya benar sebelum tayang.
+     */
+    public function announcementAudience(): ?string
+    {
+        return match ($this->roleModel()?->panel) {
+            'guru' => 'guru',
+            'ortu' => 'ortu',
+            default => null,
+        };
+    }
+
+    /**
      * Paksa keluar dari seluruh perangkat yang masih login.
      *
      * Seluruh pintu masuk aplikasi memakai autentikasi sesi — panel Filament

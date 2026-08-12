@@ -9,6 +9,7 @@ use App\Filament\Resources\ReportCardResource;
 use App\Filament\Resources\ScheduleResource;
 use App\Filament\Resources\TahfidzReportResource;
 use App\Filament\Resources\TahsinReportResource;
+use App\Filament\Widgets\PengumumanTerbaru;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -57,6 +58,9 @@ class OrtuPanelProvider extends PanelProvider
             ->widgets([
                 OrtuStatsOverview::class,
                 OrtuChildrenBills::class,
+                // Sama seperti Portal Guru: didaftarkan manual agar pengumuman
+                // bersasaran "Semua" atau "Orang Tua" sampai ke dashboard wali.
+                PengumumanTerbaru::class,
                 Widgets\AccountWidget::class,
             ])
             ->middleware([

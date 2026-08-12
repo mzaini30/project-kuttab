@@ -13,6 +13,7 @@ use App\Filament\Resources\StudentResource;
 use App\Filament\Resources\TahfidzReportResource;
 use App\Filament\Resources\TahsinReportResource;
 use App\Filament\Resources\TeacherAttendanceResource;
+use App\Filament\Widgets\PengumumanTerbaru;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -65,6 +66,10 @@ class GuruPanelProvider extends PanelProvider
             ])
             ->widgets([
                 GuruStatsOverview::class,
+                // Portal ini mendaftarkan widgetnya satu per satu (tanpa
+                // discoverWidgets), jadi pengumuman harus disebut di sini agar
+                // yang bersasaran "Semua" atau "Guru" sampai ke dashboard guru.
+                PengumumanTerbaru::class,
                 Widgets\AccountWidget::class,
             ])
             ->middleware([

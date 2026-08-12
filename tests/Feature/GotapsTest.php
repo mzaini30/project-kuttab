@@ -2,17 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Widgets\PengumumanTerbaru;
 use App\Models\Announcement;
 use App\Models\Campus;
 use App\Models\FosterContribution;
 use App\Models\FosterGuardian;
 use App\Models\FosterSponsorship;
+use App\Models\Role;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\FosterReminderService;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class GotapsTest extends TestCase
@@ -289,5 +293,117 @@ class GotapsTest extends TestCase
         $judul = Announcement::active()->forAudience('ortu')->pluck('title')->all();
 
         $this->assertEqualsCanonicalizing(['Untuk semua', 'Untuk ortu'], $judul);
+    }
+
+    // ------------------------------- PENGUMUMAN DI DASHBOARD TIAP PERAN
+
+    private function tigaPengumuman(): void
+    {
+        Announcement::create(['title' => 'Untuk semua', 'body' => 'isi', 'audience' => 'semua', 'published_at' => now()]);
+        Announcement::create(['title' => 'Untuk guru', 'body' => 'isi', 'audience' => 'guru', 'published_at' => now()]);
+        Announcement::create(['title' => 'Untuk ortu', 'body' => 'isi', 'audience' => 'ortu', 'published_at' => now()]);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function pengumumanTerbacaOleh(User $user): array
+    {
+        $this->actingAs($user);
+
+        $method = new \ReflectionMethod(PengumumanTerbaru::class, 'bacaan');
+        $method->setAccessible(true);
+
+        return $method->invoke(null)->pluck('title')->all();
+    }
+
+    /**
+     * Inti permintaan pengelola: pengumuman bersasaran "Semua" harus sampai ke
+     * dashboard peran mana pun yang sedang login, bukan cuma panel admin.
+     */
+    public function test_pengumuman_bersasaran_semua_sampai_ke_semua_peran(): void
+    {
+        $this->tigaPengumuman();
+
+        foreach (['tutor', 'parent', 'super_admin'] as $peran) {
+            $this->assertContains(
+                'Untuk semua',
+                $this->pengumumanTerbacaOleh(User::factory()->create(['role' => $peran])),
+                "Peran {$peran} tidak menerima pengumuman bersasaran Semua."
+            );
+        }
+    }
+
+    public function test_pengumuman_bersasaran_khusus_hanya_sampai_ke_pembacanya(): void
+    {
+        $this->tigaPengumuman();
+
+        $this->assertEqualsCanonicalizing(
+            ['Untuk semua', 'Untuk guru'],
+            $this->pengumumanTerbacaOleh(User::factory()->create(['role' => 'tutor']))
+        );
+
+        $this->assertEqualsCanonicalizing(
+            ['Untuk semua', 'Untuk ortu'],
+            $this->pengumumanTerbacaOleh(User::factory()->create(['role' => 'parent']))
+        );
+    }
+
+    /**
+     * Pengelola yang menerbitkan pengumuman perlu melihat seluruhnya, termasuk
+     * yang bersasaran khusus, untuk memastikan isinya benar sebelum tayang.
+     */
+    public function test_pengelola_panel_admin_melihat_seluruh_pengumuman(): void
+    {
+        $this->tigaPengumuman();
+
+        $this->assertCount(
+            3,
+            $this->pengumumanTerbacaOleh(User::factory()->create(['role' => 'super_admin']))
+        );
+    }
+
+    /**
+     * Peran tambahan yang dititipkan ke Portal Guru lewat Hak Akses ikut
+     * diperlakukan sebagai pembaca "guru", tanpa perlu didaftarkan lagi.
+     */
+    public function test_peran_tambahan_di_portal_guru_ikut_menerima_sasaran_guru(): void
+    {
+        $this->tigaPengumuman();
+        Role::create(['key' => 'guru_tamu', 'name' => 'Guru Tamu', 'panel' => 'guru']);
+
+        $this->assertEqualsCanonicalizing(
+            ['Untuk semua', 'Untuk guru'],
+            $this->pengumumanTerbacaOleh(User::factory()->create(['role' => 'guru_tamu']))
+        );
+    }
+
+    /**
+     * Uji ujung-ke-ujung: widgetnya benar-benar dirender dan barisnya terlihat,
+     * bukan cuma kuerinya yang benar. Inilah yang dilihat pengguna di layar.
+     */
+    public function test_widget_pengumuman_merender_baris_yang_benar_bagi_guru(): void
+    {
+        $this->tigaPengumuman();
+
+        Livewire::actingAs(User::factory()->create(['role' => 'tutor']))
+            ->test(PengumumanTerbaru::class)
+            ->assertCanSeeTableRecords(Announcement::whereIn('audience', ['semua', 'guru'])->get())
+            ->assertCanNotSeeTableRecords(Announcement::where('audience', 'ortu')->get());
+    }
+
+    /**
+     * Widget harus benar-benar terpasang di kedua portal — penyaringan yang
+     * benar tidak ada gunanya bila widgetnya tidak pernah dirender di sana.
+     */
+    public function test_widget_pengumuman_terpasang_di_portal_guru_dan_ortu(): void
+    {
+        foreach (['guru', 'ortu'] as $panel) {
+            $this->assertContains(
+                PengumumanTerbaru::class,
+                Filament::getPanel($panel)->getWidgets(),
+                "Widget Pengumuman belum terpasang di panel {$panel}."
+            );
+        }
     }
 }

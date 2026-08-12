@@ -3,13 +3,20 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Announcement;
+use App\Models\User;
 use App\Services\AccessControl;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Pengumuman — poin 1 spesifikasi.
+ *
+ * Terpasang di ketiga panel: admin, Portal Guru, dan Portal Orang Tua.
+ * Pengumuman bersasaran "Semua" tampil di dashboard peran mana pun, sedangkan
+ * yang bersasaran khusus hanya sampai ke pembacanya — penyaringnya
+ * {@see User::announcementAudience()}.
  *
  * Memakai scope `active()` pada model Announcement, jadi draf dan pengumuman
  * yang sudah kedaluwarsa tidak ikut tampil.
@@ -23,6 +30,19 @@ class PengumumanTerbaru extends BaseWidget
     protected static ?string $heading = 'Pengumuman';
 
     /**
+     * Pengumuman yang boleh dibaca pengguna yang sedang login.
+     *
+     * @return Builder<Announcement>
+     */
+    protected static function bacaan(): Builder
+    {
+        $query = Announcement::query()->active();
+        $sasaran = auth()->user()?->announcementAudience();
+
+        return $sasaran === null ? $query : $query->forAudience($sasaran);
+    }
+
+    /**
      * Sama seperti widget kajian: bagian tetap poin 1 spesifikasi bagi peran
      * yang panelnya hanya dashboard, disembunyikan saat kosong bagi yang lain.
      */
@@ -32,15 +52,14 @@ class PengumumanTerbaru extends BaseWidget
             return true;
         }
 
-        return Announcement::query()->active()->exists();
+        return static::bacaan()->exists();
     }
 
     public function table(Table $table): Table
     {
         return $table
             ->query(
-                Announcement::query()
-                    ->active()
+                static::bacaan()
                     ->orderByDesc('is_pinned')
                     ->orderByDesc('published_at')
                     ->limit(5)

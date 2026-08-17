@@ -17,13 +17,18 @@ class Facility extends Model
         'quantity',
         'condition',
         'acquired_date',
+        'purchase_price',
         'notes',
+        'special_notes',
+        'photo_path',
+        'video_path',
     ];
 
     protected function casts(): array
     {
         return [
             'acquired_date' => 'date',
+            'purchase_price' => 'integer',
         ];
     }
 

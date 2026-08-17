@@ -81,9 +81,29 @@ class FacilityResource extends Resource
                             ->native(false),
                         Forms\Components\DatePicker::make('acquired_date')
                             ->label('Tanggal Perolehan'),
+                        Forms\Components\TextInput::make('purchase_price')
+                            ->label('Harga Beli')
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->minValue(0),
                         Forms\Components\Textarea::make('notes')
                             ->label('Catatan')
                             ->columnSpanFull(),
+                        Forms\Components\Textarea::make('special_notes')
+                            ->label('Catatan Khusus')
+                            ->columnSpanFull(),
+                    ]),
+                Forms\Components\Section::make('Foto & Video')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\FileUpload::make('photo_path')
+                            ->label('Foto')
+                            ->image()
+                            ->directory('facilities/photos'),
+                        Forms\Components\FileUpload::make('video_path')
+                            ->label('Video')
+                            ->acceptedFileTypes(['video/mp4', 'video/quicktime', 'video/webm'])
+                            ->directory('facilities/videos'),
                     ]),
             ]);
     }
@@ -112,6 +132,14 @@ class FacilityResource extends Resource
                     ->label('Jumlah')
                     ->numeric()
                     ->sortable(),
+                Tables\Columns\TextColumn::make('purchase_price')
+                    ->label('Harga Beli')
+                    ->money('IDR')
+                    ->sortable()
+                    ->toggleable(),
+                Tables\Columns\ImageColumn::make('photo_path')
+                    ->label('Foto')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('condition')
                     ->label('Kondisi')
                     ->badge()

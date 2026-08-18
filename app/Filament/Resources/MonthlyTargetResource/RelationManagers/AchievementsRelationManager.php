@@ -44,11 +44,15 @@ class AchievementsRelationManager extends RelationManager
                             ->searchable()
                             ->native(false)
                             ->helperText('Sesuai Kurikulum Tahsin & Tahfidz bulan ini.'),
-                        Forms\Components\Select::make('tahsin_achievement')
+                        // Forms\Components\Select::make('tahsin_achievement')
+                        //     ->label('Capaian')
+                        // ->options(fn (Forms\Get $get): array => $this->curriculumOptions('tahsin', $get('tahsin_achievement')))
+                        // ->searchable()
+                        // ->native(false)
+                        Forms\Components\TextInput::make('tahsin_achievement')
                             ->label('Capaian')
-                            ->options(fn (Forms\Get $get): array => $this->curriculumOptions('tahsin', $get('tahsin_achievement')))
-                            ->searchable()
-                            ->native(false),
+                            ->placeholder('mis. Jilid 2 atau Juz 30')
+                            ->maxLength(255),
                         Forms\Components\Select::make('tahsin_status')
                             ->label('Keterangan')
                             ->options(MonthlyTargetStudent::statusOptions())
@@ -65,11 +69,15 @@ class AchievementsRelationManager extends RelationManager
                             ->searchable()
                             ->native(false)
                             ->helperText('Sesuai Kurikulum Tahsin & Tahfidz bulan ini.'),
-                        Forms\Components\Select::make('tahfidz_achievement')
+                        // Forms\Components\Select::make('tahfidz_achievement')
+                        //     ->label('Capaian')
+                        //     ->options(fn (Forms\Get $get): array => $this->curriculumOptions('tahfidz', $get('tahfidz_achievement')))
+                        //     ->searchable()
+                        //     ->native(false),
+                        Forms\Components\TextInput::make('tahfidz_achievement')
                             ->label('Capaian')
-                            ->options(fn (Forms\Get $get): array => $this->curriculumOptions('tahfidz', $get('tahfidz_achievement')))
-                            ->searchable()
-                            ->native(false),
+                            ->placeholder('mis. Jilid 2 atau Juz 30')
+                            ->maxLength(255),
                         Forms\Components\Select::make('tahfidz_status')
                             ->label('Keterangan')
                             ->options(MonthlyTargetStudent::statusOptions())
@@ -169,7 +177,7 @@ class AchievementsRelationManager extends RelationManager
                 : QuranCurriculum::tahfidzOptionsForMonth($month))
             : [];
 
-        if (filled($current) && ! isset($options[$current])) {
+        if (filled($current) && !isset($options[$current])) {
             $options[$current] = $current;
         }
 

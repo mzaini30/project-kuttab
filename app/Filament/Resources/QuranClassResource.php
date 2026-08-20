@@ -51,12 +51,14 @@ class QuranClassResource extends Resource
                             ->preload()
                             ->required(),
                         Forms\Components\Select::make('stage')
+                            ->visible(fn () => false) // Sementara disembunyikan karena belum ada implementasi di sisi santri.
                             ->label('Penekanan')
                             ->options(QuranClass::stageOptions())
                             ->placeholder('Tahsin & Tahfidz')
                             ->native(false)
                             ->helperText('Opsional. Capaian tiap santri tetap dicatat pada kedua jalur.'),
                         Forms\Components\TextInput::make('level')
+                            ->visible(fn () =>  false) // Sementara disembunyikan karena belum ada implementasi di sisi santri.
                             ->label('Tingkat')
                             ->placeholder('mis. Jilid 2 atau Juz 30')
                             ->maxLength(255),
@@ -64,17 +66,21 @@ class QuranClassResource extends Resource
                             ->label('Tahun Ajaran')
                             ->placeholder('2026/2027')
                             ->default(fn (): string => now()->month >= 7
-                                ? now()->year.'/'.(now()->year + 1)
-                                : (now()->year - 1).'/'.now()->year)
+                                ? now()->year . '/' . (now()->year + 1)
+                                : (now()->year - 1) . '/' . now()->year)
                             ->required()
                             ->maxLength(20),
                         Forms\Components\Select::make('teacher_id')
                             ->label('Guru Qur\'an')
-                            ->relationship('teacher', 'name',
-                                fn (Builder $query) => $query->whereIn('role', ['tutor', 'super_admin']))
+                            ->relationship(
+                                'teacher',
+                                'name',
+                                fn (Builder $query) => $query->whereIn('role', ['tutor', 'super_admin'])
+                            )
                             ->searchable()
                             ->preload(),
                         Forms\Components\TextInput::make('schedule_note')
+                            ->visible(fn () => false) // Sementara disembunyikan karena belum ada implementasi di sisi santri.
                             ->label('Jadwal')
                             ->placeholder('mis. Ahad–Kamis, 07.30–09.00')
                             ->maxLength(255)
@@ -154,7 +160,7 @@ class QuranClassResource extends Resource
         $user = auth()->user();
 
         // Panel guru: hanya halaqah yang diampu sendiri.
-        if ($user && ! $user->isSuperAdmin() && self::isGuruPanel()) {
+        if ($user && !$user->isSuperAdmin() && self::isGuruPanel()) {
             return $query->where('teacher_id', $user->id);
         }
 

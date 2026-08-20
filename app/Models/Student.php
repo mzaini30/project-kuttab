@@ -142,6 +142,14 @@ class Student extends Model
     }
 
     /**
+     * Riwayat capaian Target Bulanan Qur'an santri ini lintas bulan/tahun.
+     */
+    public function monthlyTargetAchievements(): HasMany
+    {
+        return $this->hasMany(MonthlyTargetStudent::class);
+    }
+
+    /**
      * Catatan kejadian pada Buku Kasus.
      */
     public function caseBooks(): HasMany

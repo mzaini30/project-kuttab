@@ -300,6 +300,7 @@ class StudentResource extends Resource
         return [
             StudentResource\RelationManagers\GuardiansRelationManager::class,
             StudentResource\RelationManagers\BillsRelationManager::class,
+            StudentResource\RelationManagers\MonthlyTargetAchievementsRelationManager::class,
         ];
     }
 

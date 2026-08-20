@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\MonthlyTargetResource\RelationManagers;
 
+use App\Models\MonthlyTarget;
 use App\Models\MonthlyTargetStudent;
+use App\Models\QuranCurriculum;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -36,13 +38,20 @@ class AchievementsRelationManager extends RelationManager
                 Forms\Components\Fieldset::make('Tahsin')
                     ->columns(3)
                     ->schema([
-                        Forms\Components\TextInput::make('tahsin_target')
+                        Forms\Components\Select::make('tahsin_target')
                             ->label('Target')
-                            ->placeholder('mis. Ummi 6')
-                            ->maxLength(255),
+                            ->options(fn (Forms\Get $get): array => $this->curriculumOptions('tahsin', $get('tahsin_target')))
+                            ->searchable()
+                            ->native(false)
+                            ->helperText('Sesuai Kurikulum Tahsin & Tahfidz bulan ini.'),
+                        // Forms\Components\Select::make('tahsin_achievement')
+                        //     ->label('Capaian')
+                        // ->options(fn (Forms\Get $get): array => $this->curriculumOptions('tahsin', $get('tahsin_achievement')))
+                        // ->searchable()
+                        // ->native(false)
                         Forms\Components\TextInput::make('tahsin_achievement')
                             ->label('Capaian')
-                            ->placeholder('mis. Ummi 3 Hal 36')
+                            ->placeholder('mis. Jilid 2 atau Juz 30')
                             ->maxLength(255),
                         Forms\Components\Select::make('tahsin_status')
                             ->label('Keterangan')
@@ -54,13 +63,20 @@ class AchievementsRelationManager extends RelationManager
                 Forms\Components\Fieldset::make('Tahfidz')
                     ->columns(3)
                     ->schema([
-                        Forms\Components\TextInput::make('tahfidz_target')
+                        Forms\Components\Select::make('tahfidz_target')
                             ->label('Target')
-                            ->placeholder('mis. Asy Syams')
-                            ->maxLength(255),
+                            ->options(fn (Forms\Get $get): array => $this->curriculumOptions('tahfidz', $get('tahfidz_target')))
+                            ->searchable()
+                            ->native(false)
+                            ->helperText('Sesuai Kurikulum Tahsin & Tahfidz bulan ini.'),
+                        // Forms\Components\Select::make('tahfidz_achievement')
+                        //     ->label('Capaian')
+                        //     ->options(fn (Forms\Get $get): array => $this->curriculumOptions('tahfidz', $get('tahfidz_achievement')))
+                        //     ->searchable()
+                        //     ->native(false),
                         Forms\Components\TextInput::make('tahfidz_achievement')
                             ->label('Capaian')
-                            ->placeholder('mis. Al Fajr')
+                            ->placeholder('mis. Jilid 2 atau Juz 30')
                             ->maxLength(255),
                         Forms\Components\Select::make('tahfidz_status')
                             ->label('Keterangan')
@@ -140,6 +156,32 @@ class AchievementsRelationManager extends RelationManager
                 Tables\Actions\DeleteAction::make(),
             ])
             ->defaultSort('id');
+    }
+
+    /**
+     * Opsi dropdown Tahsin/Tahfidz mengikuti bulan Target Bulanan (kelas
+     * induk) di Kurikulum Qur'an — nilai yang sudah tersimpan tetap disertakan
+     * agar baris lama (isian bebas) tidak hilang dari tampilan saat diedit.
+     *
+     * @return array<string, string>
+     */
+    protected function curriculumOptions(string $jalur, ?string $current): array
+    {
+        /** @var MonthlyTarget $owner */
+        $owner = $this->getOwnerRecord();
+        $month = MonthlyTarget::MONTHS[$owner->month] ?? null;
+
+        $options = $month
+            ? ($jalur === 'tahsin'
+                ? QuranCurriculum::tahsinOptionsForMonth($month)
+                : QuranCurriculum::tahfidzOptionsForMonth($month))
+            : [];
+
+        if (filled($current) && !isset($options[$current])) {
+            $options[$current] = $current;
+        }
+
+        return $options;
     }
 
     protected static function warnaStatus(?string $status): string

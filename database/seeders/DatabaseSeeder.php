@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             FeeTypeSeeder::class,
             FacilityCategorySeeder::class,
             FacilitySeeder::class,
+            QuranCurriculumSeeder::class,
 
             // Kesiswaan
             StudentSeeder::class,       // 20 santri

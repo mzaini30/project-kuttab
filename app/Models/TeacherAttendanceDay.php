@@ -34,6 +34,8 @@ class TeacherAttendanceDay extends Model
         'KBM & Kelas' => [
             'mapel_1' => 'Mapel 1',
             'mapel_2' => 'Mapel 2',
+            'pendamping_mapel_1' => 'Pendamping Mapel 1',
+            'pendamping_mapel_2' => 'Pendamping Mapel 2',
         ],
         "Kelas Qur'an" => [
             'tahsin_tahfidz' => 'Tahsin/Tahfidz',
@@ -123,7 +125,7 @@ class TeacherAttendanceDay extends Model
             return null;
         }
 
-        return trim(self::hour($this->arrived_at).' – '.self::hour($this->left_at));
+        return trim(self::hour($this->arrived_at) . ' – ' . self::hour($this->left_at));
     }
 
     public static function hour(?string $value): string

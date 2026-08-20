@@ -134,6 +134,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/kehadiran-asatidzah/{period}', [KehadiranAsatidzahPdfController::class, 'cetak'])
         ->name('kehadiran-asatidzah.cetak');
 
+    // Cetak Rekap Kehadiran Asatidzah — seluruh guru dalam satu siklus.
+    Route::get('/kehadiran-asatidzah-rekap', [KehadiranAsatidzahPdfController::class, 'rekap'])
+        ->name('kehadiran-asatidzah.rekap');
+
     // Cetak Rekapitulasi Capaian Kelas Qur'an — satu lembar per halaqah per bulan.
     Route::get('/quran/capaian/{target}', [QuranAchievementPdfController::class, 'cetak'])
         ->name('quran.capaian');

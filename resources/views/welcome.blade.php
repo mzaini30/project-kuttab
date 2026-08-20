@@ -15,11 +15,18 @@
             --primary-light: #ccfbf1;
             --accent: #d97706;
             --accent-light: #fef3c7;
+            /* Teks di atas --accent-light: #d97706 sendiri cuma 2.86:1, gagal AA
+               untuk teks kecil, jadi dipisah jadi token sendiri. */
+            --accent-ink: #92400e;
             --grade: #16a34a;
             --surface: #f0fdfa;
             --card: #ffffff;
             --ink: #134e4a;
-            --ink-muted: #5f7d79;
+            --ink-muted: #4d6a66;
+            /* Teks teal di atas --primary-light: nilainya sendiri beda dari
+               --primary-dark supaya kontrasnya tetap aman saat --primary-light
+               berubah gelap di dark mode. */
+            --primary-ink: #0f766e;
             --border: #cdeae6;
             --shadow: 0 18px 40px -18px rgba(13, 148, 136, .35);
             --radius: 24px;
@@ -34,6 +41,8 @@
                 --border: #14403a;
                 --primary-light: #103b36;
                 --accent-light: #3a2a06;
+                --accent-ink: #fcd34d;
+                --primary-ink: #2dd4bf;
                 --shadow: 0 18px 40px -18px rgba(0, 0, 0, .6);
             }
         }
@@ -50,6 +59,31 @@
         }
         a { text-decoration: none; color: inherit; }
         .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+        a:focus-visible, button:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 3px;
+            border-radius: 4px;
+        }
+
+        .skip-link {
+            position: absolute; top: -100%; left: 16px; z-index: 100;
+            background: var(--card); color: var(--ink); font-weight: 600;
+            padding: 12px 18px; border-radius: 10px; box-shadow: var(--shadow);
+        }
+        .skip-link:focus-visible { top: 12px; }
+
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            *, *::before, *::after {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .001ms !important;
+            }
+            .btn-primary:hover, .btn-ghost:hover, .btn-light:hover, .feature:hover {
+                transform: none;
+            }
+        }
 
         /* Buttons */
         .btn {
@@ -91,7 +125,7 @@
         .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
         .pill {
             display: inline-flex; align-items: center; gap: 8px;
-            background: var(--primary-light); color: var(--primary-dark);
+            background: var(--primary-light); color: var(--primary-ink);
             font-weight: 600; font-size: 13px; padding: 8px 14px; border-radius: 999px; margin-bottom: 22px;
         }
         .hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.1; letter-spacing: -.02em; font-weight: 800; }
@@ -115,7 +149,7 @@
         .mock-row .s { font-size: 12px; color: var(--ink-muted); }
         .tag { margin-left: auto; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
         .tag-green { background: #dcfce7; color: #15803d; }
-        .tag-amber { background: var(--accent-light); color: var(--accent); }
+        .tag-amber { background: var(--accent-light); color: var(--accent-ink); }
         .blob { position: absolute; border-radius: 50%; filter: blur(50px); opacity: .5; z-index: -1; }
         .blob-1 { width: 320px; height: 320px; background: #5eead4; top: -60px; right: -80px; }
 
@@ -128,7 +162,7 @@
         /* Sections */
         section.block { padding: 80px 0; }
         .sec-head { text-align: center; max-width: 640px; margin: 0 auto 48px; }
-        .sec-head .eyebrow { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+        .sec-head .eyebrow { color: var(--accent-ink); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
         .sec-head h2 { font-size: clamp(26px, 4vw, 38px); font-weight: 800; margin-top: 10px; letter-spacing: -.01em; }
         .sec-head p { color: var(--ink-muted); margin-top: 12px; font-size: 17px; }
 
@@ -146,11 +180,19 @@
         .role ul { list-style: none; margin-top: 14px; display: grid; gap: 10px; }
         .role li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-muted); }
         .role li svg { flex-shrink: 0; margin-top: 3px; color: var(--grade); }
+        .role-link {
+            display: inline-flex; align-items: center; gap: 6px;
+            margin-top: 18px; padding: 8px 0; font-weight: 600; font-size: 14px; color: var(--primary-ink);
+        }
+        .role-link:hover { text-decoration: underline; }
 
         /* CTA band */
         .cta-band { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); border-radius: 32px; padding: 56px 40px; text-align: center; color: #fff; box-shadow: var(--shadow); }
         .cta-band h2 { font-size: clamp(26px, 4vw, 36px); font-weight: 800; }
-        .cta-band p { opacity: .9; margin-top: 12px; font-size: 17px; }
+        /* Putih di atas gradasi --primary hanya ~3.7:1 di titik paling terang —
+           cukup untuk teks besar (>=18.66px bold) tapi tidak untuk teks normal,
+           jadi ukuran & bobotnya dinaikkan alih-alih diredupkan opacity. */
+        .cta-band p { margin-top: 12px; font-size: 19px; font-weight: 600; }
         .cta-band .btn-wrap { margin-top: 28px; }
 
         /* Footer */
@@ -168,6 +210,8 @@
     </style>
 </head>
 <body>
+    <a href="#konten" class="skip-link">Langsung ke konten</a>
+
     <!-- NAV -->
     <header class="nav">
         <div class="wrap nav-inner">
@@ -184,19 +228,20 @@
                 <a href="#mulai" class="link">Mulai</a>
                 <a href="{{ url('/admin') }}" class="btn btn-primary">
                     Masuk
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                 </a>
             </nav>
         </div>
     </header>
 
+    <main id="konten">
     <!-- HERO -->
     <section class="hero">
         <div class="blob blob-1"></div>
         <div class="wrap hero-grid">
             <div>
                 <span class="pill">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4-6.3-4.6L5.7 21.4 8 14 2 9.4h7.6z"/></svg>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4-6.3-4.6L5.7 21.4 8 14 2 9.4h7.6z"/></svg>
                     Sistem Homeschooling Terpadu
                 </span>
                 <h1>Pantau belajar<br>si kecil, <span class="hl">satu aplikasi</span>.</h1>
@@ -204,7 +249,7 @@
                 <div class="hero-cta">
                     <a href="{{ url('/admin') }}" class="btn btn-primary">
                         Buka Dashboard
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                     </a>
                     <a href="#fitur" class="btn btn-ghost">Lihat Fitur</a>
                 </div>
@@ -218,7 +263,7 @@
                 </div>
                 <div class="mock-row">
                     <span class="mock-ic">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v16H4zM16 3v4M8 3v4M4 11h16"/></svg>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v16H4zM16 3v4M8 3v4M4 11h16"/></svg>
                     </span>
                     <div>
                         <div class="t">Matematika — Perkalian</div>
@@ -228,7 +273,7 @@
                 </div>
                 <div class="mock-row">
                     <span class="mock-ic">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h20v14H2zM8 21h8M12 17v4"/></svg>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20v14H2zM8 21h8M12 17v4"/></svg>
                     </span>
                     <div>
                         <div class="t">IPA — Fotosintesis</div>
@@ -238,7 +283,7 @@
                 </div>
                 <div class="mock-row" style="margin-bottom:0;">
                     <span class="mock-ic" style="background:var(--accent-light);color:var(--accent);">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                     </span>
                     <div>
                         <div class="t">SPP Maret</div>
@@ -282,7 +327,7 @@
                 @foreach ($features as $f)
                     <div class="feature">
                         <div class="fic" style="background: {{ $f[3] }}; color: {{ $f[4] }};">
-                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $f[2] }}"/></svg>
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $f[2] }}"/></svg>
                         </div>
                         <h3>{{ $f[0] }}</h3>
                         <p>{{ $f[1] }}</p>
@@ -301,17 +346,17 @@
             </div>
             <div class="roles">
                 @php
-                    $check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+                    $check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
                     $roles = [
-                        ['Super Admin', 'var(--primary)', 'M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM3 21a9 9 0 0 1 18 0', ['Kelola pengguna, siswa & kampus', 'Pantau SPP, rapot & sarpras', 'Dashboard lengkap & rapi']],
-                        ['Tutor', 'var(--accent)', 'M2 3h20v14H2zM8 21h8M12 17v4', ['Buat jadwal & materi belajar', 'Isi presensi & nilai rapot', 'Pantau perkembangan siswa']],
-                        ['Orang Tua', 'var(--grade)', 'M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M9 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', ['Lihat jadwal & absensi anak', 'Cek tagihan SPP & rapot', 'Aplikasi mobile khusus']],
+                        ['Super Admin', 'var(--primary)', 'M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM3 21a9 9 0 0 1 18 0', ['Kelola pengguna, siswa & kampus', 'Pantau SPP, rapot & sarpras', 'Dashboard lengkap & rapi'], '/admin'],
+                        ['Tutor', 'var(--accent)', 'M2 3h20v14H2zM8 21h8M12 17v4', ['Buat jadwal & materi belajar', 'Isi presensi & nilai rapot', 'Pantau perkembangan siswa'], '/guru'],
+                        ['Orang Tua', 'var(--grade)', 'M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M9 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', ['Lihat jadwal & absensi anak', 'Cek tagihan SPP & rapot', 'Aplikasi mobile khusus'], '/ortu'],
                     ];
                 @endphp
                 @foreach ($roles as $r)
                     <div class="role">
                         <div class="ravatar" style="background: {{ $r[1] }};">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $r[2] }}"/></svg>
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $r[2] }}"/></svg>
                         </div>
                         <h3>{{ $r[0] }}</h3>
                         <ul>
@@ -319,6 +364,10 @@
                                 <li>{!! $check !!} {{ $item }}</li>
                             @endforeach
                         </ul>
+                        <a href="{{ url($r[4]) }}" class="role-link">
+                            Masuk sebagai {{ $r[0] }}
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                        </a>
                     </div>
                 @endforeach
             </div>
@@ -334,12 +383,13 @@
                 <div class="btn-wrap">
                     <a href="{{ url('/admin') }}" class="btn btn-light">
                         Masuk Dashboard
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                     </a>
                 </div>
             </div>
         </div>
     </section>
+    </main>
 
     <!-- FOOTER -->
     <footer class="ft">

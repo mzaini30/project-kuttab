@@ -13,6 +13,8 @@ class ViewStudentRegistration extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            StudentRegistrationResource::terimaHeaderAction(),
+            StudentRegistrationResource::tolakHeaderAction(),
             Actions\EditAction::make(),
         ];
     }

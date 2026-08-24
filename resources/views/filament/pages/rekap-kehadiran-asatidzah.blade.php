@@ -15,13 +15,19 @@
         </x-slot>
 
         <x-slot name="headerEnd">
-            <x-filament::button tag="a" href="{{ $this->printUrl }}" target="_blank"
-                                icon="heroicon-o-arrow-down-tray" color="gray" size="sm">
-                Unduh PDF
-            </x-filament::button>
+            <div class="flex gap-2">
+                <x-filament::button tag="a" href="{{ $this->excelUrl }}"
+                                    icon="heroicon-o-table-cells" color="success" size="sm">
+                    Unduh Excel
+                </x-filament::button>
+                <x-filament::button tag="a" href="{{ $this->printUrl }}" target="_blank"
+                                    icon="heroicon-o-arrow-down-tray" color="gray" size="sm">
+                    Unduh PDF
+                </x-filament::button>
+            </div>
         </x-slot>
 
-        @if ($rekap['periods']->isEmpty())
+        @if ($rekap['rows']->isEmpty())
             <p class="text-sm text-gray-500 dark:text-gray-400">
                 Belum ada jurnal kehadiran yang terisi pada siklus ini.
             </p>
@@ -31,32 +37,42 @@
                     <thead>
                         <tr class="bg-gray-50 dark:bg-gray-800">
                             <th class="border border-gray-200 px-2 py-1 text-left dark:border-gray-700">Nama Asatidzah</th>
-                            <th class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">Hari Terisi</th>
-                            <th class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">Hadir</th>
-                            <th class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">Izin/Sakit</th>
-                            <th class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">Terlambat</th>
+                            @foreach ($rekap['columns'] as $label)
+                                <th class="border border-gray-200 px-2 py-1 text-center align-bottom text-xs dark:border-gray-700">
+                                    {{ $label }}
+                                </th>
+                            @endforeach
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($rekap['periods'] as $period)
-                            @php $r = $period->recap(); @endphp
+                        @foreach ($rekap['rows'] as $row)
                             <tr>
-                                <td class="border border-gray-200 px-2 py-1 dark:border-gray-700">{{ $period->user?->name ?? '—' }}</td>
-                                <td class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">{{ $period->days->count() }}</td>
-                                <td class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">{{ $r['hadir'] }}</td>
-                                <td class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">
-                                    <span @class(['font-semibold text-warning-600 dark:text-warning-400' => $r['izin_sakit'] > 0])>
-                                        {{ $r['izin_sakit'] }}
-                                    </span>
+                                <td class="whitespace-nowrap border border-gray-200 px-2 py-1 dark:border-gray-700">
+                                    {{ $row['nama'] }}
                                 </td>
-                                <td class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">
-                                    <span @class(['font-semibold text-danger-600 dark:text-danger-400' => $r['terlambat'] > 0])>
-                                        {{ $r['terlambat'] }}
-                                    </span>
-                                </td>
+                                @foreach ($rekap['columns'] as $key => $label)
+                                    <td class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">
+                                        @php $angka = $row['angka'][$key]; @endphp
+                                        <span @class([
+                                            'font-semibold text-warning-600 dark:text-warning-400' => $key === 'izin_sakit' && $angka > 0,
+                                            'font-semibold text-danger-600 dark:text-danger-400' => $key === 'terlambat' && $angka > 0,
+                                            'text-gray-300 dark:text-gray-600' => $angka === 0,
+                                        ])>{{ $angka }}</span>
+                                    </td>
+                                @endforeach
                             </tr>
                         @endforeach
                     </tbody>
+                    <tfoot>
+                        <tr class="bg-gray-50 font-semibold dark:bg-gray-800">
+                            <td class="border border-gray-200 px-2 py-1 dark:border-gray-700">Jumlah</td>
+                            @foreach ($rekap['columns'] as $key => $label)
+                                <td class="border border-gray-200 px-2 py-1 text-center dark:border-gray-700">
+                                    {{ $rekap['totals'][$key] }}
+                                </td>
+                            @endforeach
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
         @endif

@@ -138,6 +138,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/kehadiran-asatidzah-rekap', [KehadiranAsatidzahPdfController::class, 'rekap'])
         ->name('kehadiran-asatidzah.rekap');
 
+    // Rekap yang sama sebagai berkas Excel, untuk diolah lagi di luar aplikasi.
+    Route::get('/kehadiran-asatidzah-rekap.xlsx', [KehadiranAsatidzahPdfController::class, 'rekapExcel'])
+        ->name('kehadiran-asatidzah.rekap-excel');
+
     // Cetak Rekapitulasi Capaian Kelas Qur'an — satu lembar per halaqah per bulan.
     Route::get('/quran/capaian/{target}', [QuranAchievementPdfController::class, 'cetak'])
         ->name('quran.capaian');

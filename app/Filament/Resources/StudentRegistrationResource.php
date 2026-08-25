@@ -5,8 +5,10 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\HasAccessControl;
 use App\Filament\Resources\StudentRegistrationResource\Pages;
 use App\Models\Campus;
+use App\Models\Rombel;
 use App\Models\Student;
 use App\Models\StudentRegistration;
+use Filament\Actions;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Infolists;
@@ -159,6 +161,13 @@ class StudentRegistrationResource extends Resource
                         'ditolak' => 'danger',
                         default => 'warning',
                     }),
+                Tables\Columns\TextColumn::make('student.name')
+                    ->label('Santri')
+                    ->placeholder('—')
+                    ->url(fn (StudentRegistration $record): ?string => $record->student_id
+                        ? StudentResource::getUrl('edit', ['record' => $record->student_id])
+                        : null)
+                    ->color('primary'),
                 Tables\Columns\TextColumn::make('created_at')->label('Mendaftar Pada')->dateTime('d M Y H:i')->sortable(),
             ])
             ->filters([
@@ -173,6 +182,8 @@ class StudentRegistrationResource extends Resource
                     ->label('Terima')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
+                    ->modalHeading('Terima Pendaftar')
+                    ->modalSubmitActionLabel('Terima & Masukkan ke Daftar Santri')
                     ->visible(fn (StudentRegistration $record): bool => $record->status === 'menunggu')
                     ->form(self::approveFormSchema())
                     ->action(fn (StudentRegistration $record, array $data) => self::approve($record, $data)),
@@ -181,11 +192,7 @@ class StudentRegistrationResource extends Resource
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->visible(fn (StudentRegistration $record): bool => $record->status === 'menunggu')
-                    ->form([
-                        Forms\Components\Textarea::make('review_note')
-                            ->label('Alasan Penolakan')
-                            ->required(),
-                    ])
+                    ->form(self::rejectFormSchema())
                     ->action(fn (StudentRegistration $record, array $data) => self::reject($record, $data)),
                 Tables\Actions\DeleteAction::make(),
             ])
@@ -197,15 +204,21 @@ class StudentRegistrationResource extends Resource
             ->defaultSort('created_at', 'desc');
     }
 
-    /** @return array<int, Forms\Components\Component> */
-    protected static function approveFormSchema(): array
+    /**
+     * Isian saat pendaftar diterima — sekaligus data awal santrinya.
+     *
+     * @return array<int, Forms\Components\Component>
+     */
+    public static function approveFormSchema(): array
     {
         return [
             Forms\Components\Select::make('campus_id')
                 ->label('Kampus / Rumah Belajar')
-                ->options(fn (): array => Campus::pluck('name', 'id')->all())
+                ->options(fn (): array => Campus::orderBy('name')->pluck('name', 'id')->all())
                 ->default(fn (StudentRegistration $record) => $record->campus_id)
-                ->required(),
+                ->required()
+                ->native(false)
+                ->live(),
             Forms\Components\Select::make('grade_level')
                 ->label('Kelas (SD)')
                 ->options(StudentResource::gradeOptions())
@@ -221,12 +234,79 @@ class StudentRegistrationResource extends Resource
             Forms\Components\DatePicker::make('registered_at')
                 ->label('Tanggal Diterima')
                 ->default(now()),
+            // Sekalian menempatkan santri di rombelnya, supaya tidak perlu
+            // dicari lagi lewat menu Rombel setelah diterima.
+            Forms\Components\Select::make('rombel_id')
+                ->label('Masukkan ke Rombel')
+                ->helperText('Boleh dikosongkan — santri tetap masuk daftar dan bisa dimasukkan ke rombel kapan saja.')
+                ->options(fn (Forms\Get $get): array => Rombel::query()
+                    ->when($get('campus_id'), fn ($query, $campus) => $query->where('campus_id', $campus))
+                    ->orderByDesc('academic_year')
+                    ->orderBy('name')
+                    ->pluck('name', 'id')
+                    ->all())
+                ->searchable()
+                ->native(false),
         ];
     }
 
-    /** @param  array<string, mixed>  $data */
-    protected static function approve(StudentRegistration $record, array $data): void
+    /** @return array<int, Forms\Components\Component> */
+    public static function rejectFormSchema(): array
     {
+        return [
+            Forms\Components\Textarea::make('review_note')
+                ->label('Alasan Penolakan')
+                ->required(),
+        ];
+    }
+
+    /**
+     * Tombol "Terima" untuk kepala halaman (Lihat/Ubah) — isian dan akibatnya
+     * sama persis dengan tombol pada daftar.
+     */
+    public static function terimaHeaderAction(): Actions\Action
+    {
+        return Actions\Action::make('terima')
+            ->label('Terima')
+            ->icon('heroicon-o-check-circle')
+            ->color('success')
+            ->modalHeading('Terima Pendaftar')
+            ->modalSubmitActionLabel('Terima & Masukkan ke Daftar Santri')
+            ->visible(fn (StudentRegistration $record): bool => $record->status === 'menunggu')
+            ->form(self::approveFormSchema())
+            ->action(fn (StudentRegistration $record, array $data) => self::approve($record, $data));
+    }
+
+    public static function tolakHeaderAction(): Actions\Action
+    {
+        return Actions\Action::make('tolak')
+            ->label('Tolak')
+            ->icon('heroicon-o-x-circle')
+            ->color('danger')
+            ->visible(fn (StudentRegistration $record): bool => $record->status === 'menunggu')
+            ->form(self::rejectFormSchema())
+            ->action(fn (StudentRegistration $record, array $data) => self::reject($record, $data));
+    }
+
+    /**
+     * Menerima pendaftar: membuat santrinya di daftar siswa/santri, menyalin
+     * data orang tua, lalu menutup pendaftaran dan kode aksesnya.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function approve(StudentRegistration $record, array $data): void
+    {
+        // Jaga-jaga bila tombol tertekan dua kali dari dua tab sekaligus —
+        // satu pendaftar tidak boleh menjelma dua santri.
+        if ($record->status === 'diterima' && $record->student_id) {
+            Notification::make()
+                ->title("{$record->name} sudah ada di daftar santri.")
+                ->warning()
+                ->send();
+
+            return;
+        }
+
         DB::transaction(function () use ($record, $data) {
             $student = Student::create([
                 'campus_id' => $data['campus_id'],
@@ -256,6 +336,14 @@ class StudentRegistrationResource extends Resource
                 }
             }
 
+            if (filled($data['rombel_id'] ?? null) && ($rombel = Rombel::find($data['rombel_id']))) {
+                $rombel->students()->syncWithoutDetaching([
+                    $student->id => [
+                        'roll_number' => ((int) $rombel->students()->max('rombel_student.roll_number')) + 1,
+                    ],
+                ]);
+            }
+
             $record->update([
                 'status' => 'diterima',
                 'student_id' => $student->id,
@@ -271,14 +359,19 @@ class StudentRegistrationResource extends Resource
             }
         });
 
+        $rombel = filled($data['rombel_id'] ?? null) ? Rombel::find($data['rombel_id']) : null;
+
         Notification::make()
             ->title("{$record->name} resmi terdaftar sebagai santri.")
+            ->body($rombel
+                ? "Sudah dimasukkan ke rombel {$rombel->name}."
+                : 'Sekarang tampil di menu Data Santri.')
             ->success()
             ->send();
     }
 
     /** @param  array<string, mixed>  $data */
-    protected static function reject(StudentRegistration $record, array $data): void
+    public static function reject(StudentRegistration $record, array $data): void
     {
         $record->update([
             'status' => 'ditolak',

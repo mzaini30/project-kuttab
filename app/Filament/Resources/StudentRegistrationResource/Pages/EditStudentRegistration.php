@@ -13,6 +13,8 @@ class EditStudentRegistration extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            StudentRegistrationResource::terimaHeaderAction(),
+            StudentRegistrationResource::tolakHeaderAction(),
             Actions\ViewAction::make(),
             Actions\DeleteAction::make(),
         ];

@@ -6,11 +6,15 @@ use App\Filament\Resources\TeacherAttendanceResource;
 use App\Models\TeacherAttendancePeriod;
 use App\Models\User;
 use App\Services\AccessControl;
+use App\Services\TeacherAttendanceRecap;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Cetak Jurnal Kehadiran Asatidzah — sepadan berkas
@@ -76,41 +80,91 @@ class KehadiranAsatidzahPdfController extends Controller
     {
         $this->authorizeRekap();
 
-        [$start, $end] = TeacherAttendancePeriod::boundsFor($this->cycleAnchor($request));
+        $rekap = $this->rekapData($request);
 
-        $periods = TeacherAttendancePeriod::query()
-            ->whereDate('period_start', $start->toDateString())
-            ->with(['user', 'days'])
-            ->get()
-            ->sortBy(fn (TeacherAttendancePeriod $period): string => $period->user?->name ?? '')
-            ->values();
-
-        $pdf = Pdf::loadView('kehadiran-asatidzah.rekap', [
-            'start' => $start,
-            'end' => $end,
-            'periods' => $periods,
-        ])->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('kehadiran-asatidzah.rekap', $rekap)
+            // Kolom kegiatannya banyak (lihat TeacherAttendanceDay::ACTIVITY_GROUPS),
+            // jadi lembarnya lanskap supaya seluruhnya muat selebar halaman.
+            ->setPaper('a4', 'landscape');
 
         $filename = Str::slug(
-            'rekap kehadiran asatidzah '.$start->translatedFormat('F Y')
+            'rekap kehadiran asatidzah '.$rekap['start']->translatedFormat('F Y')
         ).'.pdf';
 
         return $pdf->stream($filename);
     }
 
     /**
-     * Tanggal acuan siklus dari parameter `siklus` (Y-m-d, tanggal 26).
-     * Jatuh ke siklus berjalan bila tak ada atau tak valid.
+     * Rekap siklus yang sama dalam bentuk berkas Excel (.xlsx).
+     *
+     * Kolom dan angkanya sama persis dengan cetakan PDF — keduanya membaca
+     * {@see TeacherAttendanceRecap}.
      */
-    protected function cycleAnchor(Request $request): Carbon
+    public function rekapExcel(Request $request): StreamedResponse
     {
-        $value = (string) $request->query('siklus');
+        $this->authorizeRekap();
 
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
-            return now();
-        }
+        $rekap = $this->rekapData($request);
 
-        return Carbon::createFromFormat('Y-m-d', $value);
+        $filename = Str::slug(
+            'rekap kehadiran asatidzah '.$rekap['start']->translatedFormat('F Y')
+        ).'.xlsx';
+
+        return response()->streamDownload(function () use ($rekap): void {
+            $writer = new Writer;
+            $writer->openToFile('php://output');
+
+            $tebal = (new Style)->setFontBold();
+
+            $writer->addRow(Row::fromValues(['REKAP KEHADIRAN ASATIDZAH'], $tebal));
+            $writer->addRow(Row::fromValues(['KUTTAB BAITUL IZZAH'], $tebal));
+            $writer->addRow(Row::fromValues([
+                'Siklus '.$rekap['start']->translatedFormat('j F Y')
+                    .' - '.$rekap['end']->translatedFormat('j F Y'),
+            ]));
+            $writer->addRow(Row::fromValues(['']));
+
+            $writer->addRow(Row::fromValues(
+                array_merge(['No', 'Nama Asatidzah'], array_values($rekap['columns'])),
+                $tebal
+            ));
+
+            foreach ($rekap['rows'] as $i => $row) {
+                $writer->addRow(Row::fromValues(array_merge(
+                    [$i + 1, $row['nama']],
+                    array_map(
+                        fn (string $key): int => $row['angka'][$key],
+                        array_keys($rekap['columns'])
+                    )
+                )));
+            }
+
+            if ($rekap['rows']->isNotEmpty()) {
+                $writer->addRow(Row::fromValues(array_merge(
+                    ['', 'Jumlah'],
+                    array_map(
+                        fn (string $key): int => $rekap['totals'][$key],
+                        array_keys($rekap['columns'])
+                    )
+                ), $tebal));
+            }
+
+            $writer->close();
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /**
+     * Bahan rekap satu siklus, dipakai bersama cetakan PDF dan Excel.
+     *
+     * @return array<string, mixed>
+     */
+    protected function rekapData(Request $request): array
+    {
+        $service = app(TeacherAttendanceRecap::class);
+
+        return $service->forCycle($service->anchorFrom($request->query('siklus')));
     }
 
     /**

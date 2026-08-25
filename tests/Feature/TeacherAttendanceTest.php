@@ -8,6 +8,7 @@ use App\Filament\Resources\TeacherAttendanceResource\RelationManagers\DaysRelati
 use App\Models\TeacherAttendanceDay;
 use App\Models\TeacherAttendancePeriod;
 use App\Models\User;
+use App\Services\TeacherAttendanceRecap;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -305,5 +306,102 @@ class TeacherAttendanceTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))
             ->get(route('kehadiran-asatidzah.cetak', $period))
             ->assertSuccessful();
+    }
+
+    // --------------------------------------------- REKAP LINTAS GURU & UNDUHAN
+
+    /** Siklus dengan dua guru terisi, dipakai bersama pengujian rekap di bawah. */
+    private function siklusTerisi(): User
+    {
+        $lain = User::factory()->create(['role' => 'tutor', 'name' => 'Ahmad']);
+        $this->guru->update(['name' => 'Zainab']);
+
+        $this->makePeriod()->days()->create([
+            'worked_on' => '2026-07-27',
+            'status' => 'hadir',
+            'is_late' => true,
+            'activities' => ['mapel_1', 'piket_datang'],
+        ]);
+
+        TeacherAttendancePeriod::forDate($lain, Carbon::parse('2026-08-01'))->days()->create([
+            'worked_on' => '2026-07-28',
+            'status' => 'sakit',
+            'activities' => ['juziyah'],
+        ]);
+
+        return $lain;
+    }
+
+    public function test_rekap_siklus_memuat_seluruh_kolom_berkas_asli(): void
+    {
+        $this->siklusTerisi();
+
+        $rekap = app(TeacherAttendanceRecap::class)->forCycle(Carbon::parse('2026-08-01'));
+
+        // Kolom kegiatan pada rekap_kehadiran.jpeg harus ada seluruhnya, bukan
+        // hanya izin/sakit dan terlambat.
+        foreach (TeacherAttendanceDay::activityKeys() as $key) {
+            $this->assertArrayHasKey($key, $rekap['columns']);
+        }
+        $this->assertSame('Izin/Sakit', $rekap['columns']['izin_sakit']);
+        $this->assertSame('Terlambat', $rekap['columns']['terlambat']);
+
+        // Urut menurut nama guru, bukan urutan pembuatan.
+        $this->assertSame(['Ahmad', 'Zainab'], $rekap['rows']->pluck('nama')->all());
+
+        $zainab = $rekap['rows']->firstWhere('nama', 'Zainab')['angka'];
+        $this->assertSame(1, $zainab['terlambat']);
+        $this->assertSame(1, $zainab['mapel_1']);
+        $this->assertSame(1, $zainab['piket_datang']);
+        $this->assertSame(0, $zainab['juziyah']);
+
+        // Baris jumlah menjumlah seluruh guru pada siklus itu.
+        $this->assertSame(1, $rekap['totals']['izin_sakit']);
+        $this->assertSame(1, $rekap['totals']['juziyah']);
+        $this->assertSame(2, $rekap['totals']['hari_terisi']);
+    }
+
+    public function test_rekap_siklus_kosong_tidak_meledak(): void
+    {
+        $rekap = app(TeacherAttendanceRecap::class)->forCycle(Carbon::parse('2026-08-01'));
+
+        $this->assertTrue($rekap['rows']->isEmpty());
+        $this->assertSame(0, $rekap['totals']['hadir']);
+    }
+
+    public function test_rekap_bisa_dicetak_pdf(): void
+    {
+        $this->siklusTerisi();
+
+        $response = $this->actingAs(User::factory()->create(['role' => 'super_admin']))
+            ->get(route('kehadiran-asatidzah.rekap', ['siklus' => '2026-07-26']));
+
+        $response->assertSuccessful();
+        $this->assertSame('application/pdf', $response->headers->get('content-type'));
+    }
+
+    public function test_rekap_bisa_diunduh_sebagai_excel(): void
+    {
+        $this->siklusTerisi();
+
+        $response = $this->actingAs(User::factory()->create(['role' => 'super_admin']))
+            ->get(route('kehadiran-asatidzah.rekap-excel', ['siklus' => '2026-07-26']));
+
+        $response->assertSuccessful();
+        $this->assertSame(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            $response->headers->get('content-type')
+        );
+        $this->assertStringContainsString('.xlsx', (string) $response->headers->get('content-disposition'));
+
+        // Berkasnya benar-benar arsip XLSX, bukan halaman galat yang menyamar.
+        $this->assertStringStartsWith('PK', $response->streamedContent());
+    }
+
+    public function test_guru_biasa_tidak_boleh_mengunduh_rekap_lintas_guru(): void
+    {
+        $this->actingAs($this->guru)
+            ->get(route('kehadiran-asatidzah.rekap-excel', ['siklus' => '2026-07-26']))
+            ->assertForbidden();
     }
 }

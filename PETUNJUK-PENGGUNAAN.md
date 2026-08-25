@@ -164,6 +164,10 @@ Form:
 
 Setelah disimpan, buka rombel tersebut → tab **Santri** untuk menambahkan anggota rombel.
 
+**Mengisi anggota rombel:** klik **Tambah Santri** → saring dulu dengan **Kelas (SD)**, **Kampus**, dan **Status** (bawaannya kampus rombel ini + status Aktif) → daftar nama muncul terurut menurut abjad, tinggal **dicentang** sebanyak yang perlu, lalu **Masukkan ke Rombel**. Santri yang sudah ada di rombel ini tidak ikut ditawarkan, dan **No. Urut** diberikan otomatis menurut abjad nama menyambung nomor terakhir.
+
+> Kalau No. Urut sudah telanjur acak, klik **Urutkan No. Urut menurut Nama** untuk menomori ulang 1, 2, 3, … seisi rombel.
+
 **Menghitung peringkat:** pada baris rombel klik tombol **Hitung Peringkat** (ikon piala) → pilih **Semester** (Ganjil/Genap) dan **Jenis Rapot** (MID Semester / Semester) → sistem menghitung peringkat seluruh santri rombel berdasarkan **rata-rata nilai rapot** pada periode itu. Hasilnya muncul di kolom **Peringkat** pada menu Rapot Akademik dan tercetak di PDF rapot.
 
 > Jalankan **setelah semua nilai terisi**. Jika muncul pesan "Tidak ada rapot bernilai pada periode itu", berarti rapot untuk semester/jenis tersebut belum dibuat atau belum ada nilainya.

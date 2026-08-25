@@ -4,17 +4,19 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\HasAccessControl;
 use App\Models\TeacherAttendancePeriod;
+use App\Services\TeacherAttendanceRecap;
 use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Pages\Page;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 
 /**
  * Rekap Kehadiran Asatidzah — satu baris per guru per siklus 26 s.d. 25,
  * lintas guru sekaligus. Beda dari Jurnal Kehadiran Asatidzah (satu lembar
  * per guru): halaman ini ringkasannya.
+ *
+ * Kolom dan angkanya datang dari {@see TeacherAttendanceRecap} supaya layar,
+ * PDF, dan Excel tidak pernah berbeda.
  */
 class RekapKehadiranAsatidzah extends Page
 {
@@ -62,40 +64,38 @@ class RekapKehadiranAsatidzah extends Page
      */
     public function cycleOptions(): array
     {
-        $current = TeacherAttendancePeriod::boundsFor(now())[0];
-        $options = [];
-
-        foreach (range(0, 11) as $offset) {
-            [$start, $end] = TeacherAttendancePeriod::boundsFor($current->copy()->subMonthsNoOverflow($offset));
-            $options[$start->toDateString()] = $start->translatedFormat('j M').' – '.$end->translatedFormat('j M Y');
-        }
-
-        return $options;
+        return app(TeacherAttendanceRecap::class)->cycleOptions();
     }
 
     /**
-     * Baris rekap siklus terpilih — satu per guru.
+     * Rekap siklus terpilih — kolom, baris, dan jumlahnya.
      *
-     * @return array{start: Carbon, end: Carbon, periods: Collection<int, TeacherAttendancePeriod>}
+     * Disimpan sebentar selama satu permintaan: blade dan kedua tautan unduhan
+     * sama-sama membacanya, dan tidak ada gunanya menghitung ulang tiap kali.
+     *
+     * @var array<string, mixed>|null
      */
+    private ?array $rekapCache = null;
+
+    /** @return array<string, mixed> */
     public function getRekapProperty(): array
     {
-        $anchor = $this->data['siklus'] ?? null;
-        [$start, $end] = TeacherAttendancePeriod::boundsFor($anchor ? Carbon::parse($anchor) : now());
+        $service = app(TeacherAttendanceRecap::class);
 
-        $periods = TeacherAttendancePeriod::query()
-            ->whereDate('period_start', $start->toDateString())
-            ->with(['user', 'days'])
-            ->get()
-            ->sortBy(fn (TeacherAttendancePeriod $period): string => $period->user?->name ?? '')
-            ->values();
-
-        return ['start' => $start, 'end' => $end, 'periods' => $periods];
+        return $this->rekapCache ??= $service->forCycle(
+            $service->anchorFrom($this->data['siklus'] ?? null)
+        );
     }
 
     public function getPrintUrlProperty(): string
     {
         return route('kehadiran-asatidzah.rekap', ['siklus' => $this->rekap['start']->toDateString()]);
+    }
+
+    /** Unduhan Excel untuk siklus yang sedang ditampilkan. */
+    public function getExcelUrlProperty(): string
+    {
+        return route('kehadiran-asatidzah.rekap-excel', ['siklus' => $this->rekap['start']->toDateString()]);
     }
 
     public static function shouldRegisterNavigation(): bool

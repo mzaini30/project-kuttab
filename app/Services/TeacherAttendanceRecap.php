@@ -72,6 +72,7 @@ class TeacherAttendanceRecap
                 return [
                     'nama' => $period->user?->name ?? '—',
                     'angka' => $angka,
+                    'keterangan' => $this->keteranganFor($period),
                 ];
             });
 
@@ -88,6 +89,19 @@ class TeacherAttendanceRecap
             'rows' => $rows,
             'totals' => $totals,
         ];
+    }
+
+    /**
+     * Gabungan keterangan harian satu guru pada siklus itu, tiap baris
+     * "tgl: keterangan" — supaya rekap ringkasan tetap membawa alasan di
+     * balik angkanya, tidak cuma cacahannya.
+     */
+    protected function keteranganFor(TeacherAttendancePeriod $period): string
+    {
+        return $period->days
+            ->filter(fn (TeacherAttendanceDay $day): bool => filled($day->notes))
+            ->map(fn (TeacherAttendanceDay $day): string => $day->worked_on->translatedFormat('j/n').': '.$day->notes)
+            ->implode('; ');
     }
 
     /**

@@ -125,7 +125,7 @@ class KehadiranAsatidzahPdfController extends Controller
             $writer->addRow(Row::fromValues(['']));
 
             $writer->addRow(Row::fromValues(
-                array_merge(['No', 'Nama Asatidzah'], array_values($rekap['columns'])),
+                array_merge(['No', 'Nama Asatidzah'], array_values($rekap['columns']), ['Keterangan']),
                 $tebal
             ));
 
@@ -135,7 +135,8 @@ class KehadiranAsatidzahPdfController extends Controller
                     array_map(
                         fn (string $key): int => $row['angka'][$key],
                         array_keys($rekap['columns'])
-                    )
+                    ),
+                    [$row['keterangan']]
                 )));
             }
 
@@ -145,7 +146,8 @@ class KehadiranAsatidzahPdfController extends Controller
                     array_map(
                         fn (string $key): int => $rekap['totals'][$key],
                         array_keys($rekap['columns'])
-                    )
+                    ),
+                    ['']
                 ), $tebal));
             }
 

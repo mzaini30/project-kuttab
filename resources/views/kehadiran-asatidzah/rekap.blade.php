@@ -54,6 +54,7 @@
                     @foreach ($columns as $label)
                         <th>{{ strtoupper($label) }}</th>
                     @endforeach
+                    <th style="width: 120px;">KETERANGAN</th>
                 </tr>
             </thead>
             <tbody>
@@ -64,6 +65,7 @@
                         @foreach ($columns as $key => $label)
                             <td class="angka">{{ $row['angka'][$key] }}</td>
                         @endforeach
+                        <td class="nama">{{ $row['keterangan'] }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -73,6 +75,7 @@
                     @foreach ($columns as $key => $label)
                         <td class="angka">{{ $totals[$key] }}</td>
                     @endforeach
+                    <td class="nama"></td>
                 </tr>
             </tfoot>
         </table>

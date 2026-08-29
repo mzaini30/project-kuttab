@@ -42,6 +42,9 @@
                                     {{ $label }}
                                 </th>
                             @endforeach
+                            <th class="border border-gray-200 px-2 py-1 text-left align-bottom text-xs dark:border-gray-700">
+                                Keterangan
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -60,6 +63,9 @@
                                         ])>{{ $angka }}</span>
                                     </td>
                                 @endforeach
+                                <td class="border border-gray-200 px-2 py-1 text-xs dark:border-gray-700">
+                                    {{ $row['keterangan'] }}
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -71,6 +77,7 @@
                                     {{ $rekap['totals'][$key] }}
                                 </td>
                             @endforeach
+                            <td class="border border-gray-200 px-2 py-1 dark:border-gray-700"></td>
                         </tr>
                     </tfoot>
                 </table>

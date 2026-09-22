@@ -39,7 +39,13 @@ class ReportCardPdfController extends Controller
     {
         $this->authorizeStudentAccess($reportCard->student_id);
 
-        $reportCard->load(['student', 'grades.subject', 'homeroomTeacher']);
+        $reportCard->load([
+            'student',
+            'grades.subject',
+            'homeroomTeacher',
+            'rombel.homeroomTeacher',
+            'rombel.assistantTeacher',
+        ]);
 
         $period = [
             'student_id' => $reportCard->student_id,

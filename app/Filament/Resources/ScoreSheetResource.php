@@ -219,13 +219,31 @@ class ScoreSheetResource extends Resource
                         ->icon('heroicon-o-book-open')
                         ->url(fn (ScoreSheet $record): string => route('jurnal.cetak', $record))
                         ->openUrlInNewTab(),
-                    Tables\Actions\Action::make('publish')
-                        ->label('Salin ke Rapot Akademik')
+                    Tables\Actions\Action::make('publishMid')
+                        ->label('Salin Nilai MID ke Rapot MID')
                         ->icon('heroicon-o-arrow-right-on-rectangle')
                         ->color('warning')
                         ->visible(fn (): bool => ! self::isOrtuPanel())
                         ->requiresConfirmation()
-                        ->modalHeading('Salin nilai ke Rapot Akademik')
+                        ->modalHeading('Salin nilai MID ke Rapot MID Semester')
+                        ->modalDescription('Nilai MID Semester tiap santri (tanpa rumus) akan ditulis ke rapot MID pada mata pelajaran ini. Nilai yang sudah ada akan ditimpa.')
+                        ->action(function (ScoreSheet $record): void {
+                            $count = app(ScoreSheetPublisher::class)->publish($record, 'mid');
+
+                            Notification::make()
+                                ->title($count > 0
+                                    ? "Nilai MID {$count} santri disalin ke Rapot MID."
+                                    : 'Belum ada nilai MID yang bisa disalin.')
+                                ->color($count > 0 ? 'success' : 'warning')
+                                ->send();
+                        }),
+                    Tables\Actions\Action::make('publish')
+                        ->label('Salin ke Rapot Semester')
+                        ->icon('heroicon-o-arrow-right-on-rectangle')
+                        ->color('warning')
+                        ->visible(fn (): bool => ! self::isOrtuPanel())
+                        ->requiresConfirmation()
+                        ->modalHeading('Salin nilai ke Rapot Semester')
                         ->modalDescription('Nilai rapot & deskripsi tiap santri akan ditulis ke rapot semester pada mata pelajaran ini. Nilai yang sudah ada akan ditimpa.')
                         ->action(function (ScoreSheet $record): void {
                             $count = app(ScoreSheetPublisher::class)->publish($record);

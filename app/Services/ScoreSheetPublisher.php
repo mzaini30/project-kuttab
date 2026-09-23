@@ -10,9 +10,13 @@ use App\Models\ScoreSheetStudent;
 /**
  * Menyalin hasil Olah Nilai Mapel ke Rapot Akademik.
  *
- * Untuk tiap santri pada lembar nilai: rapot semester periode yang sama dibuat
- * bila belum ada, lalu nilai mata pelajaran tersebut ditulis/ditimpa beserta
- * deskripsi capaiannya. Santri yang belum punya nilai rapot dilewati.
+ * Untuk tiap santri pada lembar nilai: rapot periode yang sama dibuat bila
+ * belum ada, lalu nilai mata pelajaran tersebut ditulis/ditimpa.
+ *
+ * - Jenis 'semester': Nilai Rapot hasil rumus (sikap + NAK) beserta deskripsi.
+ * - Jenis 'mid': Nilai MID Semester apa adanya, tanpa rumus.
+ *
+ * Santri yang belum punya nilai untuk jenis tersebut dilewati.
  */
 class ScoreSheetPublisher
 {
@@ -25,7 +29,7 @@ class ScoreSheetPublisher
         $published = 0;
 
         foreach ($sheet->rows as $row) {
-            $score = $row->report_score;
+            $score = $type === 'mid' ? $row->mid_score : $row->report_score;
 
             if ($score === null) {
                 continue;
@@ -33,16 +37,20 @@ class ScoreSheetPublisher
 
             $reportCard = $this->reportCardFor($sheet, $row, $type);
 
+            // Kolom nilai rapot berupa bilangan bulat 0–100.
+            $values = ['score' => (int) round(max(0, min(100, $score)))];
+
+            // Deskripsi capaian hanya milik rapot semester.
+            if ($type !== 'mid') {
+                $values['note'] = $row->description;
+            }
+
             Grade::updateOrCreate(
                 [
                     'report_card_id' => $reportCard->id,
                     'subject_id' => $sheet->subject_id,
                 ],
-                [
-                    // Kolom nilai rapot berupa bilangan bulat 0–100.
-                    'score' => (int) round(max(0, min(100, $score))),
-                    'note' => $row->description,
-                ]
+                $values
             );
 
             $published++;

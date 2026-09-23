@@ -62,8 +62,24 @@ class EditScoreSheet extends EditRecord
                 ->icon('heroicon-o-printer')
                 ->button()
                 ->color('gray'),
+            Actions\Action::make('publishMid')
+                ->label('Salin Nilai MID ke Rapot MID')
+                ->icon('heroicon-o-arrow-right-on-rectangle')
+                ->color('warning')
+                ->requiresConfirmation()
+                ->modalDescription('Nilai MID Semester tiap santri (tanpa rumus) akan ditulis ke rapot MID pada mata pelajaran ini. Nilai yang sudah ada akan ditimpa.')
+                ->action(function (ScoreSheet $record): void {
+                    $count = app(ScoreSheetPublisher::class)->publish($record, 'mid');
+
+                    Notification::make()
+                        ->title($count > 0
+                            ? "Nilai MID {$count} santri disalin ke Rapot MID."
+                            : 'Belum ada nilai MID yang bisa disalin.')
+                        ->color($count > 0 ? 'success' : 'warning')
+                        ->send();
+                }),
             Actions\Action::make('publish')
-                ->label('Salin ke Rapot Akademik')
+                ->label('Salin ke Rapot Semester')
                 ->icon('heroicon-o-arrow-right-on-rectangle')
                 ->color('warning')
                 ->requiresConfirmation()

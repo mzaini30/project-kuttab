@@ -39,6 +39,31 @@ class ReportCard extends Model
         'semester' => 'Semester',
     ];
 
+    /**
+     * Susunan baris tetap rapot MID Semester: kategori → mata pelajaran.
+     * Tiap mapel berupa daftar nama; nama pertama menjadi label cetak, sisanya
+     * nama mapel alternatif yang dipakai bila mapel utama belum bernilai.
+     *
+     * @var array<string, array<int, array<int, string>>>
+     */
+    public const MID_LAYOUT = [
+        'Muatan Khusus' => [
+            ["Syu'abul Iman"],
+            ['Adab'],
+        ],
+        'Tsaqofah' => [
+            ['Kisah'],
+            ["Hadits dan Do'a"],
+            ['Fiqih'],
+            ['Bahasa Arab/Kitabah'],
+        ],
+        'Murofaqot' => [
+            ['Calis', 'Bahasa Indonesia'],
+            ['Berhitung', 'Matematika'],
+            ['Kreatifitas', 'Kreativitas'],
+        ],
+    ];
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
@@ -144,5 +169,50 @@ class ReportCard extends Model
         return $grades->sortBy(fn ($items, $key) => array_search($key, $order, true) === false
             ? PHP_INT_MAX
             : array_search($key, $order, true));
+    }
+
+    /**
+     * Baris nilai rapot MID sesuai MID_LAYOUT. Mapel yang belum bernilai tetap
+     * tampil dengan grade null agar susunan cetak selalu sama.
+     *
+     * @return array<string, array<int, array{label: string, grade: ?Grade}>>
+     */
+    public function midRows(): array
+    {
+        $byName = $this->loadMissing('grades.subject')->grades
+            ->keyBy(fn (Grade $g) => self::normalizeSubjectName($g->subject?->name ?? ''));
+
+        $rows = [];
+        foreach (self::MID_LAYOUT as $category => $subjects) {
+            foreach ($subjects as $names) {
+                $grade = null;
+                foreach ($names as $name) {
+                    if ($grade = $byName->get(self::normalizeSubjectName($name))) {
+                        break;
+                    }
+                }
+
+                $rows[$category][] = ['label' => $names[0], 'grade' => $grade];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Nilai mapel berdasarkan nama (dipakai untuk baris Qur'an rapot MID).
+     */
+    public function gradeForSubjectName(string $name): ?Grade
+    {
+        $key = self::normalizeSubjectName($name);
+
+        return $this->loadMissing('grades.subject')->grades
+            ->first(fn (Grade $g) => self::normalizeSubjectName($g->subject?->name ?? '') === $key);
+    }
+
+    /** Samakan penulisan nama mapel: huruf kecil, tanpa spasi & tanda baca. */
+    protected static function normalizeSubjectName(string $name): string
+    {
+        return preg_replace('/[^a-z0-9]/', '', strtolower($name));
     }
 }

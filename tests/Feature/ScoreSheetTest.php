@@ -202,6 +202,60 @@ class ScoreSheetTest extends TestCase
         $this->assertSame('Pemahaman baik.', $grade->note);
     }
 
+    public function test_menyalin_nilai_mid_ke_rapot_mid_tanpa_rumus(): void
+    {
+        $sheet = $this->makeSheet();
+        $student = $this->makeStudent('Abdurrahman Rafi');
+        $this->makeRafiRow($sheet, $student)->update(['description' => 'Pemahaman baik.']);
+
+        // Santri tanpa nilai MID dilewati walau nilai lain terisi.
+        $sheet->rows()->create([
+            'student_id' => $this->makeStudent('Tanpa MID')->id,
+            'semester_score' => 90,
+        ]);
+
+        $this->assertSame(1, app(ScoreSheetPublisher::class)->publish($sheet->fresh(), 'mid'));
+
+        $card = ReportCard::where('student_id', $student->id)->firstOrFail();
+        $this->assertSame('mid', $card->type);
+
+        $grade = $card->grades()->where('subject_id', $this->subject->id)->firstOrFail();
+        $this->assertSame(95, $grade->score);
+        $this->assertNull($grade->note);
+
+        // Rapot semester tidak tersentuh.
+        $this->assertFalse(ReportCard::where('type', 'semester')->exists());
+    }
+
+    public function test_rapot_mid_memakai_susunan_mapel_tetap(): void
+    {
+        $card = ReportCard::create([
+            'student_id' => $this->makeStudent('Abdurrahman Rafi')->id,
+            'type' => 'mid',
+            'semester' => 1,
+            'academic_year' => self::YEAR,
+        ]);
+        $card->grades()->create(['subject_id' => $this->subject->id, 'score' => 95]);
+        $card->grades()->create(['subject_id' => Subject::create(['name' => 'Matematika'])->id, 'score' => 80]);
+
+        $rows = $card->midRows();
+
+        $this->assertSame(['Muatan Khusus', 'Tsaqofah', 'Murofaqot'], array_keys($rows));
+        $this->assertSame(["Syu'abul Iman", 'Adab'], array_column($rows['Muatan Khusus'], 'label'));
+        $this->assertSame(['Kisah', "Hadits dan Do'a", 'Fiqih', 'Bahasa Arab/Kitabah'], array_column($rows['Tsaqofah'], 'label'));
+        $this->assertSame(['Calis', 'Berhitung', 'Kreatifitas'], array_column($rows['Murofaqot'], 'label'));
+
+        $this->assertSame(95, $rows['Tsaqofah'][0]['grade']->score);
+        // Berhitung memakai nilai Matematika bila mapel Berhitung belum bernilai.
+        $this->assertSame(80, $rows['Murofaqot'][1]['grade']->score);
+        $this->assertNull($rows['Muatan Khusus'][0]['grade']);
+
+        $html = view('raport.mid', ['report' => $card, 'tahsin' => null, 'tahfidz' => null])->render();
+        $this->assertStringContainsString('Kreatifitas', $html);
+        $this->assertStringContainsString('Tahfidz', $html);
+        $this->assertStringContainsString('95,00', $html);
+    }
+
     public function test_menyalin_ulang_menimpa_nilai_lama_tanpa_duplikat(): void
     {
         $sheet = $this->makeSheet();

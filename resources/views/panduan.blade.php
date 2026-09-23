@@ -244,11 +244,12 @@ Predikat <span class="bold">NAK</span>: &ge;93 Istimewa &middot; &ge;88 Sangat B
     <tr><td class="bold">Cetak &rarr; Daftar Nilai Akademik</td><td>Sepadan sheet <span class="bold">Akademik</span>: tugas harian 1&ndash;10, ulangan 1&ndash;5, MID, semester</td></tr>
     <tr><td class="bold">Cetak &rarr; Rekap Nilai</td><td>Sepadan sheet <span class="bold">Rekap</span>: total sikap, rata-rata, NTH, NUH, NAK, keterangan, NAK perbaikan</td></tr>
     <tr><td class="bold">Cetak &rarr; Nilai Rapot</td><td>Sepadan sheet <span class="bold">RAPORT</span>: nilai rapot, keterangan, deskripsi</td></tr>
-    <tr><td class="bold">Salin ke Rapot Akademik</td><td>Menulis nilai &amp; deskripsi tiap santri ke Rapot Akademik semester berjalan</td></tr>
+    <tr><td class="bold">Salin Nilai MID ke Rapot MID</td><td>Menulis <span class="bold">Nilai MID Semester</span> apa adanya (tanpa rumus) ke Rapot MID Semester</td></tr>
+    <tr><td class="bold">Salin ke Rapot Semester</td><td>Menulis nilai rapot (hasil rumus) &amp; deskripsi tiap santri ke Rapot Semester</td></tr>
 </table>
 <div class="tip"><span class="h">Catatan.</span> Tanggal penilaian yang diisi pada lembar ikut tercetak sebagai sub-judul kolom.</div>
 <div class="warn"><span class="h">Penting.</span> Nilai tidak berpindah ke rapot dengan sendirinya — klik
-<span class="bold">Salin ke Rapot Akademik</span>. Rapot semester santri dibuat bila belum ada, dan nilai lama pada
+<span class="bold">Salin Nilai MID ke Rapot MID</span> (saat MID) atau <span class="bold">Salin ke Rapot Semester</span> (akhir semester). Rapot santri dibuat bila belum ada, dan nilai lama pada
 mata pelajaran yang sama akan ditimpa (aman dijalankan ulang setelah perbaikan). Santri yang belum punya nilai dilewati.</div>
 
 <h3 class="sub">3.5 Rapot &amp; Penilaian</h3>
@@ -344,7 +345,7 @@ Buka salah satu, lalu gunakan tombol cetak untuk mengunduh <span class="bold">PD
     <tr><td>Jadwal anak tidak muncul</td><td>Jadwal dibuat oleh admin/guru. Pastikan anak terdaftar sebagai peserta jadwal, lalu segarkan halaman.</td></tr>
     <tr><td>Ingin ganti password</td><td>Klik nama/akun di pojok kanan atas &rarr; menu profil, lalu ubah password.</td></tr>
     <tr><td>Lupa password</td><td>Hubungi admin untuk mereset password akun Anda.</td></tr>
-    <tr><td>Nilai di Olah Nilai Mapel belum muncul di rapot</td><td>Nilai tidak berpindah otomatis. Buka lembar nilainya, klik <span class="bold">Salin ke Rapot Akademik</span>.</td></tr>
+    <tr><td>Nilai di Olah Nilai Mapel belum muncul di rapot</td><td>Nilai tidak berpindah otomatis. Buka lembar nilainya, klik <span class="bold">Salin Nilai MID ke Rapot MID</span> atau <span class="bold">Salin ke Rapot Semester</span>.</td></tr>
     <tr><td>Nilai rapot di lembar Olah Nilai kosong (&mdash;)</td><td>Belum ada satu pun komponen nilai (sikap/tugas/ulangan/MID/semester) yang terisi untuk santri itu.</td></tr>
     <tr><td>Peringkat kelas masih kosong</td><td>Jalankan <span class="bold">Hitung Peringkat</span> dari menu Rombel setelah semua nilai terisi, dan pastikan santri sudah masuk rombel.</td></tr>
     <tr><td>Status SPP belum berubah setelah bayar</td><td>Pembayaran dicatat oleh admin. Setelah dikonfirmasi, status akan berubah menjadi Lunas.</td></tr>

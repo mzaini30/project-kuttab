@@ -1,12 +1,10 @@
 @php
-    use App\Models\Subject;
-    use App\Support\AcademicPredikat;
-
     /** @var \App\Models\ReportCard $report */
     /** @var \App\Models\TahsinReport|null $tahsin */
     /** @var \App\Models\TahfidzReport|null $tahfidz */
     $student = $report->student;
-    $byCategory = $report->gradesByCategory();
+    // Susunan baris tetap sesuai format rapot MID; nilai = Nilai MID apa adanya.
+    $midRows = $report->midRows();
     $fmt = fn ($n) => number_format((float) $n, 2, ',', '.');
 
     $bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -15,6 +13,22 @@
     // Wali Kelas I = wali kelas rapot (atau rombel); Wali Kelas II = pendamping rombel.
     $waliSatu = $report->homeroomTeacher ?? $report->rombel?->homeroomTeacher;
     $waliDua = $report->rombel?->assistantTeacher;
+
+    // Qur'an: pakai nilai mapel Tahsin/Tahfidz bila ada, selain itu ringkasan rapot Qur'an.
+    $tahsinGrade = $report->gradeForSubjectName('Tahsin');
+    $tahfidzGrade = $report->gradeForSubjectName('Tahfidz');
+    $quranRows = [
+        [
+            'label' => 'Tahsin',
+            'kuant' => $tahsinGrade ? $fmt($tahsinGrade->score) : ($tahsin?->level ?? '-'),
+            'kual' => $tahsinGrade ? $tahsinGrade->predikat : ($tahsin ? 'Tercapai' : '-'),
+        ],
+        [
+            'label' => 'Tahfidz',
+            'kuant' => $tahfidzGrade ? $fmt($tahfidzGrade->score) : ($tahfidz?->details->last()?->surah ?? $tahfidz?->achievement ?? '-'),
+            'kual' => $tahfidzGrade ? $tahfidzGrade->predikat : ($tahfidz?->status_label ?? '-'),
+        ],
+    ];
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -81,41 +95,29 @@
             </tr>
         </thead>
         <tbody>
-            @foreach ($byCategory as $category => $grades)
-                @php $catLabel = Subject::CATEGORIES[$category] ?? 'Lainnya'; @endphp
-                @foreach ($grades->values() as $i => $grade)
+            @foreach ($midRows as $category => $rows)
+                @foreach ($rows as $i => $row)
                     <tr>
                         @if ($i === 0)
-                            <td class="cat" rowspan="{{ $grades->count() }}">{{ $catLabel }}</td>
+                            <td class="cat" rowspan="{{ count($rows) }}">{{ $category }}</td>
                         @endif
-                        <td>{{ $grade->subject?->name ?? '-' }}</td>
-                        <td class="kuant">{{ $fmt($grade->score) }}</td>
-                        <td class="kual">{{ $grade->predikat }}</td>
+                        <td>{{ $row['label'] }}</td>
+                        <td class="kuant">{{ $row['grade'] ? $fmt($row['grade']->score) : '-' }}</td>
+                        <td class="kual">{{ $row['grade']?->predikat ?? '-' }}</td>
                     </tr>
                 @endforeach
             @endforeach
 
-            @if ($tahsin || $tahfidz)
-                @php $quranRows = ($tahsin ? 1 : 0) + ($tahfidz ? 1 : 0); @endphp
-                @if ($tahsin)
-                    <tr>
-                        <td class="cat" rowspan="{{ $quranRows }}">Qur'an</td>
-                        <td>Tahsin</td>
-                        <td class="kuant">{{ $tahsin->level ?? '-' }}</td>
-                        <td class="kual">Tercapai</td>
-                    </tr>
-                @endif
-                @if ($tahfidz)
-                    <tr>
-                        @unless ($tahsin)
-                            <td class="cat">Qur'an</td>
-                        @endunless
-                        <td>Tahfidz</td>
-                        <td class="kuant">{{ $tahfidz->details->last()?->surah ?? $tahfidz->achievement ?? '-' }}</td>
-                        <td class="kual">{{ $tahfidz->status_label ?? '-' }}</td>
-                    </tr>
-                @endif
-            @endif
+            @foreach ($quranRows as $i => $row)
+                <tr>
+                    @if ($i === 0)
+                        <td class="cat" rowspan="{{ count($quranRows) }}">Qur'an</td>
+                    @endif
+                    <td>{{ $row['label'] }}</td>
+                    <td class="kuant">{{ $row['kuant'] }}</td>
+                    <td class="kual">{{ $row['kual'] }}</td>
+                </tr>
+            @endforeach
         </tbody>
     </table>
 

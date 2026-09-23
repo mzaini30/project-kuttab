@@ -34,6 +34,10 @@ class SubjectSeeder extends Seeder
             'Bahasa Indonesia',
             'Matematika',
             'IPA/IPS',
+            // Mapel Murofaqot pada rapot MID Semester.
+            'Calis',
+            'Berhitung',
+            'Kreatifitas',
         ],
     ];
 

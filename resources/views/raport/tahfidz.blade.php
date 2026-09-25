@@ -100,16 +100,10 @@
             <td style="width: 50%;">
                 <div class="role">Koordinator Qur'an</div>
                 <div class="name">{{ $report->coordinator?->name ?? '(...........................)' }}</div>
-                @if ($report->coordinator?->nip)
-                    <div class="nip">NITP. {{ $report->coordinator->nip }}</div>
-                @endif
             </td>
             <td style="width: 50%;">
                 <div class="role">{{ $tanggal }}<br>Guru Penguji</div>
                 <div class="name">{{ $report->examiner?->name ?? '(...........................)' }}</div>
-                @if ($report->examiner?->nip)
-                    <div class="nip">NITP. {{ $report->examiner->nip }}</div>
-                @endif
             </td>
         </tr>
     </table>

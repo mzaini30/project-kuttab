@@ -64,9 +64,6 @@
             <td style="width: 40%;">
                 <div class="role">{{ $tanggal }}<br>Guru Penguji</div>
                 <div class="name">{{ $report->examiner?->name ?? '(...........................)' }}</div>
-                @if ($report->examiner?->nip)
-                    <div class="nip">NITP. {{ $report->examiner->nip }}</div>
-                @endif
             </td>
         </tr>
     </table>

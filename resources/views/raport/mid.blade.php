@@ -153,7 +153,6 @@
             @foreach ($walis as $wali)
                 <td>
                     <div class="name">{{ $wali?->name ?? '(...........................)' }}</div>
-                    <div>NITP. {{ $wali?->nip ?? '..................' }}</div>
                 </td>
             @endforeach
         </tr>

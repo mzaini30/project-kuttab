@@ -69,9 +69,6 @@
             <td style="width: 50%;">
                 <div class="role">{{ $tanggal }}<br>Guru Pengampu</div>
                 <div class="name">{{ $sheet->tutor?->name ?? '(...........................)' }}</div>
-                @if ($sheet->tutor?->nip)
-                    <div class="nip">NITP. {{ $sheet->tutor->nip }}</div>
-                @endif
             </td>
         </tr>
     </table>

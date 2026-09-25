@@ -10,23 +10,27 @@
     $bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     $tanggal = now()->day . ' ' . $bulan[(int) now()->month] . ' ' . now()->year;
 
-    // Wali Kelas I = wali kelas rapot (atau rombel); Wali Kelas II = pendamping rombel.
-    $waliSatu = $report->homeroomTeacher ?? $report->rombel?->homeroomTeacher;
-    $waliDua = $report->rombel?->assistantTeacher;
+    // Penandatangan sesuai rombel: kelas 0 & 1 dua wali kelas, kelas 2–6 satu.
+    $walis = $report->midSignatories();
 
-    // Qur'an: pakai nilai mapel Tahsin/Tahfidz bila ada, selain itu ringkasan rapot Qur'an.
+    // Qur'an: utamakan isian menu "Nilai MID Tahsin Tahfidz"; bila kosong,
+    // nilai mapel Tahsin/Tahfidz, lalu ringkasan rapot Qur'an.
     $tahsinGrade = $report->gradeForSubjectName('Tahsin');
     $tahfidzGrade = $report->gradeForSubjectName('Tahfidz');
     $quranRows = [
         [
             'label' => 'Tahsin',
-            'kuant' => $tahsinGrade ? $fmt($tahsinGrade->score) : ($tahsin?->level ?? '-'),
-            'kual' => $tahsinGrade ? $tahsinGrade->predikat : ($tahsin ? 'Tercapai' : '-'),
+            'kuant' => $report->tahsin_kuantitatif
+                ?? ($tahsinGrade ? $fmt($tahsinGrade->score) : ($tahsin?->level ?? '-')),
+            'kual' => $report->tahsin_kualitatif
+                ?? ($tahsinGrade ? $tahsinGrade->predikat : ($tahsin ? 'Tercapai' : '-')),
         ],
         [
             'label' => 'Tahfidz',
-            'kuant' => $tahfidzGrade ? $fmt($tahfidzGrade->score) : ($tahfidz?->details->last()?->surah ?? $tahfidz?->achievement ?? '-'),
-            'kual' => $tahfidzGrade ? $tahfidzGrade->predikat : ($tahfidz?->status_label ?? '-'),
+            'kuant' => $report->tahfidz_kuantitatif
+                ?? ($tahfidzGrade ? $fmt($tahfidzGrade->score) : ($tahfidz?->details->last()?->surah ?? $tahfidz?->achievement ?? '-')),
+            'kual' => $report->tahfidz_kualitatif
+                ?? ($tahfidzGrade ? $tahfidzGrade->predikat : ($tahfidz?->status_label ?? '-')),
         ],
     ];
 @endphp
@@ -39,7 +43,8 @@
         * { font-family: DejaVu Serif, serif; }
         body { font-size: 11px; color: #000; margin: 0; }
 
-        .kop { text-align: center; margin-bottom: 18px; }
+        .kop { position: relative; text-align: center; margin-bottom: 18px; }
+        .kop img.logo { position: absolute; left: 0; top: 0; height: 62px; }
         .kop div { font-family: DejaVu Sans, sans-serif; line-height: 1.35; }
         .kop .title { font-size: 15px; font-weight: bold; }
         .kop .sub { font-size: 16px; font-weight: bold; letter-spacing: 1px; }
@@ -55,8 +60,8 @@
         table.nilai th, table.nilai td { border: 1px solid #000; padding: 0 6px; text-align: center; vertical-align: middle; }
         table.nilai th { background: #f2f2f2; font-weight: bold; height: 22px; }
         table.nilai td { height: 34px; }
-        table.nilai td.cat { width: 22%; }
-        table.nilai td.kuant, table.nilai th.kuant { width: 20%; }
+        table.nilai td.cat { width: 20%; }
+        table.nilai td.kuant, table.nilai th.kuant { width: 26%; }
         table.nilai td.kual, table.nilai th.kual { width: 15%; }
 
         .catatan { border: 1px solid #000; margin-top: 22px; }
@@ -71,6 +76,10 @@
 </head>
 <body>
     <div class="kop">
+        @if (is_file(public_path('logo.png')))
+            {{-- Lebar dibiarkan mengikuti rasio agar logo tidak gepeng. --}}
+            <img class="logo" src="{{ public_path('logo.png') }}" alt="Logo">
+        @endif
         <div class="title">LAPORAN HASIL BELAJAR SANTRI</div>
         <div class="sub">KUTTAB BAITUL IZZAH</div>
         <div class="period">MID SEMESTER {{ strtoupper($report->semester_label) }}</div>
@@ -80,7 +89,7 @@
     <table class="ident">
         <tr><td class="label">Nama</td><td class="colon">:</td><td>{{ $student->name }}</td></tr>
         <tr><td class="label">NIS</td><td class="colon">:</td><td>{{ $student->nis ?? '-' }}</td></tr>
-        <tr><td class="label">Kuttab</td><td class="colon">:</td><td>{{ $report->kuttab ?? $student->kuttab ?? '-' }}</td></tr>
+        <tr><td class="label">Kuttab</td><td class="colon">:</td><td>{{ $report->kuttabLabel() ?? '-' }}</td></tr>
     </table>
 
     <table class="nilai">
@@ -129,11 +138,19 @@
     <div class="tempat">Samarinda, {{ $tanggal }}</div>
     <table class="ttd">
         <tr>
-            <td>Wali Kelas I</td>
-            <td>Wali Kelas II</td>
+            @if (count($walis) > 1)
+                <td>Wali Kelas I</td>
+                <td>Wali Kelas II</td>
+            @else
+                <td></td>
+                <td>Wali Kelas</td>
+            @endif
         </tr>
         <tr>
-            @foreach ([$waliSatu, $waliDua] as $wali)
+            @if (count($walis) === 1)
+                <td></td>
+            @endif
+            @foreach ($walis as $wali)
                 <td>
                     <div class="name">{{ $wali?->name ?? '(...........................)' }}</div>
                     <div>NITP. {{ $wali?->nip ?? '..................' }}</div>

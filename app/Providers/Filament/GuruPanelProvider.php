@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Guru\Widgets\GuruStatsOverview;
 use App\Filament\Pages\DaftarHadir;
+use App\Filament\Pages\NilaiMidQuran;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\ReportCardResource;
 use App\Filament\Resources\RpkResource;
@@ -40,7 +41,7 @@ class GuruPanelProvider extends PanelProvider
             ->login()
             ->brandName('Portal Guru')
             ->brandLogo(asset('logo.png'))
-            // Varian teks terang agar wordmark tetap terbaca di mode gelap.
+            // Logo berbingkai abu sehingga tetap terbaca di mode gelap.
             ->darkModeBrandLogo(asset('logo-dark.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('favicon.png'), 'image/png')
@@ -63,6 +64,7 @@ class GuruPanelProvider extends PanelProvider
             ->pages([
                 Pages\Dashboard::class,
                 DaftarHadir::class,
+                NilaiMidQuran::class,
             ])
             ->widgets([
                 GuruStatsOverview::class,

@@ -217,7 +217,7 @@
         <div class="wrap nav-inner">
             <a href="/" class="brand">
                 <span class="logo">
-                    {{-- Halaman ini bertema gelap, jadi memakai varian logo berteks terang. --}}
+                    {{-- Halaman ini bertema gelap; logo berbingkai abu tetap terbaca. --}}
                     <img src="{{ asset('favicon-dark.png') }}" alt="Logo Kuttab Baitul Izzah">
                 </span>
                 Homeschooling
@@ -396,7 +396,7 @@
         <div class="wrap ft-inner">
             <div class="brand" style="font-size:16px;">
                 <span class="logo" style="width:32px;height:32px;border-radius:10px;">
-                    {{-- Halaman ini bertema gelap, jadi memakai varian logo berteks terang. --}}
+                    {{-- Halaman ini bertema gelap; logo berbingkai abu tetap terbaca. --}}
                     <img src="{{ asset('favicon-dark.png') }}" alt="Logo Kuttab Baitul Izzah">
                 </span>
                 Homeschooling

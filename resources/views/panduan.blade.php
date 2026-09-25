@@ -251,6 +251,11 @@ Predikat <span class="bold">NAK</span>: &ge;93 Istimewa &middot; &ge;88 Sangat B
 <div class="warn"><span class="h">Penting.</span> Nilai tidak berpindah ke rapot dengan sendirinya — klik
 <span class="bold">Salin Nilai MID ke Rapot MID</span> (saat MID) atau <span class="bold">Salin ke Rapot Semester</span> (akhir semester). Rapot santri dibuat bila belum ada, dan nilai lama pada
 mata pelajaran yang sama akan ditimpa (aman dijalankan ulang setelah perbaikan). Santri yang belum punya nilai dilewati.</div>
+<div class="tip"><span class="h">Rapot MID.</span> Baris Qur'an diisi lewat menu <span class="bold">Rapot &rarr; Nilai MID Tahsin Tahfidz</span>:
+pilih rombel &amp; semester, isi Kuantitatif (mis. &ldquo;UMMI Jilid 1 Hal 20&rdquo;) dan pilih Kualitatif
+(Terlampaui / Tercapai / Belum Tercapai), lalu <span class="kbd">Simpan</span>. Murofaqot Kuttab Tamhidi berisi Calis, Berhitung, Kreatifitas;
+kelas 1&ndash;6 berisi Bahasa Indonesia, Matematika, IPA/IPS. NIS, Kuttab, dan wali kelas penanda tangan diambil dari data rombel
+(Tamhidi &amp; kelas 1: dua wali kelas; kelas 2&ndash;6: satu wali kelas).</div>
 
 <h3 class="sub">3.5 Rapot &amp; Penilaian</h3>
 <p>Guru mengisi tiga jenis rapot:</p>

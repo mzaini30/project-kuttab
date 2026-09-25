@@ -22,6 +22,10 @@ class ReportCard extends Model
         'academic_year',
         'kuttab',
         'homeroom_note',
+        'tahsin_kuantitatif',
+        'tahsin_kualitatif',
+        'tahfidz_kuantitatif',
+        'tahfidz_kualitatif',
         'sick_days',
         'permit_days',
         'absent_days',
@@ -39,10 +43,14 @@ class ReportCard extends Model
         'semester' => 'Semester',
     ];
 
+    /** @var array<int, string> Pilihan nilai kualitatif Tahsin & Tahfidz rapot MID. */
+    public const QURAN_KUALITATIF = ['Terlampaui', 'Tercapai', 'Belum Tercapai'];
+
     /**
      * Susunan baris tetap rapot MID Semester: kategori → mata pelajaran.
      * Tiap mapel berupa daftar nama; nama pertama menjadi label cetak, sisanya
      * nama mapel alternatif yang dipakai bila mapel utama belum bernilai.
+     * Kategori Murofaqot bergantung pada kelas, lihat MID_MUROFAQOT.
      *
      * @var array<string, array<int, array<int, string>>>
      */
@@ -57,10 +65,24 @@ class ReportCard extends Model
             ['Fiqih'],
             ['Bahasa Arab/Kitabah'],
         ],
-        'Murofaqot' => [
+        'Murofaqot' => [],
+    ];
+
+    /**
+     * Mapel Murofaqot rapot MID: Kuttab 0 (Tamhidi) berbeda dengan kelas 1–6.
+     *
+     * @var array<string, array<int, array<int, string>>>
+     */
+    public const MID_MUROFAQOT = [
+        'tamhidi' => [
             ['Calis', 'Bahasa Indonesia'],
             ['Berhitung', 'Matematika'],
             ['Kreatifitas', 'Kreativitas'],
+        ],
+        'kelas' => [
+            ['Bahasa Indonesia'],
+            ['Matematika'],
+            ['IPA/IPS', 'IPA', 'IPS'],
         ],
     ];
 
@@ -182,8 +204,11 @@ class ReportCard extends Model
         $byName = $this->loadMissing('grades.subject')->grades
             ->keyBy(fn (Grade $g) => self::normalizeSubjectName($g->subject?->name ?? ''));
 
+        $layout = self::MID_LAYOUT;
+        $layout['Murofaqot'] = self::MID_MUROFAQOT[$this->levelIndex() > 0 ? 'kelas' : 'tamhidi'];
+
         $rows = [];
-        foreach (self::MID_LAYOUT as $category => $subjects) {
+        foreach ($layout as $category => $subjects) {
             foreach ($subjects as $names) {
                 $grade = null;
                 foreach ($names as $name) {
@@ -197,6 +222,56 @@ class ReportCard extends Model
         }
 
         return $rows;
+    }
+
+    /**
+     * Rombel rapot; bila rapot belum tertaut, rombel santri pada tahun ajaran
+     * rapot tersebut.
+     */
+    public function resolvedRombel(): ?Rombel
+    {
+        return $this->rombel ?? $this->student?->currentRombel($this->academic_year);
+    }
+
+    /**
+     * Tingkat kelas: 0 = Tamhidi, 1 = Awwal, … 6 = Saadis (urutan
+     * Rombel::LEVELS). Null bila rombel tidak diketahui.
+     */
+    public function levelIndex(): ?int
+    {
+        $level = $this->resolvedRombel()?->level ?? $this->kuttab ?? $this->student?->kuttab;
+
+        foreach (Rombel::LEVELS as $index => $name) {
+            if ($level && self::normalizeSubjectName($level) === self::normalizeSubjectName($name)) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    /** Nama Kuttab untuk identitas rapot, diambil dari rombel. */
+    public function kuttabLabel(): ?string
+    {
+        return $this->resolvedRombel()?->level ?? $this->kuttab ?? $this->student?->kuttab;
+    }
+
+    /**
+     * Penandatangan rapot MID sesuai data rombel. Kelas 0 (Tamhidi) dan kelas 1
+     * memakai dua wali kelas (wali kelas + pendamping); kelas 2–6 cukup satu.
+     *
+     * @return array<int, ?User>
+     */
+    public function midSignatories(): array
+    {
+        $rombel = $this->resolvedRombel();
+        $waliSatu = $rombel?->homeroomTeacher ?? $this->homeroomTeacher;
+
+        if (($this->levelIndex() ?? 0) >= 2) {
+            return [$waliSatu];
+        }
+
+        return [$waliSatu, $rombel?->assistantTeacher];
     }
 
     /**

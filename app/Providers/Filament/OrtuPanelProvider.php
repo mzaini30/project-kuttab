@@ -36,7 +36,7 @@ class OrtuPanelProvider extends PanelProvider
             ->login()
             ->brandName('Portal Orang Tua')
             ->brandLogo(asset('logo.png'))
-            // Varian teks terang agar wordmark tetap terbaca di mode gelap.
+            // Logo berbingkai abu sehingga tetap terbaca di mode gelap.
             ->darkModeBrandLogo(asset('logo-dark.png'))
             ->brandLogoHeight('3rem')
             ->favicon(asset('favicon.png'), 'image/png')

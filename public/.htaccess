@@ -5,6 +5,11 @@
 
     RewriteEngine On
 
+    # Hostinger/Apache/LiteSpeed: tutup salinan lampiran sensitif yang lama.
+    # File privat dilayani Laravel melalui /private-storage dengan signature.
+    RewriteRule ^storage/(materials|attendances|perizinan|gotaps/bukti)(/|$) - [F,L,NC]
+    RewriteRule ^storage/.*\.(php[0-9]?|phtml|phar|cgi|pl|py|sh|html?|svg)(/|$) - [F,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -22,4 +27,12 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    <Files "sw.js">
+        Header always set Cache-Control "no-cache, no-store, must-revalidate"
+    </Files>
 </IfModule>

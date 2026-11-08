@@ -32,8 +32,8 @@
                         <div>
                             Beberapa data belum lengkap/benar. Silakan periksa kembali:
                             <ul>
-                                @foreach ($errors->all() as $message)
-                                    <li>{{ $message }}</li>
+                                @foreach ($errors->messages() as $field => $messages)
+                                    <li><a href="#{{ $field }}">{{ $messages[0] }}</a></li>
                                 @endforeach
                             </ul>
                         </div>
@@ -62,7 +62,7 @@
 
                     <div class="grid-2">
                         @include('ppdb._field', ['name' => 'birth_place', 'label' => 'Tempat Lahir'])
-                        @include('ppdb._field', ['name' => 'birth_date', 'label' => 'Tanggal Lahir', 'type' => 'date'])
+                        @include('ppdb._field', ['name' => 'birth_date', 'label' => 'Tanggal Lahir', 'fieldType' => 'date'])
                     </div>
 
                     @include('ppdb._field', ['name' => 'address', 'label' => 'Alamat', 'autocomplete' => 'street-address'])
@@ -77,17 +77,17 @@
                             </select>
                             @error('gender') <div class="error-text" role="alert">{{ $message }}</div> @enderror
                         </div>
-                        @include('ppdb._field', ['name' => 'child_order', 'label' => 'Anak ke', 'type' => 'number', 'extra' => 'min="1" max="30" inputmode="numeric"'])
+                        @include('ppdb._field', ['name' => 'child_order', 'label' => 'Anak ke', 'fieldType' => 'number', 'extra' => 'min="1" max="30" inputmode="numeric"'])
                     </div>
 
                     <div class="grid-2">
-                        @include('ppdb._field', ['name' => 'height_cm', 'label' => 'Tinggi Badan (cm)', 'type' => 'number', 'extra' => 'min="30" max="250" inputmode="numeric"'])
+                        @include('ppdb._field', ['name' => 'height_cm', 'label' => 'Tinggi Badan (cm)', 'fieldType' => 'number', 'extra' => 'min="30" max="250" inputmode="numeric"'])
                         <div>
                             <label for="blood_type">Golongan Darah</label>
                             <select id="blood_type" name="blood_type" {{ $invalid('blood_type') }}>
                                 <option value="">Belum diketahui</option>
-                                @foreach ($psb['blood_types'] as $type)
-                                    <option value="{{ $type }}" @selected(old('blood_type') === $type)>{{ $type }}</option>
+                                @foreach ($psb['blood_types'] as $bloodType)
+                                    <option value="{{ $bloodType }}" @selected(old('blood_type') === $bloodType)>{{ $bloodType }}</option>
                                 @endforeach
                             </select>
                             @error('blood_type') <div class="error-text" role="alert">{{ $message }}</div> @enderror
@@ -126,23 +126,33 @@
                 <fieldset class="section" id="bagian-c">
                     <legend class="section-title"><span class="no">C</span>Orang Tua / Wali</legend>
 
+                    @php
+                        $guardianFilled = collect(old())->keys()->contains(fn ($k) => str_starts_with($k, 'guardian_') && filled(old($k)))
+                            || collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'guardian_'));
+                    @endphp
                     @foreach (['father' => ['1. Ayah', 'Ayah'], 'mother' => ['2. Ibu', 'Ibu'], 'guardian' => ['3. Wali', 'Wali']] as $who => [$title, $short])
+                        @if ($who === 'guardian')
+                            <details class="guardian-toggle" @if ($guardianFilled) open @endif>
+                                <summary>
+                                    <span><strong>{{ $title }}</strong><small>Opsional — isi bila santri didaftarkan oleh wali selain ayah/ibu kandung.</small></span>
+                                    {!! $chev !!}
+                                </summary>
+                        @endif
                         <div class="parent-block">
-                            <div class="sub-legend">{{ $title }}</div>
-                            @if ($who === 'guardian')
-                                <p class="hint" style="margin-top:-6px">Isi hanya bila santri didaftarkan oleh wali selain ayah/ibu kandung.</p>
+                            @if ($who !== 'guardian')
+                                <div class="sub-legend">{{ $title }}</div>
                             @endif
 
                             @include('ppdb._field', ['name' => "{$who}_name", 'label' => "Nama {$short}"])
 
                             <div class="grid-2">
                                 @include('ppdb._field', ['name' => "{$who}_nik", 'label' => 'NIK', 'extra' => 'maxlength="32" inputmode="numeric"'])
-                                @include('ppdb._field', ['name' => "{$who}_phone", 'label' => 'No. Telp / HP', 'type' => 'tel', 'placeholder' => '08…', 'extra' => 'inputmode="tel"'])
+                                @include('ppdb._field', ['name' => "{$who}_phone", 'label' => 'No. Telp / HP', 'fieldType' => 'tel', 'placeholder' => '08…', 'extra' => 'inputmode="tel"'])
                             </div>
 
                             <div class="grid-2">
                                 @include('ppdb._field', ['name' => "{$who}_birth_place", 'label' => 'Tempat Lahir'])
-                                @include('ppdb._field', ['name' => "{$who}_birth_date", 'label' => 'Tanggal Lahir', 'type' => 'date'])
+                                @include('ppdb._field', ['name' => "{$who}_birth_date", 'label' => 'Tanggal Lahir', 'fieldType' => 'date'])
                             </div>
 
                             <div class="grid-2">
@@ -159,8 +169,8 @@
                                 @include('ppdb._field', ['name' => "{$who}_occupation", 'label' => 'Pekerjaan'])
                             </div>
 
-                            <fieldset style="border:0">
-                                <legend style="font-weight:700;font-size:14px;margin-bottom:8px">Penghasilan per Bulan</legend>
+                            <fieldset class="plain">
+                                <legend class="field-legend">Penghasilan per Bulan</legend>
                                 <div class="radio-row">
                                     @foreach ($psb['income_options'] as $value => $text)
                                         <label class="radio-chip">
@@ -174,12 +184,15 @@
 
                             @include('ppdb._field', ['name' => "{$who}_address", 'label' => 'Alamat'])
                         </div>
+                        @if ($who === 'guardian')
+                            </details>
+                        @endif
                     @endforeach
                 </fieldset>
 
                 <fieldset class="section">
                     <legend class="section-title"><span class="no" style="background:var(--gold-400);color:var(--green-900)">+</span>Catatan Tambahan</legend>
-                    <label for="notes" class="sr-only" style="position:absolute;left:-9999px">Catatan tambahan</label>
+                    <label for="notes" class="sr-only">Catatan tambahan</label>
                     <textarea id="notes" name="notes" placeholder="Opsional — hal lain yang perlu diketahui sekolah.">{{ old('notes') }}</textarea>
                 </fieldset>
 

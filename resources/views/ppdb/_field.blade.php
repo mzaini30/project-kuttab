@@ -1,7 +1,7 @@
-{{-- Satu isian teks formulir PPDB. Param: name, label, type (default text), required, placeholder, extra, autocomplete --}}
+{{-- Satu isian teks formulir PPDB. Param: name, label, fieldType (default text), required, placeholder, extra, autocomplete --}}
 <div>
     <label for="{{ $name }}">{{ $label }}@if ($required ?? false) <span class="req-star" aria-hidden="true">*</span>@endif</label>
-    <input type="{{ $type ?? 'text' }}" id="{{ $name }}" name="{{ $name }}" value="{{ old($name) }}"
+    <input type="{{ $fieldType ?? 'text' }}" id="{{ $name }}" name="{{ $name }}" value="{{ old($name) }}"
            @if ($required ?? false) required @endif
            @if (! empty($placeholder)) placeholder="{{ $placeholder }}" @endif
            @if (! empty($autocomplete)) autocomplete="{{ $autocomplete }}" @endif

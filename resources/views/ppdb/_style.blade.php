@@ -100,6 +100,22 @@
     .ref-box { display: inline-flex; align-items: center; gap: 10px; margin: 16px 0 6px; padding: 10px 16px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-ink); font-weight: 800; }
     .ref-box strong { font-family: var(--font-head); font-size: 22px; color: var(--ink); }
 
+    .section > legend.section-title { float: left; width: 100%; padding: 0; }
+    .section > legend.section-title + * { clear: both; }
+    fieldset.plain { border: 0; min-width: 0; }
+    .field-legend { display: block; font-weight: 700; font-size: 14px; margin-bottom: 8px; padding: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .alert a { text-decoration: underline; text-underline-offset: 2px; }
+
+    details.guardian-toggle { border: 1.5px dashed var(--border); border-radius: var(--radius); padding: 0 16px; margin: 18px 0 14px; }
+    details.guardian-toggle summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 10px 0; }
+    details.guardian-toggle summary::-webkit-details-marker { display: none; }
+    details.guardian-toggle summary strong { display: block; color: var(--primary-ink); font-size: 16px; }
+    details.guardian-toggle summary small { display: block; color: var(--ink-muted); font-size: 13px; font-weight: 600; }
+    details.guardian-toggle summary svg { flex-shrink: 0; color: var(--ink-muted); transition: transform .2s var(--ease); }
+    details.guardian-toggle[open] summary svg { transform: rotate(180deg); }
+    details.guardian-toggle[open] { border-style: solid; padding-bottom: 4px; }
+
     @media (max-width: 900px) {
         .ppdb-grid { grid-template-columns: minmax(0, 1fr); }
         .ppdb-grid > .sticky { position: static; }
@@ -109,6 +125,8 @@
         .card { padding: 20px 16px; border-radius: var(--radius); }
         .section { padding: 18px 14px 4px; }
         .grid-2 { grid-template-columns: 1fr; }
+        .radio-row { display: grid; grid-template-columns: 1fr 1fr; }
+        .radio-chip span { width: 100%; justify-content: center; text-align: center; border-radius: var(--radius-sm); font-size: 13px; }
         .kop img { width: 60px; }
         .kop-name { font-size: 17px; }
         .brand-text small { display: none; }

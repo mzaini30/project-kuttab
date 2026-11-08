@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#14532d">
 <style>
     :root {
+        color-scheme: light dark;
         --green-900: #0f3d22;
         --green-800: #14532d;
         --green-700: #166534;

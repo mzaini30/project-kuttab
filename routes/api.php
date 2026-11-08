@@ -13,10 +13,10 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Autentikasi (publik)
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:api-login');
 
 // Route yang memerlukan token Sanctum
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'api.user'])->group(function () {
     // Profil & logout
     Route::get('/profile', [AuthController::class, 'profile']);
     Route::post('/logout', [AuthController::class, 'logout']);

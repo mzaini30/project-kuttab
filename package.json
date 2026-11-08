@@ -2,6 +2,7 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "test:security": "node --test tests/js/*.test.cjs",
         "build": "vite build",
         "dev": "vite"
     },

@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\MaterialResource\Pages;
+use App\Forms\Components\PrivateFileUpload;
 use App\Models\Material;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -81,9 +82,18 @@ class MaterialResource extends Resource
                 Forms\Components\Section::make('Konten')
                     ->schema([
                         // File upload muncul untuk jenis file/video
-                        Forms\Components\FileUpload::make('file_path')
+                        PrivateFileUpload::make('file_path')
                             ->label('Unggah File')
                             ->directory('materials')
+                            ->acceptedFileTypes([
+                                'application/pdf', 'text/plain', 'image/jpeg', 'image/png',
+                                'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                                'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                                'video/mp4', 'video/webm', 'audio/mpeg',
+                            ])
+                            ->rules(['extensions:pdf,txt,jpg,jpeg,png,doc,docx,xls,xlsx,ppt,pptx,mp4,webm,mp3'])
+                            ->maxSize(12288)
                             ->downloadable()
                             ->visible(fn (Forms\Get $get): bool => in_array($get('content_type'), ['file', 'video'], true)),
                         // Field teks/link muncul untuk jenis text/link/video (URL)

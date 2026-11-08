@@ -42,7 +42,10 @@ class ScheduleController extends Controller
                 $query->where('tutor_id', $user->id);
                 break;
 
-                // super_admin melihat semua jadwal (tanpa filter tambahan)
+            case 'super_admin':
+                break;
+            default:
+                abort(403);
         }
 
         // Filter tanggal opsional

@@ -16,5 +16,10 @@ const LOCAL_HOSTS = {
   default: "http://127.0.0.1:8001",
 };
 
-export const API_BASE_URL =
-  (LOCAL_HOSTS[Platform.OS] ?? LOCAL_HOSTS.default) + "/api";
+const configuredUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
+if (!__DEV__ && !configuredUrl?.startsWith('https://')) {
+  throw new Error('EXPO_PUBLIC_API_BASE_URL wajib menggunakan HTTPS pada build produksi.');
+}
+
+export const API_BASE_URL = configuredUrl
+  ?? (LOCAL_HOSTS[Platform.OS] ?? LOCAL_HOSTS.default) + "/api";

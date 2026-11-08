@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\FosterContributionResource\Pages;
+use App\Forms\Components\PrivateFileUpload;
 use App\Models\FosterContribution;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -78,7 +79,10 @@ class FosterContributionResource extends Resource
                         Forms\Components\TextInput::make('reference')
                             ->label('No. Referensi')
                             ->maxLength(255),
-                        Forms\Components\FileUpload::make('proof_path')
+                        PrivateFileUpload::make('proof_path')
+                            ->rules(['extensions:jpg,jpeg,png,webp'])
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                            ->maxSize(5120)
                             ->label('Bukti Transfer')
                             ->directory('gotaps/bukti')
                             ->image()

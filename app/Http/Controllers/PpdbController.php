@@ -8,6 +8,7 @@ use App\Models\StudentRegistration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -90,6 +91,11 @@ class PpdbController extends Controller
         }
 
         $registration = DB::transaction(function () use ($data, $code) {
+            $code = RegistrationAccessCode::query()->lockForUpdate()->find($code->id);
+            if (! $code || ! $code->isUsable()) {
+                throw ValidationException::withMessages(['code' => 'Kode akses sudah dipakai atau kedaluwarsa.']);
+            }
+
             $registration = StudentRegistration::create($data + [
                 'registration_access_code_id' => $code->id,
             ]);

@@ -5,7 +5,7 @@
 # Tanpa tahap ini, @vite pada aplikasi mobile /m akan gagal di produksi.
 FROM node:20-alpine AS assets
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY vite.config.js tailwind.config.js postcss.config.js ./
 COPY resources ./resources
@@ -35,6 +35,8 @@ RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-avail
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
+
+COPY docker/upload-security.conf /etc/apache2/conf-enabled/upload-security.conf
 
 # Install dependency PHP (tanpa dev) — manfaatkan cache layer
 COPY composer.json composer.lock ./

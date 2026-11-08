@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\StudentPermitResource\Pages;
+use App\Forms\Components\PrivateFileUpload;
 use App\Models\StudentPermit;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -93,7 +94,9 @@ class StudentPermitResource extends Resource
                             ->rows(3)
                             ->required()
                             ->columnSpanFull(),
-                        Forms\Components\FileUpload::make('attachment_path')
+                        PrivateFileUpload::make('attachment_path')
+                            ->rules(['extensions:pdf,jpg,jpeg,png'])
+                            ->maxSize(5120)
                             ->label('Surat Keterangan')
                             ->helperText('Surat dokter atau surat dari orang tua/wali.')
                             ->directory('perizinan')

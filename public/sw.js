@@ -3,14 +3,12 @@
  *
  * Strategi sengaja konservatif agar tidak merusak sesi login & CSRF:
  *  - Permintaan selain GET (POST simpan nilai) selalu lewat jaringan.
- *  - Halaman (navigasi) memakai network-first; bila jaringan mati barulah
- *    memakai salinan terakhir, dan kalau tak ada tampil halaman offline.
+ *  - Halaman privat selalu lewat jaringan; saat offline hanya tampil shell.
  *  - Aset statis (bundel Vite, ikon, logo) memakai cache-first karena
  *    namanya ber-hash sehingga aman disimpan lama.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `erapot-shell-${VERSION}`;
-const PAGE_CACHE = `erapot-page-${VERSION}`;
 const ASSET_CACHE = `erapot-asset-${VERSION}`;
 
 const SHELL = [
@@ -30,12 +28,12 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-    const keep = [SHELL_CACHE, PAGE_CACHE, ASSET_CACHE];
+    const keep = [SHELL_CACHE, ASSET_CACHE];
 
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(
-                keys.filter((key) => ! keep.includes(key)).map((key) => caches.delete(key))
+                keys.filter((key) => key.startsWith('erapot-') && ! keep.includes(key)).map((key) => caches.delete(key))
             ))
             .then(() => self.clients.claim())
     );
@@ -43,7 +41,8 @@ self.addEventListener('activate', (event) => {
 
 function isStaticAsset(url) {
     return url.pathname.startsWith('/build/')
-        || /\.(png|jpg|jpeg|svg|webp|ico|woff2?)$/i.test(url.pathname);
+        || SHELL.includes(url.pathname)
+        || url.pathname === '/favicon.png';
 }
 
 self.addEventListener('fetch', (event) => {
@@ -78,15 +77,7 @@ self.addEventListener('fetch', (event) => {
     if (request.mode === 'navigate') {
         event.respondWith(
             fetch(request)
-                .then((response) => {
-                    if (response.ok) {
-                        const copy = response.clone();
-                        caches.open(PAGE_CACHE).then((cache) => cache.put(request, copy));
-                    }
-
-                    return response;
-                })
-                .catch(() => caches.match(request).then((hit) => hit || caches.match('/offline.html')))
+                .catch(() => caches.match('/offline.html'))
         );
     }
 });

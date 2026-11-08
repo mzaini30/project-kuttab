@@ -21,9 +21,9 @@ class AuthController extends Controller
     public function login(Request $request): JsonResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-            'device_name' => ['sometimes', 'string'],
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'max:1024'],
+            'device_name' => ['sometimes', 'string', 'max:255'],
         ]);
 
         $user = User::where('email', $credentials['email'])->first();
@@ -35,8 +35,10 @@ class AuthController extends Controller
             ]);
         }
 
-        $deviceName = $credentials['device_name'] ?? $request->userAgent() ?? 'mobile';
-        $token = $user->createToken($deviceName)->plainTextToken;
+        abort_unless($user->canUseApi(), 403);
+
+        $deviceName = $credentials['device_name'] ?? 'mobile';
+        $token = $user->createToken($deviceName, ['*'], now()->addMinutes(config('sanctum.expiration')))->plainTextToken;
 
         return $this->successResponse([
             'user' => new UserResource($user),

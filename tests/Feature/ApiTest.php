@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Campus;
+use App\Models\FeeType;
 use App\Models\Schedule;
 use App\Models\Student;
 use App\Models\Subject;
@@ -109,6 +110,7 @@ class ApiTest extends TestCase
     public function test_parent_can_submit_attendance_for_child_with_photo(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         [$student, $schedule] = $this->makeStudentInSchedule();
         $parent = User::factory()->create(['role' => 'parent']);
         $parent->children()->attach($student->id);
@@ -187,7 +189,7 @@ class ApiTest extends TestCase
         [$student] = $this->makeStudentInSchedule();
         $parent = User::factory()->create(['role' => 'parent']);
         $parent->children()->attach($student->id);
-        $feeType = \App\Models\FeeType::create(['name' => 'SPP Bulanan', 'is_recurring' => true]);
+        $feeType = FeeType::create(['name' => 'SPP Bulanan', 'is_recurring' => true]);
         $student->bills()->create([
             'fee_type_id' => $feeType->id,
             'period_month' => 1, 'period_year' => 2026, 'amount' => 150000, 'status' => 'unpaid',
@@ -225,5 +227,14 @@ class ApiTest extends TestCase
         $this->getJson("/api/students/{$student->id}/report-cards")
             ->assertOk()
             ->assertJsonPath('data.0.average_score', 90);
+    }
+
+    public function test_tutor_can_read_only_the_student_they_teach(): void
+    {
+        [$student, , $tutor] = $this->makeStudentInSchedule();
+        Sanctum::actingAs($tutor);
+        foreach (['spp', 'report-cards', 'attendances'] as $endpoint) {
+            $this->getJson("/api/students/{$student->id}/{$endpoint}")->assertOk();
+        }
     }
 }

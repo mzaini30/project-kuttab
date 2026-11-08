@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\BboPdfController;
 use App\Http\Controllers\DaftarHadirPdfController;
 use App\Http\Controllers\JurnalPdfController;
@@ -20,6 +21,9 @@ use App\Models\Subject;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/attachments/attendances/{attendance}', [AttendanceController::class, 'attachment'])
+    ->middleware('signed')->name('attendance.attachment');
 
 Route::get('/', function () {
     // Statistik ringkas untuk section "proof" pada landing page.

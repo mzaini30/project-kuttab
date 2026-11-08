@@ -1,5 +1,5 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import api, { TOKEN_KEY } from "./api";
+import api from "./api";
+import { getToken, setToken, clearToken } from "./tokenStorage";
 
 /**
  * Kumpulan fungsi pemanggilan API terkait autentikasi & data.
@@ -14,7 +14,7 @@ export async function login(email, password) {
   });
   const token = data?.data?.token;
   if (token) {
-    await AsyncStorage.setItem(TOKEN_KEY, token);
+    await setToken(token);
   }
   return data?.data?.user;
 }
@@ -28,12 +28,12 @@ export async function logout() {
   try {
     await api.post("/logout");
   } finally {
-    await AsyncStorage.removeItem(TOKEN_KEY);
+    await clearToken();
   }
 }
 
 export async function getStoredToken() {
-  return AsyncStorage.getItem(TOKEN_KEY);
+  return getToken();
 }
 
 /**

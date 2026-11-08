@@ -33,6 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
+            // Jalur terpisah dari symlink /storage dan aturan blokir file publik.
+            'url' => env('APP_URL').'/private-storage',
             'serve' => true,
             'throw' => false,
             'report' => false,

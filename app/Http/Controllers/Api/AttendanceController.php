@@ -9,7 +9,9 @@ use App\Models\Schedule;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AttendanceController extends Controller
 {
@@ -33,7 +35,7 @@ class AttendanceController extends Controller
             'student_id' => ['required', 'integer', 'exists:students,id'],
             'status' => ['required', Rule::in(['present', 'absent', 'sick', 'permit'])],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'attachment' => ['nullable', 'image', 'max:5120'], // maks 5MB
+            'attachment' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $studentId = (int) $validated['student_id'];
@@ -62,7 +64,7 @@ class AttendanceController extends Controller
         // Simpan lampiran bila ada
         $attachmentPath = null;
         if ($request->hasFile('attachment')) {
-            $attachmentPath = $request->file('attachment')->store('attendances', 'public');
+            $attachmentPath = $request->file('attachment')->store('attendances', 'local');
         }
 
         $attendance = Attendance::create([
@@ -81,5 +83,18 @@ class AttendanceController extends Controller
             'Presensi berhasil dikirim.',
             201
         );
+    }
+
+    /** URL singkat ini hanya diterbitkan lewat respons API yang telah diotorisasi. */
+    public function attachment(Attendance $attendance): StreamedResponse
+    {
+        $path = $attendance->attachment;
+        abort_unless($path && preg_match('#^attendances/[a-zA-Z0-9_-]+\.(jpe?g|png|webp)$#i', $path), 404);
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, null, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

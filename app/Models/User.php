@@ -53,6 +53,15 @@ class User extends Authenticatable implements FilamentUser
     /** Cache peran, diisi oleh roleModel(). */
     protected ?Role $resolvedRole = null;
 
+    protected static function booted(): void
+    {
+        static::updated(function (User $user): void {
+            if ($user->wasChanged(['password', 'role'])) {
+                $user->invalidateSessions();
+            }
+        });
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -141,6 +150,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->isTutor() || $this->isSuperAdmin();
     }
 
+    public function canUseApi(): bool
+    {
+        return $this->isSuperAdmin() || $this->isTutor() || $this->isParent();
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Scoping Helpers
@@ -218,17 +232,14 @@ class User extends Authenticatable implements FilamentUser
     /**
      * Paksa keluar dari seluruh perangkat yang masih login.
      *
-     * Seluruh pintu masuk aplikasi memakai autentikasi sesi — panel Filament
-     * maupun aplikasi guru /m — jadi yang harus digugurkan adalah baris sesi
-     * di basis data berikut remember_token yang dipakai cookie "ingat saya".
-     * Token Sanctum tidak pernah diterbitkan aplikasi ini, jadi menghapusnya
-     * saja tidak memutus sesi siapa pun.
+     * Cabut sesi web, cookie ingat-saya, dan token API pada seluruh perangkat.
      */
     public function invalidateSessions(): void
     {
+        $this->tokens()->delete();
         // forceFill: remember_token bukan kolom fillable, dan perubahannya
         // memang tidak perlu masuk Log Aktivitas.
-        $this->forceFill(['remember_token' => Str::random(60)])->save();
+        $this->forceFill(['remember_token' => Str::random(60)])->saveQuietly();
 
         if (config('session.driver') === 'database') {
             DB::table(config('session.table', 'sessions'))

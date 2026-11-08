@@ -4,7 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 class AttendanceResource extends JsonResource
 {
@@ -22,12 +22,13 @@ class AttendanceResource extends JsonResource
             'submitted_by' => $this->submitted_by,
             'status' => $this->status,
             'notes' => $this->notes,
-            // URL publik lampiran (bila ada)
-            'attachment_url' => $this->attachment ? Storage::url($this->attachment) : null,
+            // Tautan privat bertanda tangan, berlaku lima menit.
+            'attachment_url' => $this->attachment ? URL::temporarySignedRoute(
+                'attendance.attachment', now()->addMinutes(5), ['attendance' => $this->id]
+            ) : null,
             'created_at' => $this->created_at?->toIso8601String(),
             'schedule' => new ScheduleResource($this->whenLoaded('schedule')),
             'student' => new StudentResource($this->whenLoaded('student')),
         ];
     }
 }
-

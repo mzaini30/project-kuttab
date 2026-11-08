@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\AuthorizesReportAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AttendanceResource;
 use App\Http\Resources\BillResource;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 class StudentController extends Controller
 {
     use ApiResponse;
+    use AuthorizesReportAccess;
 
     /**
      * Daftar anak (siswa) milik orang tua yang login.
@@ -34,7 +36,7 @@ class StudentController extends Controller
      */
     public function spp(Request $request, Student $student): JsonResponse
     {
-        $this->authorizeAccess($request, $student);
+        $this->authorizeStudentAccess($student->id);
 
         $bills = $student->bills()
             ->with('feeType')
@@ -56,7 +58,7 @@ class StudentController extends Controller
      */
     public function reportCards(Request $request, Student $student): JsonResponse
     {
-        $this->authorizeAccess($request, $student);
+        $this->authorizeStudentAccess($student->id);
 
         $reports = $student->reportCards()
             ->with('grades.subject')
@@ -75,7 +77,7 @@ class StudentController extends Controller
      */
     public function attendances(Request $request, Student $student): JsonResponse
     {
-        $this->authorizeAccess($request, $student);
+        $this->authorizeStudentAccess($student->id);
 
         $attendances = $student->attendances()
             ->with('schedule.subject')
@@ -86,21 +88,5 @@ class StudentController extends Controller
             AttendanceResource::collection($attendances),
             'Riwayat absensi.'
         );
-    }
-
-    /**
-     * Pastikan user berhak mengakses data siswa:
-     * - Orang tua hanya boleh mengakses anaknya.
-     * - Tutor & Super Admin diizinkan.
-     */
-    private function authorizeAccess(Request $request, Student $student): void
-    {
-        $user = $request->user();
-
-        if ($user->isParent()) {
-            $owns = $user->children()->where('students.id', $student->id)->exists();
-            abort_unless($owns, 403, 'Siswa tersebut bukan anak Anda.');
-        }
-        // Tutor & super_admin: diizinkan (data internal lembaga)
     }
 }

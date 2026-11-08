@@ -13,6 +13,10 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('Akun contoh tidak boleh dibuat di produksi.');
+        }
+
         // [nama, email, role, telepon, NIP/NITP]
         $users = [
             ['Super Admin', 'admin@homeschooling.test', 'super_admin', '081200000001', '201001 1 001'],

@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsureApiUser;
+use App\Http\Middleware\EnsureMobileUser;
+use App\Http\Middleware\EnsurePpdbAccess;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -8,6 +12,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -19,8 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Percayai proxy Railway/host agar HTTPS & IP klien terdeteksi benar.
-        $middleware->trustProxies(at: '*');
+        // Proxy terpercaya dibaca dari config/trustedproxy.php saat request.
+        $middleware->append(SecurityHeaders::class);
 
         // Tidak ada route `login` global (login ada di tiap panel Filament).
         // Arahkan tamu pada route web non-API ke halaman login admin agar
@@ -39,13 +44,16 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $middleware->alias([
-            'mobile' => \App\Http\Middleware\EnsureMobileUser::class,
-            'ppdb.access' => \App\Http\Middleware\EnsurePpdbAccess::class,
+            'api.user' => EnsureApiUser::class,
+            'mobile' => EnsureMobileUser::class,
+            'ppdb.access' => EnsurePpdbAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->respond(fn (Response $response) => SecurityHeaders::apply($response, request()));
+
         // Pastikan seluruh error pada route API dikembalikan sebagai JSON standar.
-        $exceptions->render(function (\Throwable $e, Request $request) {
+        $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
             }
@@ -79,7 +87,8 @@ return Application::configure(basePath: dirname(__DIR__))
                     'success' => false,
                     'message' => app()->hasDebugModeEnabled() ? $e->getMessage() : 'Terjadi kesalahan pada server.',
                     'errors' => null,
-                ], $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500),
+                ], $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500,
+                    $e instanceof HttpExceptionInterface ? $e->getHeaders() : []),
             };
         });
     })->create();

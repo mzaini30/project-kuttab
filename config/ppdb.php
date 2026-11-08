@@ -10,7 +10,8 @@ return [
     | arahan bagi calon santri yang belum punya kode akses.
     |
     */
-    'admin_whatsapp' => env('PPDB_ADMIN_WHATSAPP', '6285702155578'),
+    'admin_whatsapp' => env('PPDB_ADMIN_WHATSAPP', '6285111324896'),
+    'admin_whatsapp_display' => env('PPDB_ADMIN_WHATSAPP_DISPLAY', '+62 851-1132-4896'),
 
     /*
     |--------------------------------------------------------------------------
@@ -58,15 +59,16 @@ return [
     'discounts' => [1000000, 500000],
 
     'schedule_title' => 'Alur Penerimaan Santri Baru Tahun Pendidikan 2026-2027',
+    // Diurutkan menurut tanggal agar mudah dibaca sebagai linimasa.
     'schedule' => [
         ['activity' => 'Pembukaan PSB', 'date' => '23 November 2026'],
-        ['activity' => 'Stadium General', 'date' => '21 Maret 2027'],
-        ['activity' => 'Penutupan PSB', 'date' => '18 Juni 2027'],
         ['activity' => 'Tes Identifikasi, Wawancara, MOU, TaTib 1', 'date' => '30 Januari 2027'],
+        ['activity' => 'Stadium General', 'date' => '21 Maret 2027'],
         ['activity' => 'Tes Identifikasi, Wawancara, MOU, TaTib 2', 'date' => '24 April 2027'],
         ['activity' => 'Tes Identifikasi, Wawancara, MOU, TaTib 3', 'date' => '12 Juni 2027'],
+        ['activity' => 'Penutupan PSB', 'date' => '18 Juni 2027'],
     ],
-    'contact' => 'Kuttab Baitul Izzah Official — 0851 1132 4896',
+    'contact' => 'Kuttab Baitul Izzah Official — +62 851-1132-4896',
 
     'income_options' => [
         '< 1.000.000' => '< Rp 1.000.000',

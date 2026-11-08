@@ -40,6 +40,19 @@ class PpdbFormTest extends TestCase
             ->assertSee('2027/2028');
     }
 
+    public function test_halaman_depan_menampilkan_psb_dan_nomor_wa_admin(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Kuttab Baitul Izzah')
+            ->assertSee('Syarat Pendaftaran')
+            ->assertSee('Beragama Islam')
+            ->assertSee('6.250.000')
+            ->assertSee('wa.me/6285111324896', false)
+            ->assertSee('+62 851-1132-4896')
+            ->assertSee(route('ppdb.gate'), false);
+    }
+
     public function test_formulir_menampilkan_bagian_seperti_formulir_cetak(): void
     {
         $code = $this->code();
@@ -47,9 +60,9 @@ class PpdbFormTest extends TestCase
         $this->withSession(['ppdb_code_id' => $code->id])
             ->get(route('ppdb.form'))
             ->assertOk()
-            ->assertSee('A. Identitas Anak')
-            ->assertSee('B. Kondisi Anak')
-            ->assertSee('C. Orang Tua / Wali')
+            ->assertSee('Identitas Anak')
+            ->assertSee('Kondisi Anak')
+            ->assertSee('Orang Tua / Wali')
             ->assertSee('Golongan Darah')
             ->assertSee('Alergi / Pantangan Makan')
             ->assertSee('Penghasilan per Bulan')

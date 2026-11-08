@@ -34,7 +34,10 @@ Route::get('/', function () {
         'subjects' => Subject::count(),
     ];
 
-    return view('welcome', compact('stats'));
+    return view('welcome', [
+        'stats' => $stats,
+        'psb' => config('ppdb'),
+    ]);
 });
 
 // Panduan penggunaan aplikasi (PDF). Publik — dokumen manual untuk semua peran.

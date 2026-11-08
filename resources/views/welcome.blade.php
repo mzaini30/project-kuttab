@@ -1,407 +1,448 @@
+@php
+    $rupiah = fn ($n) => number_format($n, 0, ',', '.');
+    $waveTotals = collect($psb['waves'])->keys()->map(fn ($i) => collect($psb['fees'])->sum(fn ($f) => $f['amounts'][$i]))->all();
+    $waLink = 'https://wa.me/'.$psb['admin_whatsapp'].'?text='.rawurlencode('Assalamu\'alaikum, saya ingin bertanya tentang pendaftaran santri baru Kuttab Baitul Izzah.');
+    $icon = fn (string $d, int $size = 20, float $stroke = 2) => '<svg width="'.$size.'" height="'.$size.'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'.$stroke.'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'.$d.'"/></svg>';
+    $arrow = 'M5 12h14M13 5l7 7-7 7';
+    $waIcon = 'M7.9 20A9 9 0 1 0 4 16.1L2 22z';
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Homeschooling — Sistem Belajar Terpadu</title>
-    <meta name="description" content="Sistem informasi homeschooling terpadu: jadwal belajar, materi, absensi, pembayaran SPP, rapot digital, dan sarana prasarana dalam satu tempat.">
-    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
-    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
-    <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
+    <title>Kuttab Baitul Izzah — Penerimaan Santri Baru {{ $psb['academic_year'] }}</title>
+    <meta name="description" content="Kuttab Baitul Izzah Samarinda membuka Penerimaan Santri Baru Tahun Pelajaran {{ $psb['academic_year'] }} untuk anak usia 5–7 tahun. Lihat syarat, biaya, dan jadwal pendaftaran.">
+    @include('partials.brand-head')
     <style>
-        :root {
-            --primary: #0d9488;
-            --primary-dark: #0f766e;
-            --primary-light: #ccfbf1;
-            --accent: #d97706;
-            --accent-light: #fef3c7;
-            /* Teks di atas --accent-light: #d97706 sendiri cuma 2.86:1, gagal AA
-               untuk teks kecil, jadi dipisah jadi token sendiri. */
-            --accent-ink: #92400e;
-            --grade: #16a34a;
-            --surface: #f0fdfa;
-            --card: #ffffff;
-            --ink: #134e4a;
-            --ink-muted: #4d6a66;
-            /* Teks teal di atas --primary-light: nilainya sendiri beda dari
-               --primary-dark supaya kontrasnya tetap aman saat --primary-light
-               berubah gelap di dark mode. */
-            --primary-ink: #0f766e;
-            --border: #cdeae6;
-            --shadow: 0 18px 40px -18px rgba(13, 148, 136, .35);
-            --radius: 24px;
-        }
-
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --surface: #06201d;
-                --card: #0c2b28;
-                --ink: #e6fffb;
-                --ink-muted: #8fb3ad;
-                --border: #14403a;
-                --primary-light: #103b36;
-                --accent-light: #3a2a06;
-                --accent-ink: #fcd34d;
-                --primary-ink: #2dd4bf;
-                --shadow: 0 18px 40px -18px rgba(0, 0, 0, .6);
-            }
-        }
-
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        html { scroll-behavior: smooth; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background: var(--surface);
-            color: var(--ink);
-            line-height: 1.6;
-            -webkit-font-smoothing: antialiased;
-            overflow-x: hidden;
-        }
-        a { text-decoration: none; color: inherit; }
-        .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-
-        a:focus-visible, button:focus-visible {
-            outline: 2px solid var(--primary);
-            outline-offset: 3px;
-            border-radius: 4px;
-        }
-
-        .skip-link {
-            position: absolute; top: -100%; left: 16px; z-index: 100;
-            background: var(--card); color: var(--ink); font-weight: 600;
-            padding: 12px 18px; border-radius: 10px; box-shadow: var(--shadow);
-        }
-        .skip-link:focus-visible { top: 12px; }
-
-        @media (prefers-reduced-motion: reduce) {
-            html { scroll-behavior: auto; }
-            *, *::before, *::after {
-                animation-duration: .001ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: .001ms !important;
-            }
-            .btn-primary:hover, .btn-ghost:hover, .btn-light:hover, .feature:hover {
-                transform: none;
-            }
-        }
-
-        /* Buttons */
-        .btn {
-            display: inline-flex; align-items: center; gap: 8px;
-            font-weight: 600; font-size: 15px;
-            padding: 14px 24px; border-radius: 999px;
-            border: 1px solid transparent; cursor: pointer;
-            transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
-            min-height: 48px;
-        }
-        .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 10px 24px -10px rgba(13,148,136,.7); }
-        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-2px); }
-        .btn-ghost { background: transparent; color: var(--ink); border-color: var(--border); }
-        .btn-ghost:hover { background: var(--primary-light); transform: translateY(-2px); }
-        .btn-light { background: #fff; color: var(--primary-dark); }
-        .btn-light:hover { transform: translateY(-2px); }
-
-        /* Nav */
-        header.nav {
-            position: sticky; top: 0; z-index: 50;
-            background: color-mix(in srgb, var(--surface) 82%, transparent);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--border);
-        }
-        .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 72px; }
-        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
-        .brand .logo {
-            width: 40px; height: 40px; border-radius: 12px; overflow: hidden;
-            display: grid; place-items: center; box-shadow: 0 8px 18px -8px rgba(13,148,136,.8);
-        }
-        /* contain + padding agar seluruh wordmark terlihat, tidak terpotong. */
-        .brand .logo img { width: 100%; height: 100%; object-fit: contain; padding: 3px; display: block; }
-        .nav-links { display: flex; align-items: center; gap: 28px; }
-        .nav-links a.link { font-weight: 500; color: var(--ink-muted); }
-        .nav-links a.link:hover { color: var(--primary); }
+        .nav-links { display: flex; align-items: center; gap: 6px; }
+        .nav-links a.link { padding: 10px 12px; border-radius: 10px; font-weight: 700; font-size: 15px; color: var(--ink-muted); text-decoration: none; transition: color .18s, background-color .18s; }
+        .nav-links a.link:hover { color: var(--primary-ink); background: var(--primary-soft); }
+        .nav-cta { display: flex; gap: 8px; }
 
         /* Hero */
-        .hero { position: relative; padding: 72px 0 40px; }
-        .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
-        .pill {
-            display: inline-flex; align-items: center; gap: 8px;
-            background: var(--primary-light); color: var(--primary-ink);
-            font-weight: 600; font-size: 13px; padding: 8px 14px; border-radius: 999px; margin-bottom: 22px;
+        .hero { position: relative; isolation: isolate; padding: 56px 0 72px; overflow: hidden; }
+        .hero::before {
+            content: ""; position: absolute; inset: 0; z-index: -1;
+            background:
+                radial-gradient(600px 320px at 85% 10%, color-mix(in srgb, var(--gold-400) 28%, transparent), transparent 70%),
+                radial-gradient(700px 420px at 0% 100%, color-mix(in srgb, var(--green-600) 16%, transparent), transparent 70%);
         }
-        .hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.1; letter-spacing: -.02em; font-weight: 800; }
-        .hero h1 .hl { color: var(--primary); }
-        .hero p.lead { margin-top: 20px; font-size: 18px; color: var(--ink-muted); max-width: 520px; }
-        .hero-cta { margin-top: 32px; display: flex; gap: 14px; flex-wrap: wrap; }
+        .hero-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+        .hero h1 { font-size: clamp(36px, 5.4vw, 60px); font-weight: 800; margin: 18px 0 18px; }
+        .hero h1 .hl { color: var(--primary-ink); position: relative; white-space: nowrap; }
+        .hero h1 .hl::after { content: ""; position: absolute; left: 0; right: 0; bottom: .08em; height: .22em; background: var(--gold-400); opacity: .55; z-index: -1; border-radius: 4px; }
+        .hero .lead { font-size: 18px; color: var(--ink-muted); max-width: 540px; }
+        .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+        .hero-meta { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 26px; color: var(--ink-muted); font-size: 14px; font-weight: 700; }
+        .hero-meta span { display: inline-flex; align-items: center; gap: 8px; }
+        .hero-meta svg { color: var(--primary-ink); }
 
-        /* Hero visual card */
-        .mock {
-            background: var(--card); border-radius: var(--radius); padding: 22px;
-            box-shadow: var(--shadow); border: 1px solid var(--border); position: relative;
+        .psb-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+            box-shadow: var(--shadow); padding: 26px; position: relative;
         }
-        .mock-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-        .mock-title { font-weight: 700; font-size: 15px; }
-        .mock-row {
-            display: flex; align-items: center; gap: 12px; padding: 14px;
-            border-radius: 16px; background: var(--surface); margin-bottom: 10px; border: 1px solid var(--border);
+        .psb-card .head { display: flex; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 1px dashed var(--border); }
+        .psb-card .head img { width: 72px; height: auto; background: #fff; border-radius: 12px; padding: 6px; border: 1px solid var(--border); }
+        .psb-card .head strong { font-family: var(--font-head); font-size: 20px; display: block; line-height: 1.15; }
+        .psb-card .head small { color: var(--ink-muted); font-weight: 700; }
+        .wave-list { display: grid; gap: 12px; margin: 18px 0; }
+        .wave { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); }
+        .wave .w-name { font-weight: 800; }
+        .wave .w-sub { font-size: 13px; color: var(--ink-muted); font-weight: 600; }
+        .wave .w-price { font-family: var(--font-head); font-size: 22px; font-weight: 800; color: var(--primary-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .wave.best { background: var(--accent-soft); border-color: color-mix(in srgb, var(--gold-500) 45%, var(--border)); }
+        .badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--gold-400); color: var(--green-900); margin-left: 6px; vertical-align: middle; }
+        .psb-card .note { font-size: 13px; color: var(--ink-muted); margin-bottom: 16px; }
+
+        /* Statistik */
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 52px; }
+        .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; text-align: center; }
+        .stat .num { font-family: var(--font-head); font-size: 32px; font-weight: 800; color: var(--primary-ink); line-height: 1.1; }
+        .stat .lbl { font-size: 13px; color: var(--ink-muted); font-weight: 700; margin-top: 4px; }
+
+        /* Seksi */
+        section.block { padding: 80px 0; scroll-margin-top: 72px; }
+        section.alt { background: var(--surface-alt); border-block: 1px solid var(--border); }
+        .sec-head { max-width: 660px; margin: 0 auto 44px; text-align: center; }
+        .sec-head h2 { font-size: clamp(28px, 4vw, 40px); font-weight: 800; margin-top: 8px; }
+        .sec-head p { color: var(--ink-muted); font-size: 17px; margin-top: 10px; }
+
+        /* Syarat */
+        .req-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        .req { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+        .req .n { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-ink); font-family: var(--font-head); font-weight: 800; }
+        .req p { font-weight: 700; font-size: 15px; line-height: 1.45; }
+
+        /* Alur */
+        .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: step; }
+        .step { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+        .step .ic { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--primary); color: #fff; margin-bottom: 14px; }
+        .step .k { font-size: 12px; font-weight: 800; color: var(--accent-ink); letter-spacing: .06em; text-transform: uppercase; }
+        .step h3 { font-size: 19px; margin: 4px 0 6px; }
+        .step p { color: var(--ink-muted); font-size: 14px; }
+
+        /* Biaya */
+        .fee-wrap { display: grid; grid-template-columns: 1.4fr .8fr; gap: 20px; align-items: start; }
+        .fee-aside { background: var(--green-800); color: #f0fdf4; border-radius: var(--radius-lg); padding: 26px; }
+        .fee-aside h3 { font-size: 22px; color: #fff; }
+        .fee-aside ul { list-style: none; display: grid; gap: 12px; margin: 16px 0 22px; }
+        .fee-aside li { display: flex; gap: 10px; font-size: 15px; }
+        .fee-aside li svg { color: var(--gold-400); flex-shrink: 0; margin-top: 3px; }
+
+        /* Jadwal */
+        .timeline { list-style: none; max-width: 760px; margin: 0 auto; position: relative; }
+        .timeline::before { content: ""; position: absolute; left: 19px; top: 8px; bottom: 8px; width: 2px; background: var(--border); }
+        .timeline li { position: relative; display: grid; grid-template-columns: 40px 1fr auto; gap: 14px; align-items: center; padding: 10px 0; }
+        .timeline .dot { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--primary); color: var(--primary-ink); font-family: var(--font-head); font-weight: 800; z-index: 1; }
+        .timeline li.key .dot { background: var(--primary); color: #fff; }
+        .timeline .act { font-weight: 800; }
+        .timeline .date { font-weight: 700; color: var(--ink-muted); font-size: 14px; white-space: nowrap; background: var(--surface); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+
+        /* Kampus */
+        .campus-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .campus { display: flex; gap: 16px; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+        .campus .ic { width: 48px; height: 48px; flex-shrink: 0; border-radius: 14px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); }
+        .campus h3 { font-size: 19px; }
+        .campus p { color: var(--ink-muted); font-size: 15px; margin: 4px 0 10px; }
+        .text-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--primary-ink); text-decoration: none; padding: 6px 0; }
+        .text-link:hover { text-decoration: underline; }
+
+        /* Portal */
+        .portal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .portal { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; text-decoration: none; transition: border-color .18s, transform .18s var(--ease), box-shadow .18s; }
+        .portal:hover { border-color: var(--primary); box-shadow: var(--shadow-sm); transform: translateY(-2px); }
+        .portal .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-ink); flex-shrink: 0; }
+        .portal strong { display: block; font-size: 16px; }
+        .portal small { color: var(--ink-muted); font-weight: 600; }
+        .portal .go { margin-left: auto; color: var(--ink-muted); }
+
+        /* CTA */
+        .cta-band { position: relative; overflow: hidden; border-radius: var(--radius-lg); padding: 52px 32px; text-align: center; color: #fff; background: linear-gradient(135deg, var(--green-700), var(--green-900)); box-shadow: var(--shadow); }
+        .cta-band::after { content: ""; position: absolute; width: 340px; height: 340px; right: -110px; top: -140px; border-radius: 50%; background: var(--gold-400); opacity: .18; }
+        .cta-band h2 { font-size: clamp(28px, 4vw, 40px); color: #fff; }
+        .cta-band p { font-size: 18px; margin: 10px auto 0; max-width: 560px; color: #ecfdf3; }
+        .cta-band .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 26px; position: relative; z-index: 1; }
+
+        footer.ft { padding: 40px 0 48px; border-top: 1px solid var(--border); color: var(--ink-muted); font-size: 14px; }
+        .ft-inner { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+        .ft a { font-weight: 700; color: var(--primary-ink); text-decoration: none; }
+
+        @media (max-width: 1000px) {
+            .req-grid, .steps { grid-template-columns: repeat(2, 1fr); }
+            .fee-wrap { grid-template-columns: 1fr; }
+            .nav-links a.link { display: none; }
         }
-        .mock-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--primary-light); display: grid; place-items: center; color: var(--primary); flex-shrink: 0; }
-        .mock-row .t { font-weight: 600; font-size: 14px; }
-        .mock-row .s { font-size: 12px; color: var(--ink-muted); }
-        .tag { margin-left: auto; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
-        .tag-green { background: #dcfce7; color: #15803d; }
-        .tag-amber { background: var(--accent-light); color: var(--accent-ink); }
-        .blob { position: absolute; border-radius: 50%; filter: blur(50px); opacity: .5; z-index: -1; }
-        .blob-1 { width: 320px; height: 320px; background: #5eead4; top: -60px; right: -80px; }
-
-        /* Stats */
-        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 56px; }
-        .stat { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 22px; text-align: center; }
-        .stat .num { font-size: 32px; font-weight: 800; color: var(--primary); }
-        .stat .lbl { font-size: 13px; color: var(--ink-muted); margin-top: 4px; }
-
-        /* Sections */
-        section.block { padding: 80px 0; }
-        .sec-head { text-align: center; max-width: 640px; margin: 0 auto 48px; }
-        .sec-head .eyebrow { color: var(--accent-ink); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
-        .sec-head h2 { font-size: clamp(26px, 4vw, 38px); font-weight: 800; margin-top: 10px; letter-spacing: -.01em; }
-        .sec-head p { color: var(--ink-muted); margin-top: 12px; font-size: 17px; }
-
-        .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-        .feature { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; transition: transform .2s ease, box-shadow .2s ease; }
-        .feature:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
-        .feature .fic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 16px; }
-        .feature h3 { font-size: 18px; font-weight: 700; }
-        .feature p { color: var(--ink-muted); font-size: 15px; margin-top: 8px; }
-
-        .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-        .role { border-radius: var(--radius); padding: 28px; border: 1px solid var(--border); background: var(--card); }
-        .role .ravatar { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: #fff; margin-bottom: 14px; }
-        .role h3 { font-size: 18px; font-weight: 700; }
-        .role ul { list-style: none; margin-top: 14px; display: grid; gap: 10px; }
-        .role li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-muted); }
-        .role li svg { flex-shrink: 0; margin-top: 3px; color: var(--grade); }
-        .role-link {
-            display: inline-flex; align-items: center; gap: 6px;
-            margin-top: 18px; padding: 8px 0; font-weight: 600; font-size: 14px; color: var(--primary-ink);
-        }
-        .role-link:hover { text-decoration: underline; }
-
-        /* CTA band */
-        .cta-band { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); border-radius: 32px; padding: 56px 40px; text-align: center; color: #fff; box-shadow: var(--shadow); }
-        .cta-band h2 { font-size: clamp(26px, 4vw, 36px); font-weight: 800; }
-        /* Putih di atas gradasi --primary hanya ~3.7:1 di titik paling terang —
-           cukup untuk teks besar (>=18.66px bold) tapi tidak untuk teks normal,
-           jadi ukuran & bobotnya dinaikkan alih-alih diredupkan opacity. */
-        .cta-band p { margin-top: 12px; font-size: 19px; font-weight: 600; }
-        .cta-band .btn-wrap { margin-top: 28px; }
-
-        /* Footer */
-        footer.ft { padding: 48px 0; border-top: 1px solid var(--border); color: var(--ink-muted); font-size: 14px; }
-        .ft-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
-
         @media (max-width: 860px) {
-            .hero-grid { grid-template-columns: 1fr; gap: 36px; }
-            .hero { padding: 48px 0 24px; }
-            .stats { grid-template-columns: repeat(2, 1fr); }
-            .features, .roles { grid-template-columns: 1fr; }
-            .nav-links .link { display: none; }
+            .hero { padding: 36px 0 56px; }
+            .hero-grid { grid-template-columns: 1fr; gap: 32px; }
+            .stats { grid-template-columns: repeat(2, 1fr); margin-top: 36px; }
+            .portal-grid, .campus-grid { grid-template-columns: 1fr; }
             section.block { padding: 56px 0; }
+        }
+        @media (max-width: 560px) {
+            .req-grid, .steps { grid-template-columns: 1fr; }
+            .nav-cta .btn-outline { display: none; }
+            .brand-text small { display: none; }
+            .hero-cta .btn { width: 100%; }
+            .timeline li { grid-template-columns: 40px 1fr; }
+            .wave { flex-direction: column; align-items: flex-start; gap: 6px; }
+            .badge { margin: 4px 0 0; }
+            .timeline .date { grid-column: 2; justify-self: start; padding: 4px 10px; font-size: 13px; }
+            .cta-band { padding: 40px 20px; }
+            .cta-band .btn { width: 100%; }
         }
     </style>
 </head>
 <body>
     <a href="#konten" class="skip-link">Langsung ke konten</a>
 
-    <!-- NAV -->
-    <header class="nav">
-        <div class="wrap nav-inner">
-            <a href="/" class="brand">
-                <span class="logo">
-                    {{-- Halaman ini bertema gelap; logo berbingkai abu tetap terbaca. --}}
-                    <img src="{{ asset('favicon-dark.png') }}" alt="Logo Kuttab Baitul Izzah">
-                </span>
-                Homeschooling
+    <header class="site-nav">
+        <div class="container inner">
+            <a href="/" class="brand" aria-label="Kuttab Baitul Izzah — beranda">
+                <span class="brand-mark"><img src="{{ asset('logo.png') }}" alt="" width="38" height="38"></span>
+                <span class="brand-text"><strong>Kuttab Baitul Izzah</strong><small>Samarinda · Kalimantan Timur</small></span>
             </a>
-            <nav class="nav-links">
-                <a href="#fitur" class="link">Fitur</a>
-                <a href="#peran" class="link">Peran</a>
-                <a href="#mulai" class="link">Mulai</a>
-                <a href="{{ url('/admin') }}" class="btn btn-primary">
-                    Masuk
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                </a>
+            <nav class="nav-links" aria-label="Navigasi utama">
+                <a href="#syarat" class="link">Syarat</a>
+                <a href="#biaya" class="link">Biaya</a>
+                <a href="#jadwal" class="link">Jadwal</a>
+                <a href="#kampus" class="link">Kampus</a>
+                <span class="nav-cta">
+                    <a href="#masuk" class="btn btn-outline">Masuk</a>
+                    <a href="{{ route('ppdb.gate') }}" class="btn btn-primary">Daftar</a>
+                </span>
             </nav>
         </div>
     </header>
 
     <main id="konten">
-    <!-- HERO -->
-    <section class="hero">
-        <div class="blob blob-1"></div>
-        <div class="wrap hero-grid">
-            <div>
-                <span class="pill">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4-6.3-4.6L5.7 21.4 8 14 2 9.4h7.6z"/></svg>
-                    Sistem Homeschooling Terpadu
-                </span>
-                <h1>Pantau belajar<br>si kecil, <span class="hl">satu aplikasi</span>.</h1>
-                <p class="lead">Kelola jadwal, materi, absensi harian, pembayaran SPP, hingga rapot digital untuk seluruh rumah belajar — rapi, mudah, dan transparan untuk orang tua.</p>
-                <div class="hero-cta">
-                    <a href="{{ url('/admin') }}" class="btn btn-primary">
-                        Buka Dashboard
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                    </a>
-                    <a href="#fitur" class="btn btn-ghost">Lihat Fitur</a>
-                </div>
-            </div>
-
-            <!-- Visual mockup -->
-            <div class="mock">
-                <div class="mock-head">
-                    <span class="mock-title">Jadwal Hari Ini</span>
-                    <span class="tag tag-green">2 kegiatan</span>
-                </div>
-                <div class="mock-row">
-                    <span class="mock-ic">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v16H4zM16 3v4M8 3v4M4 11h16"/></svg>
-                    </span>
-                    <div>
-                        <div class="t">Matematika — Perkalian</div>
-                        <div class="s">Ustadz Budi · 09.00</div>
-                    </div>
-                    <span class="tag tag-green">Tatap Muka</span>
-                </div>
-                <div class="mock-row">
-                    <span class="mock-ic">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20v14H2zM8 21h8M12 17v4"/></svg>
-                    </span>
-                    <div>
-                        <div class="t">IPA — Fotosintesis</div>
-                        <div class="s">Ustadzah Sari · 13.00</div>
-                    </div>
-                    <span class="tag tag-amber">Online</span>
-                </div>
-                <div class="mock-row" style="margin-bottom:0;">
-                    <span class="mock-ic" style="background:var(--accent-light);color:var(--accent);">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                    </span>
-                    <div>
-                        <div class="t">SPP Maret</div>
-                        <div class="s">Rp150.000</div>
-                    </div>
-                    <span class="tag tag-amber">Belum Bayar</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- STATS -->
-        <div class="wrap">
-            <div class="stats">
-                <div class="stat"><div class="num">{{ $stats['campuses'] }}</div><div class="lbl">Rumah Belajar</div></div>
-                <div class="stat"><div class="num">{{ $stats['students'] }}</div><div class="lbl">Siswa / Santri</div></div>
-                <div class="stat"><div class="num">{{ $stats['tutors'] }}</div><div class="lbl">Tutor</div></div>
-                <div class="stat"><div class="num">{{ $stats['subjects'] }}</div><div class="lbl">Mata Pelajaran</div></div>
-            </div>
-        </div>
-    </section>
-
-    <!-- FEATURES -->
-    <section class="block" id="fitur">
-        <div class="wrap">
-            <div class="sec-head">
-                <span class="eyebrow">Fitur Lengkap</span>
-                <h2>Semua kebutuhan homeschooling dalam satu sistem</h2>
-                <p>Dari perencanaan belajar hingga administrasi keuangan, semuanya terintegrasi dan mudah diakses.</p>
-            </div>
-            <div class="features">
-                @php
-                    $features = [
-                        ['Jadwal Belajar', 'Atur jadwal online maupun tatap muka per mata pelajaran, tutor, dan kampus.', 'M4 5h16v16H4zM16 3v4M8 3v4M4 11h16', 'var(--primary-light)', 'var(--primary)'],
-                        ['Materi Belajar', 'Bagikan materi berupa file, video, teks, atau tautan kepada siswa.', 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5', 'var(--primary-light)', 'var(--primary)'],
-                        ['Absensi & Logbook', 'Presensi kehadiran harian beserta catatan dan foto portofolio belajar.', 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11', 'var(--primary-light)', 'var(--primary)'],
-                        ['Pembayaran SPP', 'Kelola tagihan SPP bulanan, status lunas/belum, dan riwayat pembayaran.', 'M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', 'var(--accent-light)', 'var(--accent)'],
-                        ['Rapot Digital', 'Nilai per mata pelajaran, rata-rata, dan catatan wali kelas per semester.', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h4', 'var(--accent-light)', 'var(--accent)'],
-                        ['Sarana & Prasarana', 'Inventaris fasilitas tiap rumah belajar lengkap dengan kondisi barang.', 'M14 7l-1.5-1.5a2 2 0 0 0-3 0L3 12l4 4 6-6M14 7l4 4', 'var(--primary-light)', 'var(--primary)'],
-                    ];
-                @endphp
-                @foreach ($features as $f)
-                    <div class="feature">
-                        <div class="fic" style="background: {{ $f[3] }}; color: {{ $f[4] }};">
-                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $f[2] }}"/></svg>
-                        </div>
-                        <h3>{{ $f[0] }}</h3>
-                        <p>{{ $f[1] }}</p>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    </section>
-
-    <!-- ROLES -->
-    <section class="block" id="peran" style="background: color-mix(in srgb, var(--primary-light) 45%, var(--surface));">
-        <div class="wrap">
-            <div class="sec-head">
-                <span class="eyebrow">Untuk Semua Peran</span>
-                <h2>Dirancang untuk Admin, Tutor, dan Orang Tua</h2>
-            </div>
-            <div class="roles">
-                @php
-                    $check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
-                    $roles = [
-                        ['Super Admin', 'var(--primary)', 'M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM3 21a9 9 0 0 1 18 0', ['Kelola pengguna, siswa & kampus', 'Pantau SPP, rapot & sarpras', 'Dashboard lengkap & rapi'], '/admin'],
-                        ['Tutor', 'var(--accent)', 'M2 3h20v14H2zM8 21h8M12 17v4', ['Buat jadwal & materi belajar', 'Isi presensi & nilai rapot', 'Pantau perkembangan siswa'], '/guru'],
-                        ['Orang Tua', 'var(--grade)', 'M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M9 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', ['Lihat jadwal & absensi anak', 'Cek tagihan SPP & rapot', 'Aplikasi mobile khusus'], '/ortu'],
-                    ];
-                @endphp
-                @foreach ($roles as $r)
-                    <div class="role">
-                        <div class="ravatar" style="background: {{ $r[1] }};">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $r[2] }}"/></svg>
-                        </div>
-                        <h3>{{ $r[0] }}</h3>
-                        <ul>
-                            @foreach ($r[3] as $item)
-                                <li>{!! $check !!} {{ $item }}</li>
-                            @endforeach
-                        </ul>
-                        <a href="{{ url($r[4]) }}" class="role-link">
-                            Masuk sebagai {{ $r[0] }}
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        <section class="hero">
+            <div class="container hero-grid">
+                <div>
+                    <span class="pill"><span class="dot"></span>PSB Tahun Pelajaran {{ $psb['academic_year'] }} dibuka</span>
+                    <h1>Tumbuhkan iman dan adab <span class="hl">sejak dini</span>.</h1>
+                    <p class="lead">
+                        Kuttab Baitul Izzah menerima santri baru usia 5–7 tahun di dua kampus di Samarinda.
+                        Daftar secara online, lalu ikuti tes identifikasi dan wawancara sesuai jadwal.
+                    </p>
+                    <div class="hero-cta">
+                        <a href="{{ route('ppdb.gate') }}" class="btn btn-gold">
+                            Daftar Sekarang {!! $icon($arrow, 18, 2.4) !!}
+                        </a>
+                        <a href="{{ $waLink }}" class="btn btn-outline" target="_blank" rel="noopener">
+                            {!! $icon($waIcon, 18) !!} Tanya via WhatsApp
                         </a>
                     </div>
-                @endforeach
-            </div>
-        </div>
-    </section>
+                    <div class="hero-meta">
+                        <span>{!! $icon('M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', 18) !!} 2 kampus di Samarinda</span>
+                        <span>{!! $icon('M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 18) !!} Ditutup {{ collect($psb['schedule'])->last()['date'] }}</span>
+                    </div>
+                </div>
 
-    <!-- CTA -->
-    <section class="block" id="mulai">
-        <div class="wrap">
-            <div class="cta-band">
-                <h2>Siap mengelola homeschooling lebih rapi?</h2>
-                <p>Masuk ke dashboard admin dan mulai kelola data belajar hari ini.</p>
-                <div class="btn-wrap">
-                    <a href="{{ url('/admin') }}" class="btn btn-light">
-                        Masuk Dashboard
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-                    </a>
+                <aside class="psb-card" aria-label="Ringkasan biaya pendaftaran">
+                    <div class="head">
+                        <img src="{{ asset('logo.png') }}" alt="Logo Kuttab Baitul Izzah" width="64" height="48">
+                        <div>
+                            <strong>Penerimaan Santri Baru</strong>
+                            <small>Tahun Pelajaran {{ $psb['academic_year'] }}</small>
+                        </div>
+                    </div>
+                    <div class="wave-list">
+                        @foreach ($psb['waves'] as $i => $wave)
+                            <div class="wave {{ $i === 0 ? 'best' : '' }}">
+                                <div>
+                                    <div class="w-name">{{ $wave }} @if ($i === 0)<span class="badge">Hemat {{ $rupiah($psb['discounts'][0]) }}</span>@endif</div>
+                                    <div class="w-sub">Total bayar setelah potongan</div>
+                                </div>
+                                <div class="w-price">Rp {{ $rupiah($waveTotals[$i] - ($psb['discounts'][$i] ?? 0)) }}</div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <p class="note">Uang pendaftaran Rp 100.000. Infaq sarana &amp; prasarana boleh dicicil.</p>
+                    <a href="#biaya" class="btn btn-primary btn-block">Lihat rincian biaya</a>
+                </aside>
+            </div>
+
+            <div class="container">
+                <div class="stats">
+                    <div class="stat"><div class="num">{{ $stats['campuses'] }}</div><div class="lbl">Kampus</div></div>
+                    <div class="stat"><div class="num">{{ $stats['students'] }}</div><div class="lbl">Santri</div></div>
+                    <div class="stat"><div class="num">{{ $stats['tutors'] }}</div><div class="lbl">Pengajar</div></div>
+                    <div class="stat"><div class="num">{{ $stats['subjects'] }}</div><div class="lbl">Mata Pelajaran</div></div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
+
+        <section class="block alt" id="syarat">
+            <div class="container">
+                <div class="sec-head">
+                    <span class="eyebrow">Persyaratan</span>
+                    <h2>Syarat Pendaftaran</h2>
+                    <p>Siapkan berkas berikut sebelum mendaftar. Berkas fisik diserahkan saat tes identifikasi.</p>
+                </div>
+                <div class="req-grid">
+                    @foreach ($psb['requirements'] as $i => $req)
+                        <div class="req"><span class="n">{{ $i + 1 }}</span><p>{{ $req }}</p></div>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+
+        <section class="block" id="alur">
+            <div class="container">
+                <div class="sec-head">
+                    <span class="eyebrow">Alur Pendaftaran</span>
+                    <h2>Empat langkah mudah</h2>
+                </div>
+                <div class="steps">
+                    @php
+                        $steps = [
+                            ['Hubungi admin', 'Tanyakan info pendaftaran via WhatsApp dan bayar uang pendaftaran Rp 100.000.', $waIcon],
+                            ['Terima kode akses', 'Admin mengirim kode akses formulir setelah pembayaran dikonfirmasi.', 'M15 7a2 2 0 0 1 2 2M21 9a6 6 0 0 1-7.7 5.7L11 17H9v2H7v2H3v-3.6l6.3-6.3A6 6 0 1 1 21 9z'],
+                            ['Isi formulir online', 'Lengkapi identitas anak, kondisi anak, serta data orang tua/wali.', 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 14l2 2 4-4'],
+                            ['Tes & wawancara', 'Ikuti tes identifikasi, wawancara, MOU, dan tata tertib sesuai jadwal.', 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'],
+                        ];
+                    @endphp
+                    @foreach ($steps as $i => [$title, $desc, $path])
+                        <div class="step">
+                            <div class="ic">{!! $icon($path, 22) !!}</div>
+                            <div class="k">Langkah {{ $i + 1 }}</div>
+                            <h3>{{ $title }}</h3>
+                            <p>{{ $desc }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+
+        <section class="block alt" id="biaya">
+            <div class="container">
+                <div class="sec-head">
+                    <span class="eyebrow">Pembiayaan</span>
+                    <h2>Pembiayaan Siswa Baru</h2>
+                    <p>Daftar lebih awal di Gelombang 1 untuk potongan lebih besar.</p>
+                </div>
+                <div class="fee-wrap">
+                    <div class="table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Jenis Pembiayaan</th>
+                                    @foreach ($psb['waves'] as $wave)
+                                        <th scope="col" class="num">{{ $wave }}</th>
+                                    @endforeach
+                                    <th scope="col">Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($psb['fees'] as $fee)
+                                    <tr>
+                                        <td>{{ $fee['item'] }}</td>
+                                        @foreach ($fee['amounts'] as $amount)
+                                            <td class="num">{{ $rupiah($amount) }}</td>
+                                        @endforeach
+                                        <td>{{ $fee['note'] }}</td>
+                                    </tr>
+                                @endforeach
+                                <tr class="strong">
+                                    <td>Jumlah</td>
+                                    @foreach ($waveTotals as $total)
+                                        <td class="num">{{ $rupiah($total) }}</td>
+                                    @endforeach
+                                    <td>{{ $psb['fee_total_note'] }}</td>
+                                </tr>
+                                <tr>
+                                    <td>Potongan</td>
+                                    @foreach ($psb['discounts'] as $discount)
+                                        <td class="num">− {{ $rupiah($discount) }}</td>
+                                    @endforeach
+                                    <td></td>
+                                </tr>
+                                <tr class="strong total">
+                                    <td>Total Bayar</td>
+                                    @foreach ($waveTotals as $i => $total)
+                                        <td class="num">{{ $rupiah($total - ($psb['discounts'][$i] ?? 0)) }}</td>
+                                    @endforeach
+                                    <td></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="fee-aside">
+                        <h3>Yang perlu diketahui</h3>
+                        <ul>
+                            <li>{!! $icon('M20 6L9 17l-5-5', 18, 3) !!} Uang pendaftaran Rp 100.000 dibayar sebelum mengisi formulir.</li>
+                            <li>{!! $icon('M20 6L9 17l-5-5', 18, 3) !!} Infaq sarana &amp; prasarana boleh dicicil s/d November 2027.</li>
+                            <li>{!! $icon('M20 6L9 17l-5-5', 18, 3) !!} Infaq pendidikan (SPP) dibayar per bulan.</li>
+                        </ul>
+                        <a href="{{ $waLink }}" class="btn btn-gold btn-block" target="_blank" rel="noopener">Tanya rincian biaya</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="block" id="jadwal">
+            <div class="container">
+                <div class="sec-head">
+                    <span class="eyebrow">Jadwal</span>
+                    <h2>Alur Penerimaan Santri Baru</h2>
+                    <p>Pilih salah satu jadwal tes identifikasi yang sesuai.</p>
+                </div>
+                <ol class="timeline">
+                    @foreach ($psb['schedule'] as $i => $row)
+                        <li class="{{ $loop->first || $loop->last ? 'key' : '' }}">
+                            <span class="dot">{{ $i + 1 }}</span>
+                            <span class="act">{{ $row['activity'] }}</span>
+                            <span class="date">{{ $row['date'] }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+            </div>
+        </section>
+
+        <section class="block alt" id="kampus">
+            <div class="container">
+                <div class="sec-head">
+                    <span class="eyebrow">Lokasi</span>
+                    <h2>Kampus Kami</h2>
+                </div>
+                <div class="campus-grid">
+                    @foreach ($psb['school']['campuses'] as $line)
+                        @php
+                            [$label, $address] = array_pad(preg_split('/\s+(?=Jalan)/', $line, 2), 2, '');
+                        @endphp
+                        <div class="campus">
+                            <span class="ic">{!! $icon('M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', 22) !!}</span>
+                            <div>
+                                <h3>{{ $label }}</h3>
+                                <p>{{ $address }}, {{ $psb['school']['region'] }}</p>
+                                <a class="text-link" target="_blank" rel="noopener"
+                                   href="https://www.google.com/maps/search/?api=1&query={{ rawurlencode('Kuttab Baitul Izzah '.$address) }}">
+                                    Buka di Google Maps {!! $icon($arrow, 16) !!}
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+
+        <section class="block" id="masuk">
+            <div class="container">
+                <div class="sec-head">
+                    <span class="eyebrow">Portal</span>
+                    <h2>Masuk ke Aplikasi</h2>
+                    <p>Untuk pengelola, pengajar, dan orang tua santri yang sudah terdaftar.</p>
+                </div>
+                <div class="portal-grid">
+                    @php
+                        $portals = [
+                            ['Admin', 'Pengelola sekolah', '/admin', 'M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6z'],
+                            ['Guru', 'Jurnal, nilai & rapot', '/guru', 'M2 3h20v14H2zM8 21h8M12 17v4'],
+                            ['Orang Tua', 'Perkembangan & SPP anak', '/ortu', 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'],
+                        ];
+                    @endphp
+                    @foreach ($portals as [$name, $desc, $url, $path])
+                        <a href="{{ url($url) }}" class="portal">
+                            <span class="ic">{!! $icon($path, 22) !!}</span>
+                            <span><strong>Masuk sebagai {{ $name }}</strong><small>{{ $desc }}</small></span>
+                            <span class="go">{!! $icon($arrow, 18) !!}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+
+        <section class="block" style="padding-top:0">
+            <div class="container">
+                <div class="cta-band">
+                    <h2>Kuota terbatas, daftar sekarang</h2>
+                    <p>Hubungi admin untuk mendapatkan kode akses formulir pendaftaran santri baru.</p>
+                    <div class="actions">
+                        <a href="{{ route('ppdb.gate') }}" class="btn btn-gold">Daftar Sekarang {!! $icon($arrow, 18, 2.4) !!}</a>
+                        <a href="{{ $waLink }}" class="btn btn-wa" target="_blank" rel="noopener">{!! $icon($waIcon, 18) !!} {{ $psb['admin_whatsapp_display'] }}</a>
+                    </div>
+                </div>
+            </div>
+        </section>
     </main>
 
-    <!-- FOOTER -->
     <footer class="ft">
-        <div class="wrap ft-inner">
-            <div class="brand" style="font-size:16px;">
-                <span class="logo" style="width:32px;height:32px;border-radius:10px;">
-                    {{-- Halaman ini bertema gelap; logo berbingkai abu tetap terbaca. --}}
-                    <img src="{{ asset('favicon-dark.png') }}" alt="Logo Kuttab Baitul Izzah">
-                </span>
-                Homeschooling
+        <div class="container ft-inner">
+            <div>
+                <a href="/" class="brand" style="margin-bottom:10px">
+                    <span class="brand-mark"><img src="{{ asset('logo.png') }}" alt="" width="38" height="38"></span>
+                    <span class="brand-text"><strong style="color:var(--ink)">Kuttab Baitul Izzah</strong></span>
+                </a>
+                @foreach ($psb['school']['campuses'] as $line)
+                    <div>{{ $line }}</div>
+                @endforeach
             </div>
-            <div>&copy; {{ date('Y') }} Sistem Homeschooling. Dibuat untuk belajar yang lebih baik.</div>
+            <div>
+                <div>WhatsApp: <a href="{{ $waLink }}" target="_blank" rel="noopener">{{ $psb['admin_whatsapp_display'] }}</a></div>
+                <div>&copy; {{ date('Y') }} Kuttab Baitul Izzah</div>
+            </div>
         </div>
     </footer>
 </body>

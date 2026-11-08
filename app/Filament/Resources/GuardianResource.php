@@ -62,12 +62,7 @@ class GuardianResource extends Resource
                             ->maxLength(255),
                         Forms\Components\Select::make('income_range')
                             ->label('Penghasilan')
-                            ->options([
-                                '< 3.000.000' => '< Rp 3.000.000',
-                                '3.000.000 - 5.000.000' => 'Rp 3.000.000 - 5.000.000',
-                                '5.000.000 - 10.000.000' => 'Rp 5.000.000 - 10.000.000',
-                                '> 10.000.000' => '> Rp 10.000.000',
-                            ])
+                            ->options(\App\Models\Guardian::incomeOptions())
                             ->native(false),
                         Forms\Components\Select::make('user_id')
                             ->label('Akun Login (opsional)')

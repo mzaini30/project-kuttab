@@ -8,6 +8,7 @@ use App\Models\StudentRegistration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -22,6 +23,7 @@ class PpdbController extends Controller
     {
         return view('ppdb.gate', [
             'adminWhatsapp' => config('ppdb.admin_whatsapp'),
+            'psb' => config('ppdb'),
         ]);
     }
 
@@ -51,6 +53,7 @@ class PpdbController extends Controller
         return view('ppdb.form', [
             'code' => $code,
             'campuses' => Campus::orderBy('name')->get(),
+            'psb' => config('ppdb'),
         ]);
     }
 
@@ -58,29 +61,48 @@ class PpdbController extends Controller
     {
         $code = RegistrationAccessCode::find($request->session()->get('ppdb_code_id'));
 
+        // Isian mengikuti Formulir PSB cetak (docs/Formulir PSB 2027-2028.pdf).
+        $parentRules = [];
+        foreach (['father', 'mother', 'guardian'] as $who) {
+            $parentRules += [
+                "{$who}_name" => ['nullable', 'string', 'max:255'],
+                "{$who}_nik" => ['nullable', 'string', 'max:32'],
+                "{$who}_birth_place" => ['nullable', 'string', 'max:255'],
+                "{$who}_birth_date" => ['nullable', 'date', 'before:today'],
+                "{$who}_education" => ['nullable', Rule::in(config('ppdb.education_options'))],
+                "{$who}_occupation" => ['nullable', 'string', 'max:255'],
+                "{$who}_income" => ['nullable', Rule::in(array_keys(config('ppdb.income_options')))],
+                "{$who}_address" => ['nullable', 'string', 'max:255'],
+                "{$who}_phone" => ['nullable', 'string', 'max:32'],
+            ];
+        }
+
         $data = $request->validate([
+            // A. Identitas anak
             'name' => ['required', 'string', 'max:255'],
-            'nickname' => ['nullable', 'string', 'max:255'],
-            'gender' => ['required', 'in:L,P'],
-            'birth_place' => ['nullable', 'string', 'max:255'],
-            'birth_date' => ['nullable', 'date'],
             'nik' => ['nullable', 'string', 'max:32'],
+            'nickname' => ['nullable', 'string', 'max:255'],
+            'birth_place' => ['nullable', 'string', 'max:255'],
+            'birth_date' => ['nullable', 'date', 'before:today'],
             'address' => ['nullable', 'string', 'max:255'],
-            'previous_school' => ['nullable', 'string', 'max:255'],
-            'registration_class' => ['nullable', 'string', 'max:255'],
+            'gender' => ['required', 'in:L,P'],
+            'child_order' => ['nullable', 'integer', 'min:1', 'max:30'],
+            'height_cm' => ['nullable', 'integer', 'min:30', 'max:250'],
+            'blood_type' => ['nullable', Rule::in(config('ppdb.blood_types'))],
             'campus_id' => ['nullable', 'exists:campuses,id'],
-            'father_name' => ['nullable', 'string', 'max:255'],
-            'father_phone' => ['nullable', 'string', 'max:32'],
-            'father_occupation' => ['nullable', 'string', 'max:255'],
-            'mother_name' => ['nullable', 'string', 'max:255'],
-            'mother_phone' => ['nullable', 'string', 'max:32'],
-            'mother_occupation' => ['nullable', 'string', 'max:255'],
-            'guardian_name' => ['nullable', 'string', 'max:255'],
-            'guardian_phone' => ['nullable', 'string', 'max:32'],
+            // B. Kondisi anak
+            'birth_weight' => ['nullable', 'string', 'max:32'],
+            'medical_history' => ['nullable', 'string', 'max:2000'],
+            'immunizations' => ['nullable', 'string', 'max:255'],
+            'allergies' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
-        ], [], [
+        ] + $parentRules, [], [
             'name' => 'Nama lengkap',
             'gender' => 'Jenis kelamin',
+            'birth_date' => 'Tanggal lahir',
+            'child_order' => 'Anak ke',
+            'height_cm' => 'Tinggi badan',
+            'blood_type' => 'Golongan darah',
         ]);
 
         if (! $code || ! $code->isUsable()) {

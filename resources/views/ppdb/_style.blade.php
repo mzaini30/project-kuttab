@@ -85,4 +85,29 @@
     @media (max-width: 480px) { .grid-2 { grid-template-columns: 1fr; } }
     .error-text { color: #dc2626; font-size: 12px; margin: -6px 0 8px; }
     .hint { color: var(--ink-muted); font-size: 12px; margin: -6px 0 10px; }
+    .kop { display: flex; align-items: center; gap: 14px; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 2px dashed var(--border); }
+    .kop img { width: 72px; height: auto; flex-shrink: 0; }
+    .kop-name { font-weight: 800; font-size: 17px; letter-spacing: .02em; }
+    .kop-line { font-size: 12px; color: var(--ink-muted); line-height: 1.45; }
+    .info-block + .info-block { margin-top: 24px; }
+    .req-list { padding-left: 22px; display: grid; gap: 4px; font-size: 14px; }
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 12px; }
+    .fee-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .fee-table th, .fee-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .fee-table th { background: var(--primary-light); color: var(--primary-dark); font-weight: 700; }
+    .fee-table tr:last-child td { border-bottom: none; }
+    .fee-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fee-table .nowrap { white-space: nowrap; }
+    .fee-table tr.strong td { font-weight: 700; }
+    .fee-table tr.total td { background: color-mix(in srgb, var(--primary-light) 60%, transparent); }
+    .hint-inline { color: var(--ink-muted); font-size: 12px; margin-top: 8px; }
+    details.info-toggle { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 16px 0 4px; }
+    details.info-toggle summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--primary-dark); }
+    details.info-toggle[open] summary { margin-bottom: 14px; }
+    .section-title { font-weight: 800; font-size: 16px; margin: 8px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .sub-legend { font-weight: 700; font-size: 14px; margin: 14px 0 8px; color: var(--primary-dark); }
+    .radio-row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; font-size: 14px; }
+    .radio-row label { font-weight: 500; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+    input[type=number] { width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+    @media (max-width: 480px) { .card { padding: 20px 16px; } .kop img { width: 56px; } }
 </style>

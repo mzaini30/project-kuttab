@@ -15,7 +15,8 @@
         </a>
 
         <div class="card">
-            <span class="pill">Penerimaan Santri Baru</span>
+            @include('ppdb._kop')
+            <span class="pill">Penerimaan Santri Baru · Tahun Pelajaran {{ $psb['academic_year'] }}</span>
             <h1>Masukkan Kode Akses</h1>
             <p class="lead">
                 Formulir pendaftaran santri baru hanya terbuka dengan kode akses.
@@ -37,6 +38,10 @@
                        autocapitalize="characters" required>
                 <button type="submit" class="btn btn-primary">Buka Formulir</button>
             </form>
+        </div>
+
+        <div class="card">
+            @include('ppdb._info')
         </div>
 
         <div class="card card-muted">

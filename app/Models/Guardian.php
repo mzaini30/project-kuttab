@@ -43,4 +43,19 @@ class Guardian extends Model
             'wali' => 'Wali',
         ];
     }
+
+    /**
+     * Rentang penghasilan. Gabungan rentang Formulir PSB (config ppdb) dan
+     * rentang lama, supaya data dari pendaftaran maupun data lama tetap tampil.
+     *
+     * @return array<string, string>
+     */
+    public static function incomeOptions(): array
+    {
+        return config('ppdb.income_options') + [
+            '< 3.000.000' => '< Rp 3.000.000',
+            '5.000.000 - 10.000.000' => 'Rp 5.000.000 - 10.000.000',
+            '> 10.000.000' => '> Rp 10.000.000',
+        ];
+    }
 }

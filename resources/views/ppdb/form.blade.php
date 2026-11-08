@@ -15,12 +15,18 @@
         </a>
 
         <div class="card">
-            <span class="pill">Kode akses: {{ $code->code }}</span>
+            @include('ppdb._kop')
+            <span class="pill">Kode akses: {{ $code->code }} · Tahun Pelajaran {{ $psb['academic_year'] }}</span>
             <h1>Formulir Pendaftaran Santri Baru</h1>
             <p class="lead">Isi data berikut dengan lengkap dan benar. Data akan ditinjau admin sebelum resmi terdaftar.</p>
 
+            <details class="info-toggle">
+                <summary>Lihat syarat pendaftaran, pembiayaan &amp; jadwal</summary>
+                @include('ppdb._info')
+            </details>
+
             @if ($errors->any())
-                <div class="alert alert-error">
+                <div class="alert alert-error" style="margin-top:16px">
                     Beberapa data belum lengkap/benar. Silakan periksa kembali isian di bawah.
                 </div>
             @endif
@@ -28,18 +34,22 @@
             <form method="POST" action="{{ route('ppdb.store') }}" class="form">
                 @csrf
 
+                {{-- A. IDENTITAS ANAK --}}
                 <fieldset>
-                    <legend>Data Calon Santri</legend>
+                    <div class="section-title">A. Identitas Anak</div>
 
-                    <label for="name">Nama Lengkap *</label>
-                    <input type="text" id="name" name="name" value="{{ old('name') }}" required>
-                    @error('name') <div class="error-text">{{ $message }}</div> @enderror
+                    @include('ppdb._field', ['name' => 'name', 'label' => 'Nama Lengkap', 'required' => true])
+                    @include('ppdb._field', ['name' => 'nik', 'label' => 'NIK', 'extra' => 'maxlength="32" inputmode="numeric"'])
+                    @include('ppdb._field', ['name' => 'nickname', 'label' => 'Nama Panggilan'])
 
                     <div class="grid-2">
-                        <div>
-                            <label for="nickname">Nama Panggilan</label>
-                            <input type="text" id="nickname" name="nickname" value="{{ old('nickname') }}">
-                        </div>
+                        @include('ppdb._field', ['name' => 'birth_place', 'label' => 'Tempat Lahir'])
+                        @include('ppdb._field', ['name' => 'birth_date', 'label' => 'Tanggal Lahir', 'type' => 'date'])
+                    </div>
+
+                    @include('ppdb._field', ['name' => 'address', 'label' => 'Alamat'])
+
+                    <div class="grid-2">
                         <div>
                             <label for="gender">Jenis Kelamin *</label>
                             <select id="gender" name="gender" required>
@@ -47,100 +57,104 @@
                                 <option value="L" @selected(old('gender') === 'L')>Laki-laki</option>
                                 <option value="P" @selected(old('gender') === 'P')>Perempuan</option>
                             </select>
+                            @error('gender') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
-                    </div>
-                    @error('gender') <div class="error-text">{{ $message }}</div> @enderror
-
-                    <div class="grid-2">
-                        <div>
-                            <label for="birth_place">Tempat Lahir</label>
-                            <input type="text" id="birth_place" name="birth_place" value="{{ old('birth_place') }}">
-                        </div>
-                        <div>
-                            <label for="birth_date">Tanggal Lahir</label>
-                            <input type="date" id="birth_date" name="birth_date" value="{{ old('birth_date') }}">
-                        </div>
+                        @include('ppdb._field', ['name' => 'child_order', 'label' => 'Anak ke', 'type' => 'number', 'extra' => 'min="1" max="30"'])
                     </div>
 
-                    <label for="nik">NIK</label>
-                    <input type="text" id="nik" name="nik" value="{{ old('nik') }}" maxlength="32">
-
-                    <label for="address">Alamat</label>
-                    <input type="text" id="address" name="address" value="{{ old('address') }}">
-
-                    <label for="previous_school">Asal Sekolah / TK</label>
-                    <input type="text" id="previous_school" name="previous_school" value="{{ old('previous_school') }}">
-
                     <div class="grid-2">
+                        @include('ppdb._field', ['name' => 'height_cm', 'label' => 'Tinggi Badan (cm)', 'type' => 'number', 'extra' => 'min="30" max="250"'])
                         <div>
-                            <label for="registration_class">Mendaftar untuk Kelas</label>
-                            <input type="text" id="registration_class" name="registration_class"
-                                   value="{{ old('registration_class') }}" placeholder="mis. Kuttab Awwal">
-                        </div>
-                        <div>
-                            <label for="campus_id">Kampus / Rumah Belajar</label>
-                            <select id="campus_id" name="campus_id">
-                                <option value="">Pilih</option>
-                                @foreach ($campuses as $campus)
-                                    <option value="{{ $campus->id }}" @selected((string) old('campus_id') === (string) $campus->id)>
-                                        {{ $campus->name }}
-                                    </option>
+                            <label for="blood_type">Golongan Darah</label>
+                            <select id="blood_type" name="blood_type">
+                                <option value="">Belum diketahui</option>
+                                @foreach ($psb['blood_types'] as $type)
+                                    <option value="{{ $type }}" @selected(old('blood_type') === $type)>{{ $type }}</option>
                                 @endforeach
                             </select>
+                            @error('blood_type') <div class="error-text">{{ $message }}</div> @enderror
                         </div>
                     </div>
+
+                    @if ($campuses->isNotEmpty())
+                        <label for="campus_id">Kampus Pilihan</label>
+                        <select id="campus_id" name="campus_id">
+                            <option value="">Pilih</option>
+                            @foreach ($campuses as $campus)
+                                <option value="{{ $campus->id }}" @selected((string) old('campus_id') === (string) $campus->id)>
+                                    {{ $campus->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('campus_id') <div class="error-text">{{ $message }}</div> @enderror
+                    @endif
+                </fieldset>
+
+                {{-- B. KONDISI ANAK --}}
+                <fieldset>
+                    <div class="section-title">B. Kondisi Anak</div>
+
+                    @include('ppdb._field', ['name' => 'birth_weight', 'label' => 'Berat Badan saat Lahir', 'placeholder' => 'mis. 3,2 kg'])
+
+                    <label for="medical_history">Penyakit Berat / Cacat Fisik yang Pernah Diderita</label>
+                    <textarea id="medical_history" name="medical_history" placeholder="Kosongkan bila tidak ada">{{ old('medical_history') }}</textarea>
+                    @error('medical_history') <div class="error-text">{{ $message }}</div> @enderror
+
+                    @include('ppdb._field', ['name' => 'immunizations', 'label' => 'Imunisasi yang Diterima', 'placeholder' => 'mis. BCG, Polio, DPT, Campak, Hepatitis B'])
+                    @include('ppdb._field', ['name' => 'allergies', 'label' => 'Alergi / Pantangan Makan', 'placeholder' => 'Kosongkan bila tidak ada'])
+                </fieldset>
+
+                {{-- C. ORANG TUA / WALI --}}
+                <fieldset>
+                    <div class="section-title">C. Orang Tua / Wali</div>
+
+                    @foreach (['father' => ['1. Ayah', 'Ayah'], 'mother' => ['2. Ibu', 'Ibu'], 'guardian' => ['3. Wali', 'Wali']] as $who => [$title, $short])
+                        <div class="sub-legend">{{ $title }}</div>
+                        @if ($who === 'guardian')
+                            <div class="hint" style="margin:0 0 10px">Isi hanya bila santri didaftarkan oleh wali selain ayah/ibu kandung.</div>
+                        @endif
+
+                        @include('ppdb._field', ['name' => "{$who}_name", 'label' => "Nama {$short}"])
+                        @include('ppdb._field', ['name' => "{$who}_nik", 'label' => 'NIK', 'extra' => 'maxlength="32" inputmode="numeric"'])
+
+                        <div class="grid-2">
+                            @include('ppdb._field', ['name' => "{$who}_birth_place", 'label' => 'Tempat Lahir'])
+                            @include('ppdb._field', ['name' => "{$who}_birth_date", 'label' => 'Tanggal Lahir', 'type' => 'date'])
+                        </div>
+
+                        <div class="grid-2">
+                            <div>
+                                <label for="{{ $who }}_education">Pendidikan Terakhir</label>
+                                <select id="{{ $who }}_education" name="{{ $who }}_education">
+                                    <option value="">Pilih</option>
+                                    @foreach ($psb['education_options'] as $edu)
+                                        <option value="{{ $edu }}" @selected(old("{$who}_education") === $edu)>{{ $edu }}</option>
+                                    @endforeach
+                                </select>
+                                @error("{$who}_education") <div class="error-text">{{ $message }}</div> @enderror
+                            </div>
+                            @include('ppdb._field', ['name' => "{$who}_occupation", 'label' => 'Pekerjaan'])
+                        </div>
+
+                        <label>Penghasilan per Bulan</label>
+                        <div class="radio-row">
+                            @foreach ($psb['income_options'] as $value => $text)
+                                <label>
+                                    <input type="radio" name="{{ $who }}_income" value="{{ $value }}" @checked(old("{$who}_income") === $value)>
+                                    {{ $text }}
+                                </label>
+                            @endforeach
+                        </div>
+                        @error("{$who}_income") <div class="error-text">{{ $message }}</div> @enderror
+
+                        @include('ppdb._field', ['name' => "{$who}_address", 'label' => 'Alamat'])
+                        @include('ppdb._field', ['name' => "{$who}_phone", 'label' => 'No. Telp / HP', 'type' => 'tel'])
+                    @endforeach
                 </fieldset>
 
                 <fieldset>
-                    <legend>Data Ayah</legend>
-                    <label for="father_name">Nama Ayah</label>
-                    <input type="text" id="father_name" name="father_name" value="{{ old('father_name') }}">
-                    <div class="grid-2">
-                        <div>
-                            <label for="father_phone">No. HP Ayah</label>
-                            <input type="tel" id="father_phone" name="father_phone" value="{{ old('father_phone') }}">
-                        </div>
-                        <div>
-                            <label for="father_occupation">Pekerjaan Ayah</label>
-                            <input type="text" id="father_occupation" name="father_occupation" value="{{ old('father_occupation') }}">
-                        </div>
-                    </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend>Data Ibu</legend>
-                    <label for="mother_name">Nama Ibu</label>
-                    <input type="text" id="mother_name" name="mother_name" value="{{ old('mother_name') }}">
-                    <div class="grid-2">
-                        <div>
-                            <label for="mother_phone">No. HP Ibu</label>
-                            <input type="tel" id="mother_phone" name="mother_phone" value="{{ old('mother_phone') }}">
-                        </div>
-                        <div>
-                            <label for="mother_occupation">Pekerjaan Ibu</label>
-                            <input type="text" id="mother_occupation" name="mother_occupation" value="{{ old('mother_occupation') }}">
-                        </div>
-                    </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend>Data Wali (bila bukan ayah/ibu)</legend>
-                    <div class="hint">Isi hanya bila santri didaftarkan oleh wali selain ayah/ibu kandung.</div>
-                    <div class="grid-2">
-                        <div>
-                            <label for="guardian_name">Nama Wali</label>
-                            <input type="text" id="guardian_name" name="guardian_name" value="{{ old('guardian_name') }}">
-                        </div>
-                        <div>
-                            <label for="guardian_phone">No. HP Wali</label>
-                            <input type="tel" id="guardian_phone" name="guardian_phone" value="{{ old('guardian_phone') }}">
-                        </div>
-                    </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend>Catatan Tambahan</legend>
-                    <textarea name="notes" placeholder="Opsional — mis. riwayat kesehatan, kebutuhan khusus, dsb.">{{ old('notes') }}</textarea>
+                    <div class="section-title">Catatan Tambahan</div>
+                    <textarea name="notes" placeholder="Opsional — hal lain yang perlu diketahui sekolah.">{{ old('notes') }}</textarea>
                 </fieldset>
 
                 <button type="submit" class="btn btn-primary">Kirim Pendaftaran</button>

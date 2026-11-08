@@ -41,6 +41,12 @@ class StudentRegistrationResource extends Resource
         return false;
     }
 
+    /** @return array<string, string> prefix kolom => label */
+    public static function parentRoles(): array
+    {
+        return ['father' => 'Ayah', 'mother' => 'Ibu', 'guardian' => 'Wali'];
+    }
+
     public static function form(Form $form): Form
     {
         return $form
@@ -67,18 +73,40 @@ class StudentRegistrationResource extends Resource
                             ->searchable()
                             ->preload(),
                     ]),
-                Forms\Components\Section::make('Data Orang Tua / Wali')
+                Forms\Components\Section::make('Identitas & Kondisi Anak')
                     ->columns(3)
                     ->schema([
-                        Forms\Components\TextInput::make('father_name')->label('Nama Ayah')->maxLength(255),
-                        Forms\Components\TextInput::make('father_phone')->label('No. HP Ayah')->tel()->maxLength(32),
-                        Forms\Components\TextInput::make('father_occupation')->label('Pekerjaan Ayah')->maxLength(255),
-                        Forms\Components\TextInput::make('mother_name')->label('Nama Ibu')->maxLength(255),
-                        Forms\Components\TextInput::make('mother_phone')->label('No. HP Ibu')->tel()->maxLength(32),
-                        Forms\Components\TextInput::make('mother_occupation')->label('Pekerjaan Ibu')->maxLength(255),
-                        Forms\Components\TextInput::make('guardian_name')->label('Nama Wali')->maxLength(255),
-                        Forms\Components\TextInput::make('guardian_phone')->label('No. HP Wali')->tel()->maxLength(32),
+                        Forms\Components\TextInput::make('child_order')->label('Anak ke')->numeric()->minValue(1),
+                        Forms\Components\TextInput::make('height_cm')->label('Tinggi Badan (cm)')->numeric(),
+                        Forms\Components\Select::make('blood_type')
+                            ->label('Golongan Darah')
+                            ->options(array_combine(config('ppdb.blood_types'), config('ppdb.blood_types')))
+                            ->native(false),
+                        Forms\Components\TextInput::make('birth_weight')->label('Berat Badan saat Lahir')->maxLength(32),
+                        Forms\Components\TextInput::make('immunizations')->label('Imunisasi')->maxLength(255),
+                        Forms\Components\TextInput::make('allergies')->label('Alergi / Pantangan Makan')->maxLength(255),
+                        Forms\Components\Textarea::make('medical_history')->label('Penyakit Berat / Cacat Fisik')->columnSpanFull(),
                     ]),
+                ...collect(self::parentRoles())->map(fn (string $label, string $who) => Forms\Components\Section::make("Data {$label}")
+                    ->columns(3)
+                    ->collapsible()
+                    ->schema([
+                        Forms\Components\TextInput::make("{$who}_name")->label("Nama {$label}")->maxLength(255),
+                        Forms\Components\TextInput::make("{$who}_nik")->label('NIK')->maxLength(32),
+                        Forms\Components\TextInput::make("{$who}_phone")->label('No. Telp / HP')->tel()->maxLength(32),
+                        Forms\Components\TextInput::make("{$who}_birth_place")->label('Tempat Lahir')->maxLength(255),
+                        Forms\Components\DatePicker::make("{$who}_birth_date")->label('Tanggal Lahir'),
+                        Forms\Components\Select::make("{$who}_education")
+                            ->label('Pendidikan Terakhir')
+                            ->options(array_combine(config('ppdb.education_options'), config('ppdb.education_options')))
+                            ->native(false),
+                        Forms\Components\TextInput::make("{$who}_occupation")->label('Pekerjaan')->maxLength(255),
+                        Forms\Components\Select::make("{$who}_income")
+                            ->label('Penghasilan per Bulan')
+                            ->options(config('ppdb.income_options'))
+                            ->native(false),
+                        Forms\Components\TextInput::make("{$who}_address")->label('Alamat')->maxLength(255),
+                    ]))->values()->all(),
                 Forms\Components\Section::make('Catatan')
                     ->schema([
                         Forms\Components\Textarea::make('notes')->label('Catatan Pendaftar')->disabled()->columnSpanFull(),
@@ -107,18 +135,33 @@ class StudentRegistrationResource extends Resource
                         Infolists\Components\TextEntry::make('registration_class')->label('Mendaftar untuk Kelas')->placeholder('—'),
                         Infolists\Components\TextEntry::make('campus.name')->label('Kampus / Rumah Belajar')->placeholder('—'),
                     ]),
-                Infolists\Components\Section::make('Data Orang Tua / Wali')
+                Infolists\Components\Section::make('Identitas & Kondisi Anak')
                     ->columns(3)
                     ->schema([
-                        Infolists\Components\TextEntry::make('father_name')->label('Nama Ayah')->placeholder('—'),
-                        Infolists\Components\TextEntry::make('father_phone')->label('No. HP Ayah')->placeholder('—'),
-                        Infolists\Components\TextEntry::make('father_occupation')->label('Pekerjaan Ayah')->placeholder('—'),
-                        Infolists\Components\TextEntry::make('mother_name')->label('Nama Ibu')->placeholder('—'),
-                        Infolists\Components\TextEntry::make('mother_phone')->label('No. HP Ibu')->placeholder('—'),
-                        Infolists\Components\TextEntry::make('mother_occupation')->label('Pekerjaan Ibu')->placeholder('—'),
-                        Infolists\Components\TextEntry::make('guardian_name')->label('Nama Wali')->placeholder('—'),
-                        Infolists\Components\TextEntry::make('guardian_phone')->label('No. HP Wali')->placeholder('—'),
+                        Infolists\Components\TextEntry::make('child_order')->label('Anak ke')->placeholder('—'),
+                        Infolists\Components\TextEntry::make('height_cm')->label('Tinggi Badan')->suffix(' cm')->placeholder('—'),
+                        Infolists\Components\TextEntry::make('blood_type')->label('Golongan Darah')->placeholder('—'),
+                        Infolists\Components\TextEntry::make('birth_weight')->label('Berat Badan saat Lahir')->placeholder('—'),
+                        Infolists\Components\TextEntry::make('immunizations')->label('Imunisasi')->placeholder('—'),
+                        Infolists\Components\TextEntry::make('allergies')->label('Alergi / Pantangan Makan')->placeholder('—'),
+                        Infolists\Components\TextEntry::make('medical_history')->label('Penyakit Berat / Cacat Fisik')->placeholder('—')->columnSpanFull(),
                     ]),
+                ...collect(self::parentRoles())->map(fn (string $label, string $who) => Infolists\Components\Section::make("Data {$label}")
+                    ->columns(3)
+                    ->schema([
+                        Infolists\Components\TextEntry::make("{$who}_name")->label("Nama {$label}")->placeholder('—'),
+                        Infolists\Components\TextEntry::make("{$who}_nik")->label('NIK')->placeholder('—'),
+                        Infolists\Components\TextEntry::make("{$who}_phone")->label('No. Telp / HP')->placeholder('—'),
+                        Infolists\Components\TextEntry::make("{$who}_birth_place")->label('Tempat Lahir')->placeholder('—'),
+                        Infolists\Components\TextEntry::make("{$who}_birth_date")->label('Tanggal Lahir')->date('d M Y')->placeholder('—'),
+                        Infolists\Components\TextEntry::make("{$who}_education")->label('Pendidikan Terakhir')->placeholder('—'),
+                        Infolists\Components\TextEntry::make("{$who}_occupation")->label('Pekerjaan')->placeholder('—'),
+                        Infolists\Components\TextEntry::make("{$who}_income")
+                            ->label('Penghasilan per Bulan')
+                            ->formatStateUsing(fn (?string $state): ?string => config('ppdb.income_options')[$state] ?? $state)
+                            ->placeholder('—'),
+                        Infolists\Components\TextEntry::make("{$who}_address")->label('Alamat')->placeholder('—'),
+                    ]))->values()->all(),
                 Infolists\Components\Section::make('Peninjauan')
                     ->columns(3)
                     ->schema([
@@ -326,13 +369,16 @@ class StudentRegistrationResource extends Resource
                 'created_by' => auth()->id(),
             ]);
 
-            foreach ([
-                ['type' => 'ayah', 'name' => $record->father_name, 'phone' => $record->father_phone, 'occupation' => $record->father_occupation],
-                ['type' => 'ibu', 'name' => $record->mother_name, 'phone' => $record->mother_phone, 'occupation' => $record->mother_occupation],
-                ['type' => 'wali', 'name' => $record->guardian_name, 'phone' => $record->guardian_phone, 'occupation' => null],
-            ] as $guardian) {
-                if (filled($guardian['name'])) {
-                    $student->guardians()->create($guardian);
+            foreach (['father' => 'ayah', 'mother' => 'ibu', 'guardian' => 'wali'] as $who => $type) {
+                if (filled($record->{"{$who}_name"})) {
+                    $student->guardians()->create([
+                        'type' => $type,
+                        'name' => $record->{"{$who}_name"},
+                        'nik' => $record->{"{$who}_nik"},
+                        'phone' => $record->{"{$who}_phone"},
+                        'occupation' => $record->{"{$who}_occupation"},
+                        'income_range' => $record->{"{$who}_income"},
+                    ]);
                 }
             }
 

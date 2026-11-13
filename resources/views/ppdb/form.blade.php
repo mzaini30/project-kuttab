@@ -22,7 +22,7 @@
                 <p class="lead">Isi data dengan lengkap dan benar. Kolom bertanda <span class="req-star" style="color:var(--danger)">*</span> wajib diisi. Data ditinjau admin sebelum santri resmi terdaftar.</p>
 
                 <details class="info-toggle">
-                    <summary>Lihat syarat pendaftaran, pembiayaan &amp; jadwal {!! $chev !!}</summary>
+                    <summary>Lihat syarat pendaftaran &amp; jadwal {!! $chev !!}</summary>
                     @include('ppdb._info')
                 </details>
 

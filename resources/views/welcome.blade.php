@@ -1,6 +1,4 @@
 @php
-    $rupiah = fn ($n) => number_format($n, 0, ',', '.');
-    $waveTotals = collect($psb['waves'])->keys()->map(fn ($i) => collect($psb['fees'])->sum(fn ($f) => $f['amounts'][$i]))->all();
     $waLink = 'https://wa.me/'.$psb['admin_whatsapp'].'?text='.rawurlencode('Assalamu\'alaikum, saya ingin bertanya tentang pendaftaran santri baru Kuttab Baitul Izzah.');
     $icon = fn (string $d, int $size = 20, float $stroke = 2) => '<svg width="'.$size.'" height="'.$size.'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'.$stroke.'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'.$d.'"/></svg>';
     $arrow = 'M5 12h14M13 5l7 7-7 7';
@@ -12,7 +10,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Kuttab Baitul Izzah — Penerimaan Santri Baru {{ $psb['academic_year'] }}</title>
-    <meta name="description" content="Kuttab Baitul Izzah Samarinda membuka Penerimaan Santri Baru Tahun Pelajaran {{ $psb['academic_year'] }} untuk anak usia 5–7 tahun. Lihat syarat, biaya, dan jadwal pendaftaran.">
+    <meta name="description" content="Kuttab Baitul Izzah Samarinda membuka Penerimaan Santri Baru Tahun Pelajaran {{ $psb['academic_year'] }} untuk anak usia 5–7 tahun. Lihat syarat dan jadwal pendaftaran.">
     @include('partials.brand-head')
     <style>
         .nav-links { display: flex; align-items: center; gap: 6px; }
@@ -47,12 +45,10 @@
         .psb-card .head strong { font-family: var(--font-head); font-size: 20px; display: block; line-height: 1.15; }
         .psb-card .head small { color: var(--ink-muted); font-weight: 700; }
         .wave-list { display: grid; gap: 12px; margin: 18px 0; }
-        .wave { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); }
+        .wave { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); }
         .wave .w-name { font-weight: 800; }
         .wave .w-sub { font-size: 13px; color: var(--ink-muted); font-weight: 600; }
-        .wave .w-price { font-family: var(--font-head); font-size: 22px; font-weight: 800; color: var(--primary-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
         .wave.best { background: var(--accent-soft); border-color: color-mix(in srgb, var(--gold-500) 45%, var(--border)); }
-        .badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--gold-400); color: var(--green-900); margin-left: 6px; vertical-align: middle; }
         .psb-card .note { font-size: 13px; color: var(--ink-muted); margin-bottom: 16px; }
 
         /* Statistik */
@@ -81,14 +77,6 @@
         .step .k { font-size: 12px; font-weight: 800; color: var(--accent-ink); letter-spacing: .06em; text-transform: uppercase; }
         .step h3 { font-size: 19px; margin: 4px 0 6px; }
         .step p { color: var(--ink-muted); font-size: 14px; }
-
-        /* Biaya */
-        .fee-wrap { display: grid; grid-template-columns: 1.4fr .8fr; gap: 20px; align-items: start; }
-        .fee-aside { background: var(--green-800); color: #f0fdf4; border-radius: var(--radius-lg); padding: 26px; }
-        .fee-aside h3 { font-size: 22px; color: #fff; }
-        .fee-aside ul { list-style: none; display: grid; gap: 12px; margin: 16px 0 22px; }
-        .fee-aside li { display: flex; gap: 10px; font-size: 15px; }
-        .fee-aside li svg { color: var(--gold-400); flex-shrink: 0; margin-top: 3px; }
 
         /* Jadwal */
         .timeline { list-style: none; max-width: 760px; margin: 0 auto; position: relative; }
@@ -130,7 +118,6 @@
 
         @media (max-width: 1000px) {
             .req-grid, .steps { grid-template-columns: repeat(2, 1fr); }
-            .fee-wrap { grid-template-columns: 1fr; }
             .nav-links a.link { display: none; }
         }
         @media (max-width: 860px) {
@@ -147,8 +134,7 @@
             .hero-cta .btn { width: 100%; }
             .timeline li { grid-template-columns: 40px 1fr; }
             .wave { flex-direction: column; align-items: flex-start; gap: 6px; }
-            .badge { margin: 4px 0 0; }
-            .timeline .date { grid-column: 2; justify-self: start; padding: 4px 10px; font-size: 13px; }
+                .timeline .date { grid-column: 2; justify-self: start; padding: 4px 10px; font-size: 13px; }
             .cta-band { padding: 40px 20px; }
             .cta-band .btn { width: 100%; }
         }
@@ -165,7 +151,7 @@
             </a>
             <nav class="nav-links" aria-label="Navigasi utama">
                 <a href="#syarat" class="link">Syarat</a>
-                <a href="#biaya" class="link">Biaya</a>
+                <a href="#alur" class="link">Alur</a>
                 <a href="#jadwal" class="link">Jadwal</a>
                 <a href="#kampus" class="link">Kampus</a>
                 <span class="nav-cta">
@@ -200,7 +186,7 @@
                     </div>
                 </div>
 
-                <aside class="psb-card" aria-label="Ringkasan biaya pendaftaran">
+                <aside class="psb-card" aria-label="Ringkasan jadwal pendaftaran">
                     <div class="head">
                         <img src="{{ asset('logo.png') }}" alt="Logo Kuttab Baitul Izzah" width="64" height="48">
                         <div>
@@ -209,18 +195,15 @@
                         </div>
                     </div>
                     <div class="wave-list">
-                        @foreach ($psb['waves'] as $i => $wave)
+                        @foreach (array_slice($psb['schedule'], 0, 3) as $i => $row)
                             <div class="wave {{ $i === 0 ? 'best' : '' }}">
-                                <div>
-                                    <div class="w-name">{{ $wave }} @if ($i === 0)<span class="badge">Hemat {{ $rupiah($psb['discounts'][0]) }}</span>@endif</div>
-                                    <div class="w-sub">Total bayar setelah potongan</div>
-                                </div>
-                                <div class="w-price">Rp {{ $rupiah($waveTotals[$i] - ($psb['discounts'][$i] ?? 0)) }}</div>
+                                <div class="w-name">{{ $row['activity'] }}</div>
+                                <div class="w-sub">{{ $row['date'] }}</div>
                             </div>
                         @endforeach
                     </div>
-                    <p class="note">Uang pendaftaran Rp 100.000. Infaq sarana &amp; prasarana boleh dicicil.</p>
-                    <a href="#biaya" class="btn btn-primary btn-block">Lihat rincian biaya</a>
+                    <p class="note">Info pendaftaran dan administrasi hubungi admin via WhatsApp.</p>
+                    <a href="#jadwal" class="btn btn-primary btn-block">Lihat jadwal lengkap</a>
                 </aside>
             </div>
 
@@ -258,7 +241,7 @@
                 <div class="steps">
                     @php
                         $steps = [
-                            ['Hubungi admin', 'Tanyakan info pendaftaran via WhatsApp dan bayar uang pendaftaran Rp 100.000.', $waIcon],
+                            ['Hubungi admin', 'Tanyakan info pendaftaran dan administrasi via WhatsApp.', $waIcon],
                             ['Terima kode akses', 'Admin mengirim kode akses formulir setelah pembayaran dikonfirmasi.', 'M15 7a2 2 0 0 1 2 2M21 9a6 6 0 0 1-7.7 5.7L11 17H9v2H7v2H3v-3.6l6.3-6.3A6 6 0 1 1 21 9z'],
                             ['Isi formulir online', 'Lengkapi identitas anak, kondisi anak, serta data orang tua/wali.', 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 14l2 2 4-4'],
                             ['Tes & wawancara', 'Ikuti tes identifikasi, wawancara, MOU, dan tata tertib sesuai jadwal.', 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'],
@@ -276,73 +259,7 @@
             </div>
         </section>
 
-        <section class="block alt" id="biaya">
-            <div class="container">
-                <div class="sec-head">
-                    <span class="eyebrow">Pembiayaan</span>
-                    <h2>Pembiayaan Siswa Baru</h2>
-                    <p>Daftar lebih awal di Gelombang 1 untuk potongan lebih besar.</p>
-                </div>
-                <div class="fee-wrap">
-                    <div class="table-scroll">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Jenis Pembiayaan</th>
-                                    @foreach ($psb['waves'] as $wave)
-                                        <th scope="col" class="num">{{ $wave }}</th>
-                                    @endforeach
-                                    <th scope="col">Keterangan</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($psb['fees'] as $fee)
-                                    <tr>
-                                        <td>{{ $fee['item'] }}</td>
-                                        @foreach ($fee['amounts'] as $amount)
-                                            <td class="num">{{ $rupiah($amount) }}</td>
-                                        @endforeach
-                                        <td>{{ $fee['note'] }}</td>
-                                    </tr>
-                                @endforeach
-                                <tr class="strong">
-                                    <td>Jumlah</td>
-                                    @foreach ($waveTotals as $total)
-                                        <td class="num">{{ $rupiah($total) }}</td>
-                                    @endforeach
-                                    <td>{{ $psb['fee_total_note'] }}</td>
-                                </tr>
-                                <tr>
-                                    <td>Potongan</td>
-                                    @foreach ($psb['discounts'] as $discount)
-                                        <td class="num">− {{ $rupiah($discount) }}</td>
-                                    @endforeach
-                                    <td></td>
-                                </tr>
-                                <tr class="strong total">
-                                    <td>Total Bayar</td>
-                                    @foreach ($waveTotals as $i => $total)
-                                        <td class="num">{{ $rupiah($total - ($psb['discounts'][$i] ?? 0)) }}</td>
-                                    @endforeach
-                                    <td></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="fee-aside">
-                        <h3>Yang perlu diketahui</h3>
-                        <ul>
-                            <li>{!! $icon('M20 6L9 17l-5-5', 18, 3) !!} Uang pendaftaran Rp 100.000 dibayar sebelum mengisi formulir.</li>
-                            <li>{!! $icon('M20 6L9 17l-5-5', 18, 3) !!} Infaq sarana &amp; prasarana boleh dicicil s/d November 2027.</li>
-                            <li>{!! $icon('M20 6L9 17l-5-5', 18, 3) !!} Infaq pendidikan (SPP) dibayar per bulan.</li>
-                        </ul>
-                        <a href="{{ $waLink }}" class="btn btn-gold btn-block" target="_blank" rel="noopener">Tanya rincian biaya</a>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="block" id="jadwal">
+        <section class="block alt" id="jadwal">
             <div class="container">
                 <div class="sec-head">
                     <span class="eyebrow">Jadwal</span>
@@ -361,7 +278,7 @@
             </div>
         </section>
 
-        <section class="block alt" id="kampus">
+        <section class="block" id="kampus">
             <div class="container">
                 <div class="sec-head">
                     <span class="eyebrow">Lokasi</span>
@@ -388,7 +305,7 @@
             </div>
         </section>
 
-        <section class="block" id="masuk">
+        <section class="block alt" id="masuk">
             <div class="container">
                 <div class="sec-head">
                     <span class="eyebrow">Portal</span>

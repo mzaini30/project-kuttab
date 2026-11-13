@@ -25,17 +25,15 @@ class PpdbFormTest extends TestCase
         return RegistrationAccessCode::create(['code' => 'AB12CD34', 'status' => 'aktif']);
     }
 
-    public function test_halaman_kode_akses_menampilkan_persyaratan_dan_biaya(): void
+    public function test_halaman_kode_akses_menampilkan_persyaratan_tanpa_biaya(): void
     {
         $this->get(route('ppdb.gate'))
             ->assertOk()
             ->assertSee('Syarat Pendaftaran')
             ->assertSee('Beragama Islam')
             ->assertSee('Usia 5 s.d. 7 tahun')
-            ->assertSee('Pembiayaan Siswa Baru')
-            ->assertSee('7.250.000')
-            ->assertSee('6.250.000')
-            ->assertSee('6.750.000')
+            ->assertDontSee('Pembiayaan')
+            ->assertDontSee('6.250.000')
             ->assertSee('Pembukaan PSB')
             ->assertSee('2027/2028');
     }
@@ -47,7 +45,8 @@ class PpdbFormTest extends TestCase
             ->assertSee('Kuttab Baitul Izzah')
             ->assertSee('Syarat Pendaftaran')
             ->assertSee('Beragama Islam')
-            ->assertSee('6.250.000')
+            ->assertDontSee('Pembiayaan')
+            ->assertDontSee('6.250.000')
             ->assertSee('wa.me/6285111324896', false)
             ->assertSee('+62 851-1132-4896')
             ->assertSee(route('ppdb.gate'), false);

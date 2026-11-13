@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Pendaftaran Santri Baru {{ $psb['academic_year'] }} — Kuttab Baitul Izzah</title>
-    <meta name="description" content="Syarat, biaya, jadwal, dan formulir Penerimaan Santri Baru Kuttab Baitul Izzah Tahun Pelajaran {{ $psb['academic_year'] }}.">
+    <meta name="description" content="Syarat, jadwal, dan formulir Penerimaan Santri Baru Kuttab Baitul Izzah Tahun Pelajaran {{ $psb['academic_year'] }}.">
     @include('ppdb._style')
 </head>
 <body>
@@ -52,7 +52,7 @@
                         <h2>Belum punya kode akses?</h2>
                         <ol class="steps-list">
                             <li><b>1</b><span>Hubungi admin lewat WhatsApp untuk info pendaftaran.</span></li>
-                            <li><b>2</b><span>Bayar uang pendaftaran Rp 100.000 sesuai arahan admin.</span></li>
+                            <li><b>2</b><span>Selesaikan administrasi pendaftaran sesuai arahan admin.</span></li>
                             <li><b>3</b><span>Admin mengirim kode akses setelah pembayaran dikonfirmasi.</span></li>
                         </ol>
                         <a class="btn btn-wa btn-block" style="margin-top:18px"

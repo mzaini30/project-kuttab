@@ -1,7 +1,9 @@
 /.phpunit.cache
 /node_modules
-/database/*.sqlite
 /database/*.sqlite-journal
+/database/*.sqlite-shm
+/database/*.sqlite-wal
+/*.sql
 /public/build
 /public/hot
 /public/storage

@@ -219,7 +219,9 @@ class ReportCardResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return self::scopeReportQuery(parent::getEloquentQuery());
+        return self::scopeReportQuery(
+            parent::getEloquentQuery()->withAvg('grades', 'score')
+        );
     }
 
     /**

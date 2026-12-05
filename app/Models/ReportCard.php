@@ -161,6 +161,14 @@ class ReportCard extends Model
      */
     public function getAverageScoreAttribute(): float
     {
+        if (array_key_exists('grades_avg_score', $this->attributes)) {
+            return round((float) $this->attributes['grades_avg_score'], 1);
+        }
+
+        if ($this->relationLoaded('grades')) {
+            return round((float) $this->grades->avg('score'), 1);
+        }
+
         return round((float) $this->grades()->avg('score'), 1);
     }
 

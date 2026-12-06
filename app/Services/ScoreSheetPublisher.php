@@ -40,8 +40,9 @@ class ScoreSheetPublisher
             // Kolom nilai rapot berupa bilangan bulat 0–100.
             $values = ['score' => (int) round(max(0, min(100, $score)))];
 
-            // Deskripsi capaian hanya milik rapot semester.
-            if ($type !== 'mid') {
+            // Deskripsi capaian hanya milik rapot semester. Jangan menimpa
+            // deskripsi yang sudah diisi terpisah bila lembar olah nilai kosong.
+            if ($type !== 'mid' && filled($row->description)) {
                 $values['note'] = $row->description;
             }
 

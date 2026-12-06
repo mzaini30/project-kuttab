@@ -32,6 +32,24 @@ class ReportCardPdfController extends Controller
     }
 
     /**
+     * Cetak Deskripsi Hasil Belajar Santri (naratif per mapel) sebagai PDF.
+     */
+    public function deskripsi(ReportCard $reportCard): Response
+    {
+        $this->authorizeStudentAccess($reportCard->student_id);
+
+        $reportCard->load([
+            'student',
+            'grades.subject',
+            'rombel.homeroomTeacher',
+            'homeroomTeacher',
+            'principal',
+        ]);
+
+        return $this->stream('raport.deskripsi', $reportCard, 'deskripsi nilai');
+    }
+
+    /**
      * Cetak rapot MID semester (Laporan Nilai MID) sebagai PDF.
      * Menyertakan ringkasan Qur'an (Tahsin & Tahfidz) periode yang sama bila ada.
      */

@@ -112,6 +112,8 @@ Route::prefix('m')->name('m.')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/raport/akademik/{reportCard}', [ReportCardPdfController::class, 'akademik'])
         ->name('raport.akademik');
+    Route::get('/raport/deskripsi/{reportCard}', [ReportCardPdfController::class, 'deskripsi'])
+        ->name('raport.deskripsi');
     Route::get('/raport/mid/{reportCard}', [ReportCardPdfController::class, 'mid'])
         ->name('raport.mid');
     Route::get('/raport/tahsin/{tahsinReport}', [QuranReportPdfController::class, 'tahsin'])

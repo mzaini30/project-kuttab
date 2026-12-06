@@ -50,7 +50,8 @@ class GradesRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('score')
                     ->label('Nilai')
                     ->badge()
-                    ->color(fn ($state): string => $state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger')),
+                    ->placeholder('—')
+                    ->color(fn ($state): string => $state === null ? 'gray' : ($state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger'))),
                 Tables\Columns\TextColumn::make('note')
                     ->label('Keterangan')
                     ->limit(40),

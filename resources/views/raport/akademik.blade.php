@@ -125,8 +125,8 @@
                         @endif
                         <td class="no">{{ $no++ }}</td>
                         <td>{{ $grade->subject?->name ?? '-' }}</td>
-                        <td class="kuant">{{ $fmt($grade->score) }}</td>
-                        <td class="kual">{{ $grade->predikat }}</td>
+                        <td class="kuant">{{ $grade->score === null ? '-' : $fmt($grade->score) }}</td>
+                        <td class="kual">{{ $grade->predikat ?? '-' }}</td>
                     </tr>
                 @endforeach
             @endforeach

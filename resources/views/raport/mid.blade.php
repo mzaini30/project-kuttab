@@ -21,16 +21,16 @@
         [
             'label' => 'Tahsin',
             'kuant' => $report->tahsin_kuantitatif
-                ?? ($tahsinGrade ? $fmt($tahsinGrade->score) : ($tahsin?->level ?? '-')),
+                ?? ($tahsinGrade && $tahsinGrade->score !== null ? $fmt($tahsinGrade->score) : ($tahsin?->level ?? '-')),
             'kual' => $report->tahsin_kualitatif
-                ?? ($tahsinGrade ? $tahsinGrade->predikat : ($tahsin ? 'Tercapai' : '-')),
+                ?? ($tahsinGrade && $tahsinGrade->predikat ? $tahsinGrade->predikat : ($tahsin ? 'Tercapai' : '-')),
         ],
         [
             'label' => 'Tahfidz',
             'kuant' => $report->tahfidz_kuantitatif
-                ?? ($tahfidzGrade ? $fmt($tahfidzGrade->score) : ($tahfidz?->details->last()?->surah ?? $tahfidz?->achievement ?? '-')),
+                ?? ($tahfidzGrade && $tahfidzGrade->score !== null ? $fmt($tahfidzGrade->score) : ($tahfidz?->details->last()?->surah ?? $tahfidz?->achievement ?? '-')),
             'kual' => $report->tahfidz_kualitatif
-                ?? ($tahfidzGrade ? $tahfidzGrade->predikat : ($tahfidz?->status_label ?? '-')),
+                ?? ($tahfidzGrade && $tahfidzGrade->predikat ? $tahfidzGrade->predikat : ($tahfidz?->status_label ?? '-')),
         ],
     ];
 @endphp
@@ -111,7 +111,7 @@
                             <td class="cat" rowspan="{{ count($rows) }}">{{ $category }}</td>
                         @endif
                         <td>{{ $row['label'] }}</td>
-                        <td class="kuant">{{ $row['grade'] ? $fmt($row['grade']->score) : '-' }}</td>
+                        <td class="kuant">{{ $row['grade'] && $row['grade']->score !== null ? $fmt($row['grade']->score) : '-' }}</td>
                         <td class="kual">{{ $row['grade']?->predikat ?? '-' }}</td>
                     </tr>
                 @endforeach

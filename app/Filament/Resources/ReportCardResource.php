@@ -225,6 +225,13 @@ class ReportCardResource extends Resource
                         ? route('raport.mid', $record)
                         : route('raport.akademik', $record))
                     ->openUrlInNewTab(),
+                Tables\Actions\Action::make('pdfDeskripsi')
+                    ->label('Cetak Deskripsi')
+                    ->icon('heroicon-o-document-text')
+                    ->color('gray')
+                    ->visible(fn (ReportCard $record): bool => $record->type !== 'mid')
+                    ->url(fn (ReportCard $record): string => route('raport.deskripsi', $record))
+                    ->openUrlInNewTab(),
                 Tables\Actions\Action::make('rekapKehadiran')
                     ->label('Isi Ketidakhadiran dari Jurnal')
                     ->icon('heroicon-o-clipboard-document-check')
@@ -300,7 +307,8 @@ class ReportCardResource extends Resource
                                 Infolists\Components\TextEntry::make('score')
                                     ->label('Nilai')
                                     ->badge()
-                                    ->color(fn ($state): string => $state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger')),
+                                    ->placeholder('—')
+                                    ->color(fn ($state): string => $state === null ? 'gray' : ($state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger'))),
                                 Infolists\Components\TextEntry::make('note')->label('Keterangan')->placeholder('—'),
                             ]),
                     ]),

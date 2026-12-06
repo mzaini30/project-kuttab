@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Guru\Widgets\GuruStatsOverview;
 use App\Filament\Pages\DaftarHadir;
+use App\Filament\Pages\DeskripsiNilai;
 use App\Filament\Pages\NilaiMidQuran;
 use App\Filament\Resources\MaterialResource;
 use App\Filament\Resources\ReportCardResource;
@@ -65,6 +66,7 @@ class GuruPanelProvider extends PanelProvider
                 Pages\Dashboard::class,
                 DaftarHadir::class,
                 NilaiMidQuran::class,
+                DeskripsiNilai::class,
             ])
             ->widgets([
                 GuruStatsOverview::class,

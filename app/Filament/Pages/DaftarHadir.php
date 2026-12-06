@@ -3,21 +3,22 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\HasAccessControl;
+use App\Models\ReportCard;
 use App\Models\Rombel;
-use App\Models\ScoreSheet;
+use App\Services\AccessControl;
 use App\Services\AttendanceRecap;
 use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Daftar Hadir Santri — matriks nama × tanggal per rombel per bulan.
- *
- * Seluruh isinya turunan dari presensi jurnal; halaman ini tidak menyimpan
- * apa pun. Padanan berkas "DAFTAR HADIR SANTRI ....xlsx".
+ * Daftar Hadir Santri — input rekap ketidakhadiran semester (Sakit, Izin,
+ * Alpha) per rombel tanpa pagination, serta matriks presensi bulanan dari
+ * jurnal pertemuan.
  */
 class DaftarHadir extends Page
 {
@@ -35,15 +36,26 @@ class DaftarHadir extends Page
 
     protected static string $view = 'filament.pages.daftar-hadir';
 
-    /** @var array<string, mixed> */
+    /** @var array<string, mixed>|null */
     public ?array $data = [];
+
+    /**
+     * Isian ketidakhadiran semester per rombel & santri:
+     * [rombel_id => [student_id => ['sick_days' => int, 'permit_days' => int, 'absent_days' => int]]].
+     *
+     * @var array<int, array<int, array<string, int|string|null>>>
+     */
+    public array $absensi = [];
 
     public function mount(): void
     {
         $this->form->fill([
-            'rombel_id' => $this->rombelOptions()->keys()->first(),
+            'rombel_id' => null,
+            'semester' => now()->month >= 7 ? 1 : 2,
             'month' => now()->format('Y-m'),
         ]);
+
+        $this->loadAbsensi();
     }
 
     public function form(Form $form): Form
@@ -53,38 +65,43 @@ class DaftarHadir extends Page
                 Forms\Components\Select::make('rombel_id')
                     ->label('Rombel / Kelas')
                     ->options(fn (): array => $this->rombelOptions()->all())
+                    ->placeholder('Semua Rombel')
                     ->searchable()
-                    ->live(),
+                    ->live()
+                    ->afterStateUpdated(fn () => $this->loadAbsensi()),
+                Forms\Components\Select::make('semester')
+                    ->label('Semester')
+                    ->options([1 => 'Ganjil', 2 => 'Genap'])
+                    ->native(false)
+                    ->live()
+                    ->afterStateUpdated(fn () => $this->loadAbsensi()),
                 Forms\Components\Select::make('month')
-                    ->label('Bulan')
+                    ->label('Bulan (Matriks Jurnal)')
                     ->options(fn (): array => $this->monthOptions())
                     ->native(false)
                     ->live(),
             ])
             ->statePath('data')
-            ->columns(2);
+            ->columns(3);
     }
 
     /**
-     * Rombel yang boleh dilihat: seluruhnya bagi super admin, hanya yang
-     * diampu bagi guru.
+     * Rombel yang boleh diakses: seluruhnya bagi pengelola panel admin yang
+     * berizin; bagi guru, rombel yang dipegang (wali/pendamping/pengampu).
      *
      * @return Collection<int, string>
      */
     public function rombelOptions(): Collection
     {
         $user = auth()->user();
+        $canViewAll = $user && app(AccessControl::class)->grantsAdminMenu(static::getSlug(), $user);
 
         return Rombel::query()
             ->when(
-                $user && ! $user->isSuperAdmin(),
-                fn ($query) => $query->whereIn(
-                    'id',
-                    ScoreSheet::query()->where('tutor_id', $user->id)->select('rombel_id')
-                )
+                $user && ! $canViewAll,
+                fn ($query) => $query->whereIn('id', $user->handledRombelIds())
             )
-            ->orderBy('academic_year', 'desc')
-            ->orderBy('name')
+            ->ordered()
             ->pluck('name', 'id');
     }
 
@@ -114,7 +131,181 @@ class DaftarHadir extends Page
     {
         $id = $this->data['rombel_id'] ?? null;
 
-        return $id ? Rombel::find($id) : null;
+        return $id && $this->rombelOptions()->has($id) ? Rombel::find($id) : null;
+    }
+
+    /**
+     * Daftar rombel yang ditampilkan pada bagian input semester (dikelompokkan
+     * per rombel tanpa pagination). Bila filter rombel dikosongkan, seluruh
+     * rombel yang berhak diakses ikut ditampilkan sekaligus.
+     *
+     * @return Collection<int, Rombel>
+     */
+    public function getRombelGroupsProperty(): Collection
+    {
+        $allowedIds = $this->rombelOptions()->keys();
+
+        if ($allowedIds->isEmpty()) {
+            return collect();
+        }
+
+        $selectedId = $this->data['rombel_id'] ?? null;
+
+        if (filled($selectedId)) {
+            if (! $allowedIds->contains((int) $selectedId)) {
+                return collect();
+            }
+
+            $ids = [(int) $selectedId];
+        } else {
+            $ids = $allowedIds->all();
+        }
+
+        return Rombel::query()
+            ->whereIn('id', $ids)
+            ->with('students')
+            ->ordered()
+            ->get();
+    }
+
+    /** Muat ulang isian sakit, izin, dan alpha dari rapot semester tersimpan. */
+    public function loadAbsensi(): void
+    {
+        $this->absensi = [];
+        $rombels = $this->rombelGroups;
+
+        if ($rombels->isEmpty()) {
+            return;
+        }
+
+        $semester = (int) ($this->data['semester'] ?? 1);
+        $studentIds = $rombels->flatMap(fn (Rombel $r) => $r->students->pluck('id'))->unique()->values();
+        $years = $rombels->pluck('academic_year')->unique()->values();
+
+        $cards = ReportCard::query()
+            ->where('type', 'semester')
+            ->where('semester', $semester)
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('academic_year', $years)
+            ->get()
+            ->keyBy(fn (ReportCard $c): string => "{$c->student_id}|{$c->academic_year}");
+
+        foreach ($rombels as $rombel) {
+            foreach ($rombel->students as $student) {
+                $card = $cards->get("{$student->id}|{$rombel->academic_year}");
+
+                $this->absensi[$rombel->id][$student->id] = [
+                    'sick_days' => (int) ($card?->sick_days ?? 0),
+                    'permit_days' => (int) ($card?->permit_days ?? 0),
+                    'absent_days' => (int) ($card?->absent_days ?? 0),
+                ];
+            }
+        }
+    }
+
+    /**
+     * Hitung ulang angka sakit, izin, alpha dari presensi jurnal semester ini
+     * untuk satu rombel dan masukkan ke form agar bisa ditinjau lalu disimpan.
+     */
+    public function hitungDariJurnal(int $rombelId): void
+    {
+        if (! $this->rombelOptions()->has($rombelId)) {
+            return;
+        }
+
+        $rombel = Rombel::with('students')->find($rombelId);
+
+        if (! $rombel) {
+            return;
+        }
+
+        $semester = (int) ($this->data['semester'] ?? 1);
+        $service = app(AttendanceRecap::class);
+        [$from, $to] = $service->semesterRange($semester, (string) $rombel->academic_year);
+        $recap = $service->forRombel($rombel, $from, $to);
+
+        foreach ($rombel->students as $student) {
+            $totals = $recap['totals'][$student->id] ?? ['sakit' => 0, 'izin' => 0, 'alpha' => 0];
+
+            $this->absensi[$rombel->id][$student->id] = [
+                'sick_days' => (int) $totals['sakit'],
+                'permit_days' => (int) $totals['izin'],
+                'absent_days' => (int) $totals['alpha'],
+            ];
+        }
+
+        Notification::make()
+            ->title("Rekap jurnal {$rombel->name} dimuat. Klik Simpan untuk menyimpan ke rapot.")
+            ->info()
+            ->send();
+    }
+
+    /**
+     * Simpan input sakit, izin, dan alpha satu rombel ke rapot semester santri.
+     */
+    public function simpanAbsensi(int $rombelId): void
+    {
+        if (! $this->rombelOptions()->has($rombelId)) {
+            return;
+        }
+
+        $rombel = Rombel::with('students')->find($rombelId);
+
+        if (! $rombel) {
+            return;
+        }
+
+        $this->validate([
+            "absensi.{$rombelId}.*.sick_days" => ['nullable', 'integer', 'min:0', 'max:365'],
+            "absensi.{$rombelId}.*.permit_days" => ['nullable', 'integer', 'min:0', 'max:365'],
+            "absensi.{$rombelId}.*.absent_days" => ['nullable', 'integer', 'min:0', 'max:365'],
+        ]);
+
+        $semester = (int) ($this->data['semester'] ?? 1);
+        $rows = $this->absensi[$rombelId] ?? [];
+        $saved = 0;
+
+        foreach ($rombel->students as $student) {
+            $input = $rows[$student->id] ?? [];
+            $sick = max(0, (int) ($input['sick_days'] ?? 0));
+            $permit = max(0, (int) ($input['permit_days'] ?? 0));
+            $absent = max(0, (int) ($input['absent_days'] ?? 0));
+
+            $card = ReportCard::firstOrNew([
+                'student_id' => $student->id,
+                'type' => 'semester',
+                'semester' => $semester,
+                'academic_year' => $rombel->academic_year,
+            ]);
+
+            if (! $card->exists && $sick === 0 && $permit === 0 && $absent === 0) {
+                continue;
+            }
+
+            if (! $card->exists) {
+                $card->created_by = auth()->id();
+                $card->rombel_id = $rombel->id;
+                $card->kuttab = $rombel->level;
+                $card->homeroom_teacher_id = $rombel->homeroom_teacher_id;
+            } elseif (! $card->rombel_id) {
+                $card->rombel_id = $rombel->id;
+            }
+
+            $card->fill([
+                'sick_days' => $sick,
+                'permit_days' => $permit,
+                'absent_days' => $absent,
+            ])->save();
+
+            $saved++;
+        }
+
+        $this->loadAbsensi();
+
+        Notification::make()
+            ->title("Daftar hadir semester {$rombel->name} ({$saved} santri) tersimpan.")
+            ->success()
+            ->send();
     }
 
     /**

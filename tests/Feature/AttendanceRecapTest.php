@@ -359,6 +359,91 @@ class AttendanceRecapTest extends TestCase
         $this->assertArrayNotHasKey($lain->id, $options->all());
     }
 
+    public function test_input_daftar_hadir_semester_dikelompokkan_per_rombel_dan_tersimpan_ke_rapot(): void
+    {
+        $this->rombel->update(['homeroom_teacher_id' => $this->tutor->id]);
+
+        $rombel2 = Rombel::create([
+            'campus_id' => $this->campus->id,
+            'academic_year' => self::YEAR,
+            'level' => 'Tsaani',
+            'code' => '2A',
+            'homeroom_teacher_id' => $this->tutor->id,
+        ]);
+        $santriRombel2 = Student::create([
+            'campus_id' => $this->campus->id,
+            'name' => 'Daud',
+            'gender' => 'L',
+            'grade_level' => 2,
+            'status' => 'active',
+        ]);
+        $rombel2->students()->attach($santriRombel2->id, ['roll_number' => 1]);
+
+        // Tanpa filter rombel, seluruh rombel yang diampu tampil dikelompokkan per rombel tanpa pagination.
+        Livewire::actingAs($this->tutor)
+            ->test(DaftarHadir::class)
+            ->set('data.semester', 1)
+            ->call('loadAbsensi')
+            ->assertSee($this->rombel->name)
+            ->assertSee($rombel2->name)
+            ->assertSee('Ahmad')
+            ->assertSee('Bilal')
+            ->assertSee('Chalid')
+            ->assertSee('Daud')
+            ->set("absensi.{$this->rombel->id}.{$this->students[0]->id}", [
+                'sick_days' => 2,
+                'permit_days' => 1,
+                'absent_days' => 3,
+            ])
+            ->call('simpanAbsensi', $this->rombel->id)
+            ->assertHasNoErrors();
+
+        $card = ReportCard::query()
+            ->where('student_id', $this->students[0]->id)
+            ->where('type', 'semester')
+            ->where('semester', 1)
+            ->where('academic_year', self::YEAR)
+            ->firstOrFail();
+
+        $this->assertSame(2, $card->sick_days);
+        $this->assertSame(1, $card->permit_days);
+        $this->assertSame(3, $card->absent_days);
+        $this->assertSame($this->rombel->id, $card->rombel_id);
+    }
+
+    public function test_hitung_dari_jurnal_mengisi_form_semester(): void
+    {
+        $a = $this->students[0];
+        $kisah = $this->makeSheet('Kisah');
+        $this->makeEntry($kisah, 1, '2026-08-03', [$a->id => 'sakit']);
+        $this->makeEntry($kisah, 2, '2026-08-04', [$a->id => 'izin']);
+        $this->makeEntry($kisah, 3, '2026-08-05', [$a->id => 'alpha']);
+
+        Livewire::actingAs($this->tutor)
+            ->test(DaftarHadir::class)
+            ->set('data.semester', 1)
+            ->call('hitungDariJurnal', $this->rombel->id)
+            ->assertSet("absensi.{$this->rombel->id}.{$a->id}.sick_days", 1)
+            ->assertSet("absensi.{$this->rombel->id}.{$a->id}.permit_days", 1)
+            ->assertSet("absensi.{$this->rombel->id}.{$a->id}.absent_days", 1);
+    }
+
+    public function test_guru_tidak_bisa_simpan_daftar_hadir_rombel_lain(): void
+    {
+        $guruLain = User::factory()->create(['role' => 'tutor']);
+
+        Livewire::actingAs($guruLain)
+            ->test(DaftarHadir::class)
+            ->set("absensi.{$this->rombel->id}.{$this->students[0]->id}", [
+                'sick_days' => 5,
+                'permit_days' => 0,
+                'absent_days' => 0,
+            ])
+            ->call('simpanAbsensi', $this->rombel->id);
+
+        $this->assertDatabaseCount('report_cards', 0);
+    }
+
     // ----------------------------------------------------------------- CETAK
 
     public function test_daftar_hadir_bisa_dicetak_oleh_pengampunya(): void

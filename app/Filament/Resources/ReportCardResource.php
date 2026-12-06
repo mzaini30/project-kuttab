@@ -245,7 +245,9 @@ class ReportCardResource extends Resource
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ])
-            ->paginated(false)
+            ->paginated(fn ($livewire): bool => ! self::isOrtuPanel() && blank($livewire->tableFilters['rombel_id']['value'] ?? null))
+            ->defaultPaginationPageOption(25)
+            ->paginationPageOptions([10, 25, 50, 100])
             ->defaultSort('student.name', 'asc');
     }
 

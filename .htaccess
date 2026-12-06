@@ -1,0 +1,17 @@
+<IfModule mod_negotiation.c>
+    Options -MultiViews -Indexes
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Blokir akses langsung ke berkas/folder tersembunyi (.env, .git, .htaccess, dll.)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Blokir akses langsung ke direktori & berkas internal Laravel
+    RewriteRule ^(app|bootstrap|config|database|docker|docs|mobile|node_modules|Pelajari|resources|routes|tests|vendor)(/|$) - [F,L,NC]
+    RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|Dockerfile|railway\.json|.*\.(sql|sqlite|zip|log|bak))$ - [F,L,NC]
+
+    # Arahkan seluruh permintaan ke folder public/ (bekerja di root maupun subfolder)
+    RewriteRule ^((?!public/).*)$ public/$1 [L]
+</IfModule>

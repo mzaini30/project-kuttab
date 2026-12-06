@@ -12,6 +12,7 @@ use App\Models\TahsinAssessment;
 use App\Models\TahsinReport;
 use App\Models\User;
 use App\Services\AccessControl;
+use App\Support\QuranJuziyah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -71,7 +72,78 @@ class RapotQuranTest extends TestCase
             ->assertSee('Juziyah Juz 30')
             ->assertSee('Juziyah Juz 29')
             ->assertSee('Juziyah Juz 1, 2, dst.')
-            ->assertSee('Simpan Leger');
+            ->assertSee('Simpan Leger')
+            ->assertSee('id="quran-surahs"', false)
+            ->assertSee('list="quran-surahs"', false)
+            ->assertSee('QS. Al-Fatihah')
+            ->assertSee('QS. Al-Baqarah')
+            ->assertSee('QS. An-Nas')
+            ->assertSee('data-autosave', false)
+            ->assertSee('type="tel"', false)
+            ->assertDontSee('type="number"', false)
+            ->assertSee('Cetak Semua Rapot Quran')
+            ->assertSee('Cetak Rapot Quran')
+            ->assertSee(route('rapot-quran.cetak', ['student' => $zaid->id, 'tahun_ajaran' => '2026/2027', 'semester' => 1]));
+
+        $this->assertCount(114, QuranJuziyah::ALL_SURAHS);
+    }
+
+    public function test_auto_save_json_untuk_leger_dan_juziyah(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guru = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Ibrahim']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+        $santri = $this->buatSantri('Salman', $campus);
+
+        $halaqah = QuranClass::create([
+            'campus_id' => $campus->id,
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah 1',
+            'teacher_id' => $guru->id,
+        ]);
+        $halaqah->students()->attach($santri->id);
+
+        $this->actingAs($admin)
+            ->postJson('/rapot-quran', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'guru' => (string) $guru->id,
+                'nilai' => [
+                    $santri->id => [
+                        'tahsin_achievement' => 'UMMI 3 Hal 12',
+                        'tahsin_score' => 88,
+                        'surahs' => [
+                            0 => ['surah' => 'QS. Al-Ikhlas', 'score' => 95],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true, 'saved' => 1]);
+
+        $this->assertDatabaseHas('tahsin_reports', [
+            'student_id' => $santri->id,
+            'level' => 'UMMI 3 Hal 12',
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson('/rapot-quran/juziyah', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'mode' => 'juz30',
+                'guru' => (string) $guru->id,
+                'juziyah' => [
+                    $santri->id => [0 => 98],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true, 'saved' => 1]);
+
+        $this->assertDatabaseHas('tahfidz_details', [
+            'juz' => 30,
+            'surah' => 'Al-Fatihah',
+            'score' => 98,
+        ]);
     }
 
     public function test_simpan_leger_adab_tahsin_tahfidz_dan_surah_setoran(): void
@@ -269,7 +341,29 @@ class RapotQuranTest extends TestCase
             ->assertHeader('content-type', 'application/pdf');
 
         $this->actingAs($admin)
+            ->get('/rapot-quran/cetak/'.$santri->id.'?tahun_ajaran=2026/2027&semester=1&jenis=lengkap')
+            ->assertSuccessful()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($admin)
             ->get('/rapot-quran/lampiran/'.$santri->id.'?tahun_ajaran=2026/2027&semester=1&juz=30')
+            ->assertSuccessful()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($admin)
+            ->get('/rapot-quran/lampiran/'.$santri->id.'?tahun_ajaran=2026/2027&semester=1')
+            ->assertSuccessful()
+            ->assertHeader('content-type', 'application/pdf');
+
+        foreach (['rapot', 'lampiran', 'lengkap', 'leger'] as $jenis) {
+            $this->actingAs($admin)
+                ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru='.$guru->id.'&jenis='.$jenis)
+                ->assertSuccessful()
+                ->assertHeader('content-type', 'application/pdf');
+        }
+
+        $this->actingAs($admin)
+            ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru=all&jenis=lengkap')
             ->assertSuccessful()
             ->assertHeader('content-type', 'application/pdf');
 
@@ -278,6 +372,58 @@ class RapotQuranTest extends TestCase
         $this->actingAs($guruLain)
             ->get('/rapot-quran/cetak/'.$santri->id.'?tahun_ajaran=2026/2027&semester=1')
             ->assertForbidden();
+
+        // Orang tua tidak boleh mencetak lewat endpoint input ini.
+        $ortu = User::factory()->create(['role' => 'parent']);
+        $this->actingAs($ortu)
+            ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&jenis=rapot')
+            ->assertForbidden();
+    }
+
+    public function test_cetak_massal_banyak_santri_diproses_bertahap_per_potongan(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guru = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Ibrahim']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+
+        $halaqah = QuranClass::create([
+            'campus_id' => $campus->id,
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah Besar',
+            'teacher_id' => $guru->id,
+        ]);
+
+        // 10 santri (> PRINT_CHUNK_SIZE = 8) → 2 bagian.
+        for ($i = 1; $i <= 10; $i++) {
+            $s = $this->buatSantri("Santri {$i}", $campus);
+            $halaqah->students()->attach($s->id);
+        }
+
+        // Tanpa ?part → kembalikan halaman pemroses bertahap.
+        $this->actingAs($admin)
+            ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru=all&jenis=rapot')
+            ->assertSuccessful()
+            ->assertSee('Cetak Bertahap (Partial)')
+            ->assertSee('10 santri')
+            ->assertSee('2 bagian')
+            ->assertSee('part=1')
+            ->assertSee('part=2');
+
+        // Tiap potongan mengembalikan PDF ringan.
+        $this->actingAs($admin)
+            ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru=all&jenis=rapot&part=1')
+            ->assertSuccessful()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($admin)
+            ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru=all&jenis=rapot&part=2')
+            ->assertSuccessful()
+            ->assertHeader('content-type', 'application/pdf');
+
+        // Lampiran kosong pada potongan mengembalikan 204 No Content agar dilewati bersih.
+        $this->actingAs($admin)
+            ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru=all&jenis=lampiran&juz=30&part=1')
+            ->assertNoContent();
     }
 
     public function test_rapot_dikelompokkan_per_sidebar_guru_quran(): void

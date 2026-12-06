@@ -133,12 +133,13 @@
 
         .teacher-panel {
             background: var(--surface); border: 1px solid var(--border);
-            border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden;
+            border-radius: var(--radius); box-shadow: var(--shadow-sm);
         }
         .teacher-panel-head {
             padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center;
             justify-content: space-between; gap: 12px;
             background: var(--surface-alt); border-bottom: 1px solid var(--border);
+            border-radius: var(--radius) var(--radius) 0 0;
         }
         .teacher-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
         .teacher-title h2 { font-size: 19px; }
@@ -221,6 +222,39 @@
             font-size: 12px; font-weight: 700; background: var(--primary-soft); color: var(--primary-ink);
         }
         .badge-muted { background: var(--bg); border: 1px solid var(--border); color: var(--ink-muted); }
+        .save-status {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+            background: var(--bg); border: 1px solid var(--border); color: var(--ink-muted);
+        }
+        .save-status.is-saving { background: var(--accent-soft); border-color: #fde047; color: var(--accent-ink); }
+        .save-status.is-saved { background: var(--primary-soft); border-color: #bbf7d0; color: var(--primary-ink); }
+        .save-status.is-error { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
+
+        /* Dropdown menu Cetak */
+        .print-menu { position: relative; display: inline-block; }
+        .print-menu summary {
+            list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+            min-height: 36px; padding: 6px 14px; border-radius: 999px;
+            font: 700 13px/1.2 var(--font-body); border: 1.5px solid var(--primary);
+            background: var(--surface); color: var(--primary-ink);
+        }
+        .print-menu summary::-webkit-details-marker { display: none; }
+        .print-menu summary:hover, .print-menu[open] summary { background: var(--primary); color: #fff; }
+        .print-menu-list {
+            position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
+            min-width: 245px; padding: 6px; border-radius: var(--radius-sm);
+            background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+            display: flex; flex-direction: column; gap: 2px;
+        }
+        .print-menu-list a {
+            display: block; padding: 8px 12px; border-radius: 8px;
+            font: 700 13px/1.3 var(--font-body); color: var(--ink); text-decoration: none;
+        }
+        .print-menu-list a:hover { background: var(--primary-soft); color: var(--primary-ink); }
+        .print-menu-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+        .panel-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
         .muted { color: var(--ink-muted); font-size: 12px; }
         .empty-state {
             background: var(--surface); border: 1px solid var(--border);
@@ -267,6 +301,28 @@
                 <span class="stat-chip"><strong>{{ $groups->count() }}</strong> Guru Qur'an</span>
                 <span class="stat-chip"><strong>{{ $totalStudents }}</strong> Santri</span>
                 <span class="stat-chip">{{ $filters['semester'] === 1 ? 'Ganjil' : 'Genap' }} · {{ $filters['tahun_ajaran'] }}</span>
+                @if ($groups->isNotEmpty())
+                    @php
+                        $allPrintParams = array_filter([
+                            'tahun_ajaran' => $filters['tahun_ajaran'],
+                            'semester' => $filters['semester'],
+                            'q' => $filters['q'],
+                            'guru' => 'all',
+                        ], fn ($v) => $v !== '' && $v !== null);
+                    @endphp
+                    <details class="print-menu" data-print-menu>
+                        <summary>Cetak Semua Rapot Quran &#9662;</summary>
+                        <div class="print-menu-list">
+                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'rapot'])) }}" target="_blank">Rapot Qur'an Semua Santri</a>
+                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lengkap'])) }}" target="_blank">Lengkap (Rapot + Lampiran)</a>
+                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'leger'])) }}" target="_blank">Leger Rekap (Landscape)</a>
+                            <div class="print-menu-sep"></div>
+                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lampiran', 'juz' => 30])) }}" target="_blank">Lampiran Juz 30</a>
+                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lampiran', 'juz' => 29])) }}" target="_blank">Lampiran Juz 29</a>
+                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lampiran'])) }}" target="_blank">Semua Lampiran Juziyah</a>
+                        </div>
+                    </details>
+                @endif
             </div>
         </div>
 
@@ -367,6 +423,32 @@
                                 @endforeach
                                 <span class="badge">{{ $activeGroup['rows']->count() }} santri</span>
                             </div>
+                            <div class="panel-head-actions">
+                                <span id="autosave-status" class="save-status" aria-live="polite">Auto-save aktif</span>
+                                @php
+                                    $guruPrintParams = array_filter([
+                                        'tahun_ajaran' => $filters['tahun_ajaran'],
+                                        'semester' => $filters['semester'],
+                                        'q' => $filters['q'],
+                                        'guru' => $activeGroup['key'],
+                                    ], fn ($v) => $v !== '' && $v !== null);
+                                @endphp
+                                <details class="print-menu" data-print-menu>
+                                    <summary>Cetak Rapot Quran &#9662;</summary>
+                                    <div class="print-menu-list">
+                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'rapot'])) }}" target="_blank">Rapot Qur'an (Semua Santri)</a>
+                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lengkap'])) }}" target="_blank">Lengkap (Rapot + Lampiran)</a>
+                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'leger'])) }}" target="_blank">Leger Rekap (Landscape)</a>
+                                        <div class="print-menu-sep"></div>
+                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => 30])) }}" target="_blank">Lampiran Juz 30</a>
+                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => 29])) }}" target="_blank">Lampiran Juz 29</a>
+                                        @if ($mode === 'juz_halaman')
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => $selectedJuz])) }}" target="_blank">Lampiran Juz {{ $selectedJuz }}</a>
+                                        @endif
+                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran'])) }}" target="_blank">Semua Lampiran Juziyah</a>
+                                    </div>
+                                </details>
+                            </div>
                         </div>
 
                         <div class="mode-bar">
@@ -407,7 +489,7 @@
                         </div>
 
                         @if ($mode === 'leger')
-                            <form method="POST" action="{{ route('rapot-quran.store') }}" class="teacher-body">
+                            <form method="POST" action="{{ route('rapot-quran.store') }}" class="teacher-body" data-autosave>
                                 @csrf
                                 <input type="hidden" name="tahun_ajaran" value="{{ $filters['tahun_ajaran'] }}">
                                 <input type="hidden" name="semester" value="{{ $filters['semester'] }}">
@@ -448,20 +530,29 @@
                                                             {{ $row['student']->nis ? 'NIS ' . $row['student']->nis : '' }}
                                                             {{ $row['student']->kuttab ? ' · ' . $row['student']->kuttab : '' }}
                                                         </div>
-                                                        @if ($row['has_report'])
-                                                            <div class="row-links">
-                                                                <a
-                                                                    href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester']]) }}"
-                                                                    target="_blank"
-                                                                    class="row-link"
-                                                                >Cetak Rapot</a>
-                                                            </div>
-                                                        @endif
+                                                        <div class="row-links">
+                                                            <a
+                                                                href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester']]) }}"
+                                                                target="_blank"
+                                                                class="row-link"
+                                                            >Rapot</a>
+                                                            <a
+                                                                href="{{ route('rapot-quran.lampiran', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester']]) }}"
+                                                                target="_blank"
+                                                                class="row-link"
+                                                            >Lampiran</a>
+                                                            <a
+                                                                href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester'], 'jenis' => 'lengkap']) }}"
+                                                                target="_blank"
+                                                                class="row-link"
+                                                            >Lengkap</a>
+                                                        </div>
                                                     </td>
                                                     <td class="w-lg">
                                                         <textarea
                                                             class="cell-textarea"
                                                             name="nilai[{{ $sid }}][adab_note]"
+                                                            data-col="adab_note"
                                                             placeholder="Deskripsi adab selama majelis Qur'an..."
                                                             maxlength="1500"
                                                         >{{ old("nilai.$sid.adab_note", $row['adab_note']) }}</textarea>
@@ -471,6 +562,7 @@
                                                             type="text"
                                                             class="cell-input"
                                                             name="nilai[{{ $sid }}][tahsin_target]"
+                                                            data-col="tahsin_target"
                                                             value="{{ old("nilai.$sid.tahsin_target", $row['tahsin_target']) }}"
                                                             placeholder="mis. UMMI 1 hal 40"
                                                             maxlength="255"
@@ -481,6 +573,7 @@
                                                             type="text"
                                                             class="cell-input"
                                                             name="nilai[{{ $sid }}][tahsin_achievement]"
+                                                            data-col="tahsin_achievement"
                                                             value="{{ old("nilai.$sid.tahsin_achievement", $row['tahsin_achievement']) }}"
                                                             placeholder="mis. UMMI 2 hal 11"
                                                             maxlength="255"
@@ -488,22 +581,26 @@
                                                     </td>
                                                     <td>
                                                         <input
-                                                            type="number"
+                                                            type="tel"
+                                                            inputmode="numeric"
+                                                            pattern="[0-9]*"
+                                                            maxlength="3"
+                                                            autocomplete="off"
                                                             class="cell-input w-num"
                                                             name="nilai[{{ $sid }}][tahsin_score]"
+                                                            data-col="tahsin_score"
+                                                            data-numeric-score
                                                             value="{{ old("nilai.$sid.tahsin_score", $row['tahsin_score']) }}"
-                                                            min="0"
-                                                            max="100"
                                                             placeholder="0-100"
+                                                            data-predikat-target="predikat-{{ $sid }}"
                                                         >
-                                                        @if ($row['tahsin_predikat'])
-                                                            <span class="predikat-hint">{{ $row['tahsin_predikat'] }}</span>
-                                                        @endif
+                                                        <span id="predikat-{{ $sid }}" class="predikat-hint">{{ $row['tahsin_predikat'] ?? '' }}</span>
                                                     </td>
                                                     <td class="w-lg">
                                                         <textarea
                                                             class="cell-textarea"
                                                             name="nilai[{{ $sid }}][tahsin_note]"
+                                                            data-col="tahsin_note"
                                                             placeholder="Catatan tahsin..."
                                                             maxlength="1500"
                                                         >{{ old("nilai.$sid.tahsin_note", $row['tahsin_note']) }}</textarea>
@@ -513,6 +610,7 @@
                                                             type="text"
                                                             class="cell-input"
                                                             name="nilai[{{ $sid }}][tahfidz_target]"
+                                                            data-col="tahfidz_target"
                                                             value="{{ old("nilai.$sid.tahfidz_target", $row['tahfidz_target']) }}"
                                                             placeholder="mis. Juz 30 (An Nashr)"
                                                             maxlength="255"
@@ -523,6 +621,7 @@
                                                             type="text"
                                                             class="cell-input"
                                                             name="nilai[{{ $sid }}][tahfidz_achievement]"
+                                                            data-col="tahfidz_achievement"
                                                             value="{{ old("nilai.$sid.tahfidz_achievement", $row['tahfidz_achievement']) }}"
                                                             placeholder="mis. Juz 30 (Quraisy 4)"
                                                             maxlength="255"
@@ -530,7 +629,7 @@
                                                     </td>
                                                     <td class="w-status">
                                                         @php $selectedStatus = old("nilai.$sid.tahfidz_status", $row['tahfidz_status']); @endphp
-                                                        <select class="cell-select" name="nilai[{{ $sid }}][tahfidz_status]">
+                                                        <select class="cell-select" name="nilai[{{ $sid }}][tahfidz_status]" data-col="tahfidz_status">
                                                             <option value="">—</option>
                                                             @foreach ($statusOptions as $statusKey => $statusLabel)
                                                                 <option value="{{ $statusKey }}" @selected($selectedStatus === $statusKey)>{{ $statusLabel }}</option>
@@ -538,8 +637,8 @@
                                                         </select>
                                                     </td>
                                                     <td>
-                                                        <details class="surah-details">
-                                                            <summary>Isi Surah ({{ $row['surah_filled_count'] }}/10)</summary>
+                                                        <details class="surah-details" data-surah-box>
+                                                            <summary data-surah-summary>Isi Surah ({{ $row['surah_filled_count'] }}/10)</summary>
                                                             <div class="surah-grid">
                                                                 @foreach ($row['surahs'] as $slotIdx => $slot)
                                                                     <div class="surah-row">
@@ -549,17 +648,25 @@
                                                                             class="cell-input"
                                                                             name="nilai[{{ $sid }}][surahs][{{ $slotIdx }}][surah]"
                                                                             value="{{ old("nilai.$sid.surahs.$slotIdx.surah", $slot['surah']) }}"
-                                                                            placeholder="QS. ..."
+                                                                            list="quran-surahs"
+                                                                            autocomplete="off"
+                                                                            placeholder="Ketik nama surah..."
                                                                             maxlength="120"
+                                                                            data-surah-name
+                                                                            data-subcol="surah"
                                                                         >
                                                                         <input
-                                                                            type="number"
+                                                                            type="tel"
+                                                                            inputmode="numeric"
+                                                                            pattern="[0-9]*"
+                                                                            maxlength="3"
+                                                                            autocomplete="off"
                                                                             class="cell-input w-juz-cell"
                                                                             name="nilai[{{ $sid }}][surahs][{{ $slotIdx }}][score]"
                                                                             value="{{ old("nilai.$sid.surahs.$slotIdx.score", $slot['score']) }}"
-                                                                            min="0"
-                                                                            max="100"
                                                                             placeholder="Nilai"
+                                                                            data-numeric-score
+                                                                            data-subcol="score"
                                                                         >
                                                                     </div>
                                                                 @endforeach
@@ -570,6 +677,7 @@
                                                         <textarea
                                                             class="cell-textarea"
                                                             name="nilai[{{ $sid }}][tahfidz_note]"
+                                                            data-col="tahfidz_note"
                                                             placeholder="Catatan tahfidz..."
                                                             maxlength="1500"
                                                         >{{ old("nilai.$sid.tahfidz_note", $row['tahfidz_note']) }}</textarea>
@@ -590,7 +698,7 @@
                                 </div>
                             </form>
                         @else
-                            <form method="POST" action="{{ route('rapot-quran.juziyah.store') }}" class="teacher-body">
+                            <form method="POST" action="{{ route('rapot-quran.juziyah.store') }}" class="teacher-body" data-autosave>
                                 @csrf
                                 <input type="hidden" name="tahun_ajaran" value="{{ $filters['tahun_ajaran'] }}">
                                 <input type="hidden" name="semester" value="{{ $filters['semester'] }}">
@@ -628,25 +736,37 @@
                                                             {{ $row['student']->nis ? 'NIS ' . $row['student']->nis : '' }}
                                                             {{ $row['student']->kuttab ? ' · ' . $row['student']->kuttab : '' }}
                                                         </div>
-                                                        @if (! empty($row['juziyah_scores']))
-                                                            <div class="row-links">
-                                                                <a
-                                                                    href="{{ route('rapot-quran.lampiran', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester'], 'juz' => $activeJuzNumber]) }}"
-                                                                    target="_blank"
-                                                                    class="row-link"
-                                                                >Cetak Lampiran Juz {{ $activeJuzNumber }}</a>
-                                                            </div>
-                                                        @endif
+                                                        <div class="row-links">
+                                                            <a
+                                                                href="{{ route('rapot-quran.lampiran', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester'], 'juz' => $activeJuzNumber]) }}"
+                                                                target="_blank"
+                                                                class="row-link"
+                                                            >Lampiran Juz {{ $activeJuzNumber }}</a>
+                                                            <a
+                                                                href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester']]) }}"
+                                                                target="_blank"
+                                                                class="row-link"
+                                                            >Rapot</a>
+                                                            <a
+                                                                href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester'], 'jenis' => 'lengkap']) }}"
+                                                                target="_blank"
+                                                                class="row-link"
+                                                            >Lengkap</a>
+                                                        </div>
                                                     </td>
                                                     @foreach ($juziyahItems as $itemIdx => $itemLabel)
                                                         <td style="text-align: center;">
                                                             <input
-                                                                type="number"
+                                                                type="tel"
+                                                                inputmode="numeric"
+                                                                pattern="[0-9]*"
+                                                                maxlength="3"
+                                                                autocomplete="off"
                                                                 class="cell-input w-juz-cell"
                                                                 name="juziyah[{{ $sid }}][{{ $itemIdx }}]"
+                                                                data-col="juz-{{ $itemIdx }}"
+                                                                data-numeric-score
                                                                 value="{{ old("juziyah.$sid.$itemIdx", $row['juziyah_scores'][$itemLabel] ?? '') }}"
-                                                                min="0"
-                                                                max="100"
                                                                 aria-label="{{ $row['student']->name }} — {{ $itemLabel }}"
                                                             >
                                                         </td>
@@ -672,5 +792,218 @@
             </div>
         @endif
     </main>
+
+    <datalist id="quran-surahs">
+        @foreach ($surahSuggestions as $surahName)
+            <option value="{{ $surahName }}"></option>
+        @endforeach
+    </datalist>
+
+    <script>
+        (() => {
+            const form = document.querySelector('form[data-autosave]');
+            const statusEl = document.getElementById('autosave-status');
+            if (!form || !statusEl) return;
+
+            let timer = null;
+            let inFlight = false;
+            let pending = false;
+
+            const setStatus = (text, cls) => {
+                statusEl.textContent = text;
+                statusEl.className = 'save-status' + (cls ? ' ' + cls : '');
+            };
+
+            const predikatFor = (val) => {
+                if (val === '' || val === null) return '';
+                const n = Number(val);
+                if (Number.isNaN(n) || n < 0 || n > 100) return '';
+                if (n >= 90) return 'Mumtaz';
+                if (n >= 80) return 'Jayyid Jiddan';
+                if (n >= 70) return 'Jayyid';
+                if (n >= 60) return 'Maqbul';
+                return 'Rasib';
+            };
+
+            const nowTime = () => new Date().toLocaleTimeString('id-ID', {
+                hour: '2-digit', minute: '2-digit', second: '2-digit',
+            });
+
+            const performSave = async () => {
+                if (inFlight) {
+                    pending = true;
+                    return;
+                }
+                inFlight = true;
+                pending = false;
+                setStatus('Menyimpan...', 'is-saving');
+
+                try {
+                    const res = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: new FormData(form),
+                    });
+
+                    const data = await res.json().catch(() => ({}));
+
+                    if (!res.ok) {
+                        const firstErr = data?.errors ? Object.values(data.errors)[0]?.[0] : null;
+                        setStatus(firstErr || data?.message || 'Gagal menyimpan', 'is-error');
+                    } else {
+                        setStatus('Tersimpan · ' + nowTime(), 'is-saved');
+                    }
+                } catch {
+                    setStatus('Koneksi terputus, klik Simpan manual', 'is-error');
+                } finally {
+                    inFlight = false;
+                    if (pending) {
+                        performSave();
+                    }
+                }
+            };
+
+            const scheduleSave = (delay) => {
+                clearTimeout(timer);
+                setStatus('Perubahan belum tersimpan...', 'is-saving');
+                timer = setTimeout(() => {
+                    timer = null;
+                    performSave();
+                }, delay);
+            };
+
+            form.addEventListener('input', (e) => {
+                const el = e.target;
+                if (el.hasAttribute('data-numeric-score')) {
+                    const digits = el.value.replace(/\D/g, '');
+                    if (el.value !== digits) el.value = digits;
+                }
+                if (el.dataset.predikatTarget) {
+                    const out = document.getElementById(el.dataset.predikatTarget);
+                    if (out) out.textContent = predikatFor(el.value);
+                }
+                if (el.hasAttribute('data-surah-name')) {
+                    const box = el.closest('[data-surah-box]');
+                    const summary = box?.querySelector('[data-surah-summary]');
+                    if (box && summary) {
+                        const filled = Array.from(box.querySelectorAll('[data-surah-name]'))
+                            .filter((i) => i.value.trim() !== '').length;
+                        summary.textContent = `Isi Surah (${filled}/10)`;
+                    }
+                }
+                scheduleSave(700);
+            });
+
+            form.addEventListener('change', (e) => {
+                if (e.target.tagName === 'SELECT') {
+                    scheduleSave(150);
+                }
+            });
+
+            // Navigasi keyboard ala spreadsheet (Panah Kanan/Kiri/Atas/Bawah + Enter/Shift+Enter)
+            const focusEdge = (el, pos) => {
+                el.focus();
+                if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                    try {
+                        const p = pos === 'end' ? el.value.length : 0;
+                        el.setSelectionRange(p, p);
+                    } catch {}
+                }
+            };
+
+            const focusSelect = (el) => {
+                el.focus();
+                if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                    try { el.select(); } catch {}
+                }
+            };
+
+            form.addEventListener('keydown', (e) => {
+                const el = e.target;
+                const isSubGrid = el.hasAttribute('data-subcol');
+                const isMainCell = el.hasAttribute('data-col');
+                if (!isSubGrid && !isMainCell) return;
+
+                const isSelect = el.tagName === 'SELECT';
+                const isTextarea = el.tagName === 'TEXTAREA';
+                const hasList = el.hasAttribute('list');
+
+                const atLeft = isSelect || (el.selectionStart === el.selectionEnd && el.selectionStart === 0);
+                const atRight = isSelect || (el.selectionStart === el.selectionEnd && el.selectionStart === el.value.length);
+
+                const rowSelector = isSubGrid ? '.surah-row' : 'tbody tr';
+                const cellSelector = isSubGrid ? '[data-subcol]' : '[data-col]';
+                const colAttr = isSubGrid ? 'data-subcol' : 'data-col';
+                const currentRow = el.closest(rowSelector);
+                if (!currentRow) return;
+
+                if (e.key === 'ArrowRight' && atRight) {
+                    const cells = Array.from(currentRow.querySelectorAll(cellSelector));
+                    const idx = cells.indexOf(el);
+                    if (idx !== -1 && idx < cells.length - 1) {
+                        e.preventDefault();
+                        focusEdge(cells[idx + 1], 'start');
+                    }
+                    return;
+                }
+
+                if (e.key === 'ArrowLeft' && atLeft) {
+                    const cells = Array.from(currentRow.querySelectorAll(cellSelector));
+                    const idx = cells.indexOf(el);
+                    if (idx > 0) {
+                        e.preventDefault();
+                        focusEdge(cells[idx - 1], 'end');
+                    }
+                    return;
+                }
+
+                const isUp = (e.key === 'ArrowUp' && !isSelect && !hasList) || (e.key === 'Enter' && e.shiftKey && !isTextarea);
+                const isDown = (e.key === 'ArrowDown' && !isSelect && !hasList) || (e.key === 'Enter' && !e.shiftKey && !isTextarea);
+
+                if (isUp || isDown) {
+                    if (isTextarea) {
+                        const val = el.value;
+                        const onFirstLine = val.lastIndexOf('\n', Math.max(0, el.selectionStart - 1)) === -1;
+                        const onLastLine = val.indexOf('\n', el.selectionEnd) === -1;
+                        if ((isUp && !onFirstLine) || (isDown && !onLastLine)) return;
+                    }
+
+                    const scope = isSubGrid ? currentRow.parentElement : form.querySelector('tbody');
+                    const rows = Array.from(scope.querySelectorAll(rowSelector));
+                    const rowIdx = rows.indexOf(currentRow);
+                    const targetRow = rows[isUp ? rowIdx - 1 : rowIdx + 1];
+
+                    if (targetRow) {
+                        const colKey = el.getAttribute(colAttr);
+                        const target = targetRow.querySelector(`[${colAttr}="${colKey}"]`);
+                        if (target) {
+                            e.preventDefault();
+                            focusSelect(target);
+                        }
+                    } else if (e.key === 'Enter') {
+                        // Hindari submit penuh halaman saat menekan Enter di baris terakhir.
+                        e.preventDefault();
+                    }
+                }
+            });
+
+            // Tutup dropdown menu cetak bila klik di luar.
+            document.addEventListener('click', (e) => {
+                document.querySelectorAll('details[data-print-menu][open]').forEach((menu) => {
+                    if (!menu.contains(e.target)) menu.removeAttribute('open');
+                });
+            });
+
+            window.addEventListener('beforeunload', (e) => {
+                if (timer !== null || inFlight || pending) {
+                    e.preventDefault();
+                    e.returnValue = '';
+                }
+            });
+        })();
+    </script>
 </body>
 </html>

@@ -411,6 +411,20 @@ class ManajemenPenggunaTest extends TestCase
         $this->assertArrayHasKey('name', $log->changes);
     }
 
+    public function test_nitp_pengguna_bisa_diisi_dan_disimpan_di_form_users(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guru = User::factory()->create(['role' => 'tutor']);
+
+        Livewire::actingAs($admin)
+            ->test(UserResource\Pages\EditUser::class, ['record' => $guru->getRouteKey()])
+            ->fillForm(['nip' => '201907 1 024'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('201907 1 024', $guru->refresh()->nip);
+    }
+
     public function test_log_aktivitas_tidak_bisa_diubah_lewat_panel(): void
     {
         $this->assertFalse(ActivityLogResource::canCreate());

@@ -15,6 +15,8 @@ use App\Support\QuranPredikat;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -75,6 +77,7 @@ class RapotQuranController extends Controller
             'selectedJuz' => $selectedJuz,
             'activeJuzNumber' => $activeJuzNumber,
             'juziyahItems' => $juziyahItems,
+            'surahSuggestions' => QuranJuziyah::ALL_SURAHS,
             'statusOptions' => TahfidzReport::STATUSES,
             'predikatLegend' => QuranPredikat::legend(),
             'filters' => [
@@ -89,7 +92,7 @@ class RapotQuranController extends Controller
     /**
      * Simpan isian Leger Rapot Qur'an: Adab, Tahsin, Tahfidz, dan Surah Setoran 1–10.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $user = $request->user();
         $allowedStudentIds = $this->allowedStudentIds($user);
@@ -237,6 +240,16 @@ class RapotQuranController extends Controller
             }
         });
 
+        $message = "Leger Rapot Qur'an {$saved} santri tersimpan.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'saved' => $saved,
+                'message' => $message,
+            ]);
+        }
+
         return redirect()
             ->route('rapot-quran.index', array_filter([
                 'tahun_ajaran' => $academicYear,
@@ -245,13 +258,13 @@ class RapotQuranController extends Controller
                 'mode' => 'leger',
                 'q' => trim((string) ($validated['q'] ?? '')),
             ], fn ($v) => $v !== ''))
-            ->with('status', "Leger Rapot Qur'an {$saved} santri berhasil disimpan.");
+            ->with('status', $message);
     }
 
     /**
      * Simpan isian Form Juziyah (Juz 30, Juz 29, atau Juz 1–28 per halaman).
      */
-    public function storeJuziyah(Request $request): RedirectResponse
+    public function storeJuziyah(Request $request): RedirectResponse|JsonResponse
     {
         $user = $request->user();
         $allowedStudentIds = $this->allowedStudentIds($user);
@@ -346,6 +359,16 @@ class RapotQuranController extends Controller
             }
         });
 
+        $message = "Nilai Juziyah Juz {$juzNumber} ({$saved} santri) tersimpan.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'saved' => $saved,
+                'message' => $message,
+            ]);
+        }
+
         return redirect()
             ->route('rapot-quran.index', array_filter([
                 'tahun_ajaran' => $academicYear,
@@ -355,11 +378,13 @@ class RapotQuranController extends Controller
                 'juz' => $mode === 'juz_halaman' ? $selectedJuz : '',
                 'q' => trim((string) ($validated['q'] ?? '')),
             ], fn ($v) => $v !== ''))
-            ->with('status', "Nilai Juziyah Juz {$juzNumber} untuk {$saved} santri berhasil disimpan.");
+            ->with('status', $message);
     }
 
     /**
-     * Cetak Laporan Hasil Belajar Kelas Qur'an terpadu (Adab + Tahsin + Tahfidz + Surah 1–10).
+     * Cetak Laporan Hasil Belajar Kelas Qur'an per santri:
+     * - jenis=rapot (default): Rapot Qur'an Utama (Adab + Tahsin + Tahfidz + Surah 1–10)
+     * - jenis=lengkap: Rapot Qur'an Utama + seluruh Lampiran Juziyah santri dalam 1 PDF
      */
     public function cetak(Request $request, Student $student): Response
     {
@@ -367,56 +392,18 @@ class RapotQuranController extends Controller
 
         $academicYear = trim((string) $request->query('tahun_ajaran', $this->defaultAcademicYear()));
         $semester = in_array((int) $request->query('semester'), [1, 2], true) ? (int) $request->query('semester') : 1;
+        $jenis = (string) $request->query('jenis', 'rapot') === 'lengkap' ? 'lengkap' : 'rapot';
 
-        $tahsin = TahsinReport::query()
-            ->where('student_id', $student->id)
-            ->where('academic_year', $academicYear)
-            ->where('semester', $semester)
-            ->with(['assessments', 'coordinator', 'teacher', 'creator'])
-            ->first();
+        $sheets = $this->buildStudentSheets($student, $academicYear, $semester, $jenis, null);
+        $prefix = $jenis === 'lengkap' ? 'rapot-quran-lengkap' : 'rapot-quran';
 
-        $tahfidz = TahfidzReport::query()
-            ->where('student_id', $student->id)
-            ->where('academic_year', $academicYear)
-            ->where('semester', $semester)
-            ->with(['details', 'coordinator', 'examiner', 'creator'])
-            ->first();
-
-        $student->load('quranClasses.teacher');
-        [$teacher] = $this->resolveTeacherForStudent($student, $tahsin, $tahfidz, null, $academicYear);
-
-        $mainSurahs = $tahfidz?->details->whereNull('juz')->values() ?? collect();
-        if ($mainSurahs->isEmpty() && $tahfidz) {
-            $mainSurahs = $tahfidz->details->take(10)->values();
-        }
-
-        $adabAspect = $tahsin?->assessments->firstWhere('aspect', 'Adab');
-        $tahsinAspect = $tahsin?->assessments->firstWhere('aspect', 'Tahsin');
-
-        $pdf = Pdf::loadView('rapot-quran.pdf-rapot', [
-            'student' => $student,
-            'academicYear' => $academicYear,
-            'semester' => $semester,
-            'semesterLabel' => $semester === 1 ? 'GANJIL' : 'GENAP',
-            'adabNote' => $adabAspect?->note,
-            'tahsinTarget' => $tahsinAspect?->target,
-            'tahsinAchievement' => $tahsinAspect?->achievement ?? $tahsin?->level,
-            'tahsinScore' => $tahsinAspect?->score,
-            'tahsinPredikat' => $tahsinAspect?->predikat_label,
-            'tahsinNote' => $tahsinAspect?->note ?? $tahsin?->note,
-            'tahfidz' => $tahfidz,
-            'surahs' => $mainSurahs,
-            'coordinator' => $tahsin?->coordinator ?? $tahfidz?->coordinator,
-            'teacher' => $teacher,
-        ])->setPaper('a4', 'portrait');
-
-        $filename = Str::slug("rapot-quran-{$student->name}-{$academicYear}-s{$semester}").'.pdf';
-
-        return $pdf->stream($filename);
+        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
+            ->setPaper('a4', 'portrait')
+            ->stream(Str::slug("{$prefix}-{$student->name}-{$academicYear}-s{$semester}").'.pdf');
     }
 
     /**
-     * Cetak Lampiran Laporan Hasil Belajar Kelas Qur'an (Form Juziyah per Juz).
+     * Cetak Lampiran Laporan Hasil Belajar Kelas Qur'an per santri (per Juz atau semua Juz).
      */
     public function lampiran(Request $request, Student $student): Response
     {
@@ -428,33 +415,304 @@ class RapotQuranController extends Controller
             ? max(1, min(30, (int) $request->query('juz')))
             : null;
 
-        $tahfidz = TahfidzReport::query()
-            ->where('student_id', $student->id)
+        $sheets = $this->buildStudentSheets($student, $academicYear, $semester, 'lampiran', $juz);
+        $juzSlug = $juz !== null ? "juz-{$juz}" : 'semua-lampiran';
+
+        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
+            ->setPaper('a4', 'portrait')
+            ->stream(Str::slug("lampiran-quran-{$juzSlug}-{$student->name}-{$academicYear}-s{$semester}").'.pdf');
+    }
+
+    /** Jumlah santri per potongan PDF agar memori server tetap rendah saat cetak massal. */
+    public const PRINT_CHUNK_SIZE = 8;
+
+    /** Jumlah kelompok guru per potongan PDF untuk cetak Leger landscape. */
+    public const LEGER_CHUNK_SIZE = 2;
+
+    /**
+     * Cetak massal per Guru Qur'an atau lintas semua guru:
+     * - jenis=rapot    : semua Rapot Qur'an Utama (1 santri = 1 halaman)
+     * - jenis=lampiran : semua Lampiran Juziyah (opsional filter ?juz=30|29|1..28)
+     * - jenis=lengkap  : Rapot Utama + semua Lampiran tiap santri
+     * - jenis=leger    : Rekap tabel Leger landscape per Guru Qur'an
+     *
+     * Bila jumlah data melebihi 1 potongan dan parameter `?part` tidak diberikan,
+     * kembalikan halaman pemroses bertahap (partial) yang mengambil tiap potongan
+     * satu per satu lalu menggabungkannya menjadi satu berkas PDF siap unduh.
+     */
+    public function cetakSemua(Request $request): Response|View
+    {
+        $user = $request->user();
+        $allowedStudentIds = $this->allowedStudentIds($user);
+
+        $academicYear = trim((string) $request->query('tahun_ajaran', $this->defaultAcademicYear()));
+        $semester = in_array((int) $request->query('semester'), [1, 2], true) ? (int) $request->query('semester') : 1;
+        $search = trim((string) $request->query('q', ''));
+        $guruKey = trim((string) $request->query('guru', ''));
+        $jenis = in_array((string) $request->query('jenis', 'rapot'), ['rapot', 'lampiran', 'lengkap', 'leger'], true)
+            ? (string) $request->query('jenis', 'rapot')
+            : 'rapot';
+        $juz = $request->query('juz') !== null && $request->query('juz') !== ''
+            ? max(1, min(30, (int) $request->query('juz')))
+            : null;
+
+        $groups = $this->buildTeacherGroups($allowedStudentIds, $academicYear, $semester, $search, $juz);
+        if ($guruKey !== '' && $guruKey !== 'all') {
+            $groups = $groups->has($guruKey) ? collect([$guruKey => $groups->get($guruKey)]) : collect();
+        }
+        $groupList = $groups->values();
+
+        $scopeLabel = $guruKey !== '' && $guruKey !== 'all'
+            ? ($groupList->first()['teacher_name'] ?? 'Guru')
+            : 'Semua Guru';
+        $scopeSlug = Str::slug($scopeLabel);
+        $juzPart = $jenis === 'lampiran' && $juz !== null ? "-juz-{$juz}" : '';
+        $filename = $jenis === 'leger'
+            ? Str::slug("leger-quran-{$scopeSlug}-{$academicYear}-s{$semester}").'.pdf'
+            : Str::slug("cetak-quran-{$jenis}{$juzPart}-{$scopeSlug}-{$academicYear}-s{$semester}").'.pdf';
+
+        $isPartialRequest = $request->filled('part');
+        $part = max(1, (int) $request->query('part', 1));
+
+        if ($jenis === 'leger') {
+            $perPart = self::LEGER_CHUNK_SIZE;
+            $totalItems = $groupList->count();
+            $totalParts = max(1, (int) ceil($totalItems / $perPart));
+
+            if (! $isPartialRequest && $totalParts > 1) {
+                return $this->renderProgressView($request, $filename, $jenis, $juz, $scopeLabel, $academicYear, $semester, $totalItems, 'kelompok guru', $totalParts);
+            }
+
+            $chunkGroups = $groupList->slice(($part - 1) * $perPart, $perPart)->values();
+
+            return Pdf::loadView('rapot-quran.pdf-leger', [
+                'groups' => $chunkGroups,
+                'academicYear' => $academicYear,
+                'semesterLabel' => $semester === 1 ? 'GANJIL' : 'GENAP',
+                'statusOptions' => TahfidzReport::STATUSES,
+            ])
+                ->setPaper('a4', 'landscape')
+                ->stream($filename);
+        }
+
+        $allStudents = $groupList
+            ->flatMap(fn (array $group): Collection => $group['rows']->pluck('student'))
+            ->values();
+
+        $perPart = self::PRINT_CHUNK_SIZE;
+        $totalItems = $allStudents->count();
+        $totalParts = max(1, (int) ceil($totalItems / $perPart));
+
+        if (! $isPartialRequest && $totalParts > 1) {
+            return $this->renderProgressView($request, $filename, $jenis, $juz, $scopeLabel, $academicYear, $semester, $totalItems, 'santri', $totalParts);
+        }
+
+        $chunkStudents = $allStudents->slice(($part - 1) * $perPart, $perPart)->values();
+        $sheets = $this->buildStudentsSheets(
+            $chunkStudents,
+            $academicYear,
+            $semester,
+            $jenis,
+            $juz,
+            skipEmptyLampiran: true,
+        );
+
+        if ($isPartialRequest && $sheets === []) {
+            return response('', Response::HTTP_NO_CONTENT);
+        }
+
+        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
+            ->setPaper('a4', 'portrait')
+            ->stream($filename);
+    }
+
+    private function renderProgressView(
+        Request $request,
+        string $filename,
+        string $jenis,
+        ?int $juz,
+        string $scopeLabel,
+        string $academicYear,
+        int $semester,
+        int $totalItems,
+        string $unitLabel,
+        int $totalParts,
+    ): View {
+        $jenisLabels = [
+            'rapot' => "Rapot Qur'an Utama",
+            'lampiran' => $juz ? "Lampiran Juziyah Juz {$juz}" : 'Semua Lampiran Juziyah',
+            'lengkap' => "Rapot Qur'an Lengkap (Rapot + Lampiran)",
+            'leger' => "Leger Rekap Kelas Qur'an (Landscape)",
+        ];
+
+        $baseParams = array_filter([
+            'tahun_ajaran' => $academicYear,
+            'semester' => $semester,
+            'guru' => $request->query('guru', 'all'),
+            'jenis' => $jenis,
+            'juz' => $juz,
+            'q' => trim((string) $request->query('q', '')),
+        ], fn ($v) => $v !== '' && $v !== null);
+
+        $partUrls = [];
+        for ($i = 1; $i <= $totalParts; $i++) {
+            $partUrls[] = route('rapot-quran.cetak-semua', array_merge($baseParams, ['part' => $i]));
+        }
+
+        return view('rapot-quran.cetak-progress', [
+            'title' => $jenisLabels[$jenis] ?? "Rapot Qur'an",
+            'scopeLabel' => $scopeLabel,
+            'academicYear' => $academicYear,
+            'semesterLabel' => $semester === 1 ? 'Ganjil' : 'Genap',
+            'totalItems' => $totalItems,
+            'unitLabel' => $unitLabel,
+            'totalParts' => $totalParts,
+            'partUrls' => $partUrls,
+            'filename' => $filename,
+            'backUrl' => route('rapot-quran.index', array_filter([
+                'tahun_ajaran' => $academicYear,
+                'semester' => $semester,
+                'guru' => $request->query('guru') !== 'all' ? $request->query('guru') : null,
+            ], fn ($v) => $v !== '' && $v !== null)),
+        ]);
+    }
+
+    /**
+     * Susun daftar lembar cetak (rapot / lampiran / lengkap) untuk satu santri.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function buildStudentSheets(
+        Student $student,
+        string $academicYear,
+        int $semester,
+        string $jenis,
+        ?int $juz,
+        bool $skipEmptyLampiran = false,
+    ): array {
+        return $this->buildStudentsSheets(collect([$student]), $academicYear, $semester, $jenis, $juz, $skipEmptyLampiran);
+    }
+
+    /**
+     * Susun lembar cetak untuk sekumpulan santri sekaligus (tanpa N+1 query).
+     *
+     * @param  Collection<int, Student>  $students
+     * @return list<array<string, mixed>>
+     */
+    private function buildStudentsSheets(
+        Collection $students,
+        string $academicYear,
+        int $semester,
+        string $jenis,
+        ?int $juz,
+        bool $skipEmptyLampiran = false,
+    ): array {
+        if ($students->isEmpty()) {
+            return [];
+        }
+
+        $studentIds = $students->pluck('id')->all();
+
+        $tahsinByStudent = TahsinReport::query()
+            ->whereIn('student_id', $studentIds)
             ->where('academic_year', $academicYear)
             ->where('semester', $semester)
-            ->with(['details', 'examiner', 'creator'])
-            ->first();
+            ->with(['assessments', 'coordinator', 'teacher', 'creator'])
+            ->get()
+            ->keyBy('student_id');
 
-        $student->load('quranClasses.teacher');
-        [$teacher] = $this->resolveTeacherForStudent($student, null, $tahfidz, null, $academicYear);
+        $tahfidzByStudent = TahfidzReport::query()
+            ->whereIn('student_id', $studentIds)
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->with(['details', 'coordinator', 'examiner', 'creator'])
+            ->get()
+            ->keyBy('student_id');
 
-        $details = $tahfidz
-            ? ($juz !== null ? $tahfidz->details->where('juz', $juz)->values() : $tahfidz->details->values())
-            : collect();
+        EloquentCollection::make($students->all())->loadMissing('quranClasses.teacher');
 
-        $pdf = Pdf::loadView('rapot-quran.pdf-lampiran', [
-            'student' => $student,
-            'academicYear' => $academicYear,
-            'semesterLabel' => $semester === 1 ? 'GANJIL' : 'GENAP',
-            'juz' => $juz,
-            'details' => $details,
-            'teacher' => $teacher,
-        ])->setPaper('a4', 'portrait');
+        $semesterLabel = $semester === 1 ? 'GANJIL' : 'GENAP';
+        $sheets = [];
 
-        $juzSlug = $juz !== null ? "juz-{$juz}" : 'lampiran';
-        $filename = Str::slug("lampiran-quran-{$juzSlug}-{$student->name}-{$academicYear}-s{$semester}").'.pdf';
+        foreach ($students as $student) {
+            $tahsin = $tahsinByStudent->get($student->id);
+            $tahfidz = $tahfidzByStudent->get($student->id);
+            [$teacher] = $this->resolveTeacherForStudent($student, $tahsin, $tahfidz, null, $academicYear);
 
-        return $pdf->stream($filename);
+            if ($jenis === 'rapot' || $jenis === 'lengkap') {
+                $mainSurahs = $tahfidz?->details->whereNull('juz')->values() ?? collect();
+                if ($mainSurahs->isEmpty() && $tahfidz) {
+                    $mainSurahs = $tahfidz->details->take(10)->values();
+                }
+
+                $adabAspect = $tahsin?->assessments->firstWhere('aspect', 'Adab');
+                $tahsinAspect = $tahsin?->assessments->firstWhere('aspect', 'Tahsin');
+
+                $sheets[] = [
+                    'type' => 'rapot',
+                    'student' => $student,
+                    'academicYear' => $academicYear,
+                    'semesterLabel' => $semesterLabel,
+                    'adabNote' => $adabAspect?->note,
+                    'tahsinTarget' => $tahsinAspect?->target,
+                    'tahsinAchievement' => $tahsinAspect?->achievement ?? $tahsin?->level,
+                    'tahsinScore' => $tahsinAspect?->score,
+                    'tahsinPredikat' => $tahsinAspect?->predikat_label,
+                    'tahsinNote' => $tahsinAspect?->note ?? $tahsin?->note,
+                    'tahfidz' => $tahfidz,
+                    'surahs' => $mainSurahs,
+                    'coordinator' => $tahsin?->coordinator ?? $tahfidz?->coordinator,
+                    'teacher' => $teacher,
+                ];
+            }
+
+            if ($jenis === 'lampiran' || $jenis === 'lengkap') {
+                if ($juz !== null) {
+                    $details = $tahfidz?->details->where('juz', $juz)->values() ?? collect();
+                    if (! $skipEmptyLampiran || $details->isNotEmpty()) {
+                        $sheets[] = [
+                            'type' => 'lampiran',
+                            'student' => $student,
+                            'academicYear' => $academicYear,
+                            'semesterLabel' => $semesterLabel,
+                            'juz' => $juz,
+                            'details' => $details,
+                            'teacher' => $teacher,
+                        ];
+                    }
+                } else {
+                    $groupedByJuz = $tahfidz
+                        ? $tahfidz->details->whereNotNull('juz')->groupBy('juz')->sortKeysDesc()
+                        : collect();
+
+                    if ($groupedByJuz->isNotEmpty()) {
+                        foreach ($groupedByJuz as $juzKey => $details) {
+                            $sheets[] = [
+                                'type' => 'lampiran',
+                                'student' => $student,
+                                'academicYear' => $academicYear,
+                                'semesterLabel' => $semesterLabel,
+                                'juz' => (int) $juzKey,
+                                'details' => $details->values(),
+                                'teacher' => $teacher,
+                            ];
+                        }
+                    } elseif (! $skipEmptyLampiran && $jenis === 'lampiran') {
+                        $sheets[] = [
+                            'type' => 'lampiran',
+                            'student' => $student,
+                            'academicYear' => $academicYear,
+                            'semesterLabel' => $semesterLabel,
+                            'juz' => null,
+                            'details' => $tahfidz?->details->values() ?? collect(),
+                            'teacher' => $teacher,
+                        ];
+                    }
+                }
+            }
+        }
+
+        return $sheets;
     }
 
     private function authorizeStudent(User $user, int $studentId): void

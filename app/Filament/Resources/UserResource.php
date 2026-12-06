@@ -108,6 +108,10 @@ class UserResource extends Resource
                             ->label('No. Telepon')
                             ->tel()
                             ->maxLength(20),
+                        Forms\Components\TextInput::make('nip')
+                            ->label('NITP')
+                            ->placeholder('mis. 201907 1 024')
+                            ->maxLength(50),
                         Forms\Components\TextInput::make('password')
                             ->label('Password')
                             ->password()
@@ -148,6 +152,11 @@ class UserResource extends Resource
                         default => 'gray',
                     })
                     ->sortable(),
+                Tables\Columns\TextColumn::make('nip')
+                    ->label('NITP')
+                    ->placeholder('—')
+                    ->searchable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('phone')
                     ->label('No. Telepon')
                     ->searchable()

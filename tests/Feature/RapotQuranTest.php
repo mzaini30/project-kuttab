@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\RapotQuranController;
 use App\Models\Campus;
 use App\Models\QuranClass;
 use App\Models\Role;
+use App\Models\Rombel;
 use App\Models\Student;
 use App\Models\TahfidzDetail;
 use App\Models\TahfidzReport;
@@ -424,6 +426,58 @@ class RapotQuranTest extends TestCase
         $this->actingAs($admin)
             ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru=all&jenis=lampiran&juz=30&part=1')
             ->assertNoContent();
+    }
+
+    public function test_kuttab_mengambil_dari_rombel_dan_nitp_selalu_tampil(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guru = User::factory()->create(['role' => 'tutor', 'name' => 'Akhmad Yudha', 'nip' => 'NITP. 201907 1 024']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+        $santri = Student::create([
+            'campus_id' => $campus->id,
+            'name' => 'Ibnu Nabil Abimanyu',
+            'nis' => '210206',
+            'gender' => 'L',
+            'grade_level' => 5,
+            'kuttab' => null,
+            'status' => 'active',
+        ]);
+
+        $rombel = Rombel::create([
+            'campus_id' => $campus->id,
+            'name' => 'Khaamis Alif 5A',
+            'academic_year' => '2026/2027',
+            'level' => 'Khaamis',
+            'parallel' => 'Alif',
+            'code' => '5A',
+        ]);
+        $rombel->students()->attach($santri->id);
+
+        TahsinReport::create([
+            'student_id' => $santri->id,
+            'semester' => 1,
+            'academic_year' => '2026/2027',
+            'quran_teacher_id' => $guru->id,
+            'level' => "Al Qur'an",
+        ]);
+
+        // Tampilan halaman menampilkan nama rombel di bawah nama santri.
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1')
+            ->assertSuccessful()
+            ->assertSee('Ibnu Nabil Abimanyu')
+            ->assertSee('Khaamis Alif 5A');
+
+        // Render template PDF langsung untuk memeriksa teks KUTTAB (rombel) dan NITP.
+        $controller = app(RapotQuranController::class);
+        $method = new \ReflectionMethod($controller, 'buildStudentSheets');
+        $sheets = $method->invoke($controller, $santri, '2026/2027', 1, 'rapot', null);
+
+        $html = view('rapot-quran.pdf-bundle', ['sheets' => $sheets])->render();
+        $this->assertStringContainsString('Khaamis Alif 5A', $html);
+        $this->assertStringContainsString('NITP. 201907 1 024', $html);
+        $this->assertStringNotContainsString('NITP. NITP.', $html);
+        $this->assertStringContainsString('NITP. ...........................', $html);
     }
 
     public function test_rapot_dikelompokkan_per_sidebar_guru_quran(): void

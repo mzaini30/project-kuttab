@@ -8,7 +8,7 @@
 <table class="ident">
     <tr><td class="lbl">NAMA SANTRI</td><td class="col">:</td><td class="bold">{{ $sheet['student']->name }}</td></tr>
     <tr><td class="lbl">NIS</td><td class="col">:</td><td>{{ $sheet['student']->nis ?? '-' }}</td></tr>
-    <tr><td class="lbl">KUTTAB</td><td class="col">:</td><td>{{ $sheet['student']->kuttab ?? '-' }}</td></tr>
+    <tr><td class="lbl">KUTTAB</td><td class="col">:</td><td>{{ $sheet['kuttabLabel'] }}</td></tr>
 </table>
 
 <table class="grid">
@@ -67,18 +67,14 @@
             <div>Koordinator Qur'an</div>
             <div class="space"></div>
             <div class="bold">{{ $sheet['coordinator']?->name ?? '(...........................)' }}</div>
-            @if ($sheet['coordinator']?->nip)
-                <div>NITP. {{ $sheet['coordinator']->nip }}</div>
-            @endif
+            <div>{{ $sheet['coordinatorNitp'] }}</div>
         </td>
         <td style="width: 50%;">
             <div>Samarinda, {{ $tanggal }}</div>
             <div>Guru Al Qur'an</div>
             <div class="space"></div>
             <div class="bold">{{ $sheet['teacher']?->name ?? '(...........................)' }}</div>
-            @if ($sheet['teacher']?->nip)
-                <div>NITP. {{ $sheet['teacher']->nip }}</div>
-            @endif
+            <div>{{ $sheet['teacherNitp'] }}</div>
         </td>
     </tr>
 </table>

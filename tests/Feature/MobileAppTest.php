@@ -376,6 +376,80 @@ class MobileAppTest extends TestCase
         }
     }
 
+    public function test_input_nilai_nak_akademik_ujian_pakai_tel_dan_mendukung_koma(): void
+    {
+        $sheet = $this->makeSheet(2);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor);
+
+        foreach ([
+            route('m.nak', $sheet),
+            route('m.akademik', [$sheet, 'assignments']),
+            route('m.ujian', [$sheet, 'mid']),
+        ] as $url) {
+            $this->get($url)
+                ->assertSuccessful()
+                ->assertSee('type="tel"', escape: false)
+                ->assertSee('data-nav-nilai=', escape: false)
+                ->assertDontSee('type="number"', escape: false);
+        }
+
+        $this->post(route('m.nak.simpan', $sheet), [
+            'remidi' => [$row->id => '85,5'],
+        ])->assertRedirect();
+
+        $this->assertEquals(85.5, (float) $row->fresh()->academic_override);
+    }
+
+    public function test_remidi_lebih_kecil_dari_nak_memunculkan_warning_dan_dipakai_untuk_nilai_rapot(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        // Sikap = 90 (bobot 55%), NAK = 80 (NTH=80, NUH=80, MID=80, Smt=80; bobot 45%)
+        $row->setMeetingAspects(0, ['d' => 30, 't' => 30, 'a' => 30]);
+        $row->setScoreAt('assignments', 0, 80);
+        $row->setScoreAt('quizzes', 0, 80);
+        $row->mid_score = 80;
+        $row->semester_score = 80;
+        $row->save();
+
+        // Simpan Remidi = 70 (< NAK 80) → muncul flash warning.
+        $this->actingAs($this->tutor)
+            ->post(route('m.nak.simpan', $sheet), [
+                'remidi' => [$row->id => '70'],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('warning');
+
+        $row->refresh();
+        $row->setRelation('scoreSheet', $sheet);
+
+        // Nilai Rapot memakai Remidi (70), bukan NAK (80): 90*55% + 70*45% = 49.5 + 31.5 = 81.0
+        $this->assertSame(80.0, $row->academic_computed);
+        $this->assertSame(70.0, $row->academic_final);
+        $this->assertSame(81.0, $row->report_score);
+
+        // Halaman NAK menampilkan peringatan untuk santri tersebut & skrip auto-save.
+        $this->actingAs($this->tutor)
+            ->get(route('m.nak', $sheet))
+            ->assertSuccessful()
+            ->assertSee('nilai Remidi lebih kecil dari NAK')
+            ->assertSee('Auto-save aktif');
+
+        // Auto-save via JSON juga menyimpan & menyertakan pesan peringatan bila < NAK.
+        $this->actingAs($this->tutor)
+            ->postJson(route('m.nak.simpan', $sheet), [
+                'remidi' => [$row->id => '72,5'],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true])
+            ->assertJsonPath('pesan', 'Nilai remidi tersimpan (peringatan: 1 santri di bawah NAK).');
+
+        $this->assertEquals(72.5, (float) $row->fresh()->academic_override);
+    }
+
     // ------------------------------------------------------------------- PWA
 
     public function test_berkas_pwa_tersedia(): void

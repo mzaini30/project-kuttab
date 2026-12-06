@@ -50,7 +50,7 @@ class DaftarHadir extends Page
     public function mount(): void
     {
         $this->form->fill([
-            'rombel_id' => null,
+            'rombel_id' => $this->rombelOptions()->keys()->first(),
             'semester' => now()->month >= 7 ? 1 : 2,
             'month' => now()->format('Y-m'),
         ]);
@@ -62,27 +62,29 @@ class DaftarHadir extends Page
     {
         return $form
             ->schema([
-                Forms\Components\Select::make('rombel_id')
-                    ->label('Rombel / Kelas')
-                    ->options(fn (): array => $this->rombelOptions()->all())
-                    ->placeholder('Semua Rombel')
-                    ->searchable()
-                    ->live()
-                    ->afterStateUpdated(fn () => $this->loadAbsensi()),
                 Forms\Components\Select::make('semester')
                     ->label('Semester')
                     ->options([1 => 'Ganjil', 2 => 'Genap'])
-                    ->native(false)
                     ->live()
                     ->afterStateUpdated(fn () => $this->loadAbsensi()),
                 Forms\Components\Select::make('month')
                     ->label('Bulan (Matriks Jurnal)')
                     ->options(fn (): array => $this->monthOptions())
-                    ->native(false)
                     ->live(),
             ])
             ->statePath('data')
-            ->columns(3);
+            ->columns(2);
+    }
+
+    /** Pindah ke rombel lain dari navbar rombel di kiri. */
+    public function pilihRombel(int $rombelId): void
+    {
+        if (! $this->rombelOptions()->has($rombelId)) {
+            return;
+        }
+
+        $this->data['rombel_id'] = $rombelId;
+        $this->loadAbsensi();
     }
 
     /**
@@ -135,9 +137,29 @@ class DaftarHadir extends Page
     }
 
     /**
-     * Daftar rombel yang ditampilkan pada bagian input semester (dikelompokkan
-     * per rombel tanpa pagination). Bila filter rombel dikosongkan, seluruh
-     * rombel yang berhak diakses ikut ditampilkan sekaligus.
+     * Daftar seluruh rombel yang berhak diakses lengkap dengan jumlah santri
+     * untuk navbar rombel di sisi kiri.
+     *
+     * @return Collection<int, Rombel>
+     */
+    public function getNavRombelsProperty(): Collection
+    {
+        $allowedIds = $this->rombelOptions()->keys();
+
+        if ($allowedIds->isEmpty()) {
+            return collect();
+        }
+
+        return Rombel::query()
+            ->whereIn('id', $allowedIds)
+            ->withCount('students')
+            ->ordered()
+            ->get();
+    }
+
+    /**
+     * Rombel yang sedang aktif ditampilkan (satu rombel per tampilan agar
+     * tidak menumpuk memanjang ke bawah).
      *
      * @return Collection<int, Rombel>
      */
@@ -149,22 +171,15 @@ class DaftarHadir extends Page
             return collect();
         }
 
-        $selectedId = $this->data['rombel_id'] ?? null;
+        $selectedId = $this->data['rombel_id'] ?? $allowedIds->first();
 
-        if (filled($selectedId)) {
-            if (! $allowedIds->contains((int) $selectedId)) {
-                return collect();
-            }
-
-            $ids = [(int) $selectedId];
-        } else {
-            $ids = $allowedIds->all();
+        if (! $allowedIds->contains((int) $selectedId)) {
+            $selectedId = $allowedIds->first();
         }
 
         return Rombel::query()
-            ->whereIn('id', $ids)
+            ->whereKey((int) $selectedId)
             ->with('students')
-            ->ordered()
             ->get();
     }
 

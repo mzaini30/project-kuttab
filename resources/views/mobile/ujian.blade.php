@@ -29,8 +29,8 @@
                         <span class="flex-1 truncate text-sm font-medium text-slate-800">
                             {{ $row->student?->name ?? 'Santri' }}
                         </span>
-                        <input type="number" name="nilai[{{ $row->id }}]" inputmode="numeric"
-                               min="0" max="100" step="1"
+                        <input type="tel" name="nilai[{{ $row->id }}]" inputmode="numeric"
+                               autocomplete="off" data-nav-nilai="int"
                                value="{{ $row->{$column} !== null ? (int) $row->{$column} : '' }}"
                                placeholder="—"
                                class="w-20 rounded-xl border-slate-200 py-2.5 text-center text-base font-semibold

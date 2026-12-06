@@ -42,6 +42,7 @@ class ReportCardPdfController extends Controller
             'student',
             'grades.subject',
             'rombel.homeroomTeacher',
+            'rombel.assistantTeacher',
             'homeroomTeacher',
             'principal',
         ]);

@@ -37,9 +37,9 @@
                         <span class="flex-1 truncate text-sm font-medium text-slate-800">
                             {{ $row->student?->name ?? 'Santri' }}
                         </span>
-                        {{-- inputmode numeric: keyboard angka langsung terbuka di HP. --}}
-                        <input type="number" name="nilai[{{ $row->id }}]" inputmode="numeric"
-                               min="0" max="100" step="1"
+                        {{-- type tel + inputmode numeric: keyboard angka di HP tanpa step panah di desktop. --}}
+                        <input type="tel" name="nilai[{{ $row->id }}]" inputmode="numeric"
+                               autocomplete="off" data-nav-nilai="int"
                                value="{{ $row->scoreAt($jenis, $index) !== null ? (int) $row->scoreAt($jenis, $index) : '' }}"
                                placeholder="—"
                                class="w-20 rounded-xl border-slate-200 py-2.5 text-center text-base font-semibold

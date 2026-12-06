@@ -88,7 +88,7 @@
             @endforeach
         </div>
         <p class="mt-3 px-1 text-xs text-slate-400">
-            Nilai rapot = rata-rata sikap {{ $sheet->weight_attitude }}% + NAK {{ $sheet->weight_academic }}%.
+            Nilai rapot = rata-rata sikap {{ $sheet->weight_attitude }}% + nilai Remidi/NAK {{ $sheet->weight_academic }}%.
         </p>
     @endif
 </x-mobile.layout>

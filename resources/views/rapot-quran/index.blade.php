@@ -528,7 +528,7 @@
                                                         <strong>{{ $row['student']->name }}</strong>
                                                         <div class="muted">
                                                             {{ $row['student']->nis ? 'NIS ' . $row['student']->nis : '' }}
-                                                            {{ $row['student']->kuttab ? ' · ' . $row['student']->kuttab : '' }}
+                                                            {{ $row['kuttab_label'] !== '-' ? ' · ' . $row['kuttab_label'] : '' }}
                                                         </div>
                                                         <div class="row-links">
                                                             <a
@@ -734,7 +734,7 @@
                                                         <strong>{{ $row['student']->name }}</strong>
                                                         <div class="muted">
                                                             {{ $row['student']->nis ? 'NIS ' . $row['student']->nis : '' }}
-                                                            {{ $row['student']->kuttab ? ' · ' . $row['student']->kuttab : '' }}
+                                                            {{ $row['kuttab_label'] !== '-' ? ' · ' . $row['kuttab_label'] : '' }}
                                                         </div>
                                                         <div class="row-links">
                                                             <a

@@ -379,7 +379,8 @@ class AttendanceRecapTest extends TestCase
         ]);
         $rombel2->students()->attach($santriRombel2->id, ['roll_number' => 1]);
 
-        // Tanpa filter rombel, seluruh rombel yang diampu tampil dikelompokkan per rombel tanpa pagination.
+        // Daftar rombel tampil di navbar kiri; konten tengah hanya memuat 1 rombel aktif
+        // (tidak menumpuk semua rombel) dan input memakai type="tel".
         Livewire::actingAs($this->tutor)
             ->test(DaftarHadir::class)
             ->set('data.semester', 1)
@@ -389,14 +390,21 @@ class AttendanceRecapTest extends TestCase
             ->assertSee('Ahmad')
             ->assertSee('Bilal')
             ->assertSee('Chalid')
-            ->assertSee('Daud')
+            ->assertDontSee('Daud')
+            ->assertSeeHtml('type="tel"')
+            ->assertSeeHtml('data-absen-col="sick_days"')
+            ->assertDontSeeHtml('type="number"')
             ->set("absensi.{$this->rombel->id}.{$this->students[0]->id}", [
                 'sick_days' => 2,
                 'permit_days' => 1,
                 'absent_days' => 3,
             ])
             ->call('simpanAbsensi', $this->rombel->id)
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            // Pindah ke rombel kedua lewat navbar kiri.
+            ->call('pilihRombel', $rombel2->id)
+            ->assertSee('Daud')
+            ->assertDontSee('Ahmad');
 
         $card = ReportCard::query()
             ->where('student_id', $this->students[0]->id)

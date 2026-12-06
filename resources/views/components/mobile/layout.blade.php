@@ -45,6 +45,12 @@
         </div>
     @endif
 
+    @if (session('warning'))
+        <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="alert">
+            {{ session('warning') }}
+        </div>
+    @endif
+
     @if ($errors->any())
         <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             @foreach ($errors->all() as $error)
@@ -61,6 +67,157 @@
 @else
     @includeWhen(auth()->check(), 'mobile.partials.nav')
 @endisset
+
+<script>
+    // Navigasi Panah Atas/Bawah & Enter antar input nilai (NAK, NTH/NUH, Ujian).
+    document.addEventListener('keydown', (e) => {
+        const el = e.target;
+        if (!el || !el.matches('input[data-nav-nilai]')) return;
+
+        const isUp = e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey);
+        const isDown = e.key === 'ArrowDown' || (e.key === 'Enter' && !e.shiftKey);
+        if (!isUp && !isDown) return;
+
+        const form = el.closest('form') || document;
+        const inputs = Array.from(form.querySelectorAll('input[data-nav-nilai]'));
+        const idx = inputs.indexOf(el);
+        if (idx === -1) return;
+
+        const target = inputs[isUp ? idx - 1 : idx + 1];
+        if (target) {
+            e.preventDefault();
+            target.focus();
+            try { target.select(); } catch {}
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+        }
+    });
+
+    document.addEventListener('input', (e) => {
+        const el = e.target;
+        if (!el || !el.matches('input[data-nav-nilai]')) return;
+
+        const mode = el.dataset.navNilai;
+        let clean = el.value;
+        if (mode === 'decimal') {
+            clean = clean.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+            const dot = clean.indexOf('.');
+            if (dot !== -1) {
+                clean = clean.slice(0, dot + 1) + clean.slice(dot + 1).replace(/\./g, '');
+            }
+        } else {
+            clean = clean.replace(/\D/g, '');
+        }
+        if (el.value !== clean) el.value = clean;
+    });
+
+    // Auto-save terdebounced untuk form nilai mobile (NAK, Tugas, Ulangan, MID, Semester).
+    (() => {
+        const form = document.querySelector('form[data-antrian]');
+        if (!form || !form.querySelector('input[data-nav-nilai]')) return;
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        let statusEl = null;
+        if (submitBtn?.parentElement) {
+            statusEl = document.createElement('div');
+            statusEl.className = 'mb-1.5 text-center text-[11px] font-semibold text-slate-500';
+            statusEl.setAttribute('aria-live', 'polite');
+            statusEl.textContent = 'Auto-save aktif';
+            submitBtn.parentElement.insertBefore(statusEl, submitBtn);
+        }
+
+        let timer = null;
+        let inFlight = false;
+        let pending = false;
+
+        const setStatus = (text, tone = 'muted') => {
+            if (!statusEl) return;
+            statusEl.textContent = text;
+            statusEl.className = 'mb-1.5 text-center text-[11px] font-semibold ' + (
+                tone === 'ok' ? 'text-kuttab-700' :
+                tone === 'warn' ? 'text-amber-700' :
+                tone === 'err' ? 'text-red-600' : 'text-slate-500'
+            );
+        };
+
+        const csrfHeaders = () => {
+            const cookie = document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='));
+            if (cookie) return { 'X-XSRF-TOKEN': decodeURIComponent(cookie.split('=')[1]) };
+            const meta = document.querySelector('meta[name="csrf-token"]')?.content;
+            return meta ? { 'X-CSRF-TOKEN': meta } : {};
+        };
+
+        const nowTime = () => new Date().toLocaleTimeString('id-ID', {
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+        });
+
+        const performSave = async () => {
+            if (inFlight) {
+                pending = true;
+                return;
+            }
+            if (!navigator.onLine) {
+                setStatus('Luring — klik Simpan untuk antre di perangkat', 'warn');
+                return;
+            }
+
+            inFlight = true;
+            pending = false;
+            setStatus('Menyimpan otomatis…', 'warn');
+
+            try {
+                const pairs = [...new FormData(form)].filter(([k]) => k !== '_token');
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                        ...csrfHeaders(),
+                    },
+                    body: new URLSearchParams(pairs).toString(),
+                });
+
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    setStatus(`Tersimpan otomatis · ${nowTime()}`, 'ok');
+                } else {
+                    const firstErr = data?.errors ? Object.values(data.errors)[0]?.[0] : null;
+                    setStatus(firstErr || data?.pesan || 'Gagal auto-save, klik Simpan manual', 'err');
+                }
+            } catch {
+                setStatus('Koneksi terputus — klik Simpan untuk antre luring', 'warn');
+            } finally {
+                inFlight = false;
+                if (pending) performSave();
+            }
+        };
+
+        form.addEventListener('input', (e) => {
+            if (!e.target?.matches('input[data-nav-nilai]')) return;
+            clearTimeout(timer);
+            setStatus('Perubahan belum tersimpan…', 'warn');
+            timer = setTimeout(() => {
+                timer = null;
+                performSave();
+            }, 700);
+        });
+
+        form.addEventListener('submit', () => {
+            clearTimeout(timer);
+            timer = null;
+            pending = false;
+        });
+
+        window.addEventListener('beforeunload', (e) => {
+            if (timer !== null || inFlight || pending) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+    })();
+</script>
 
 </body>
 </html>

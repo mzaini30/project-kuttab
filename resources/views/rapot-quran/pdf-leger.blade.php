@@ -68,8 +68,8 @@
                             <td class="c nowrap">{{ $row['student']->nis ?? '-' }}</td>
                             <td>
                                 <strong>{{ $row['student']->name }}</strong>
-                                @if ($row['student']->kuttab)
-                                    <div style="color: #555;">{{ $row['student']->kuttab }}</div>
+                                @if ($row['kuttab_label'] !== '-')
+                                    <div style="color: #555;">{{ $row['kuttab_label'] }}</div>
                                 @endif
                             </td>
                             <td>{{ $row['adab_note'] ?: '-' }}</td>

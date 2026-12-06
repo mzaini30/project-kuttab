@@ -629,7 +629,7 @@ class RapotQuranController extends Controller
             ->get()
             ->keyBy('student_id');
 
-        EloquentCollection::make($students->all())->loadMissing('quranClasses.teacher');
+        EloquentCollection::make($students->all())->loadMissing(['quranClasses.teacher', 'rombels']);
 
         $semesterLabel = $semester === 1 ? 'GANJIL' : 'GENAP';
         $sheets = [];
@@ -638,6 +638,10 @@ class RapotQuranController extends Controller
             $tahsin = $tahsinByStudent->get($student->id);
             $tahfidz = $tahfidzByStudent->get($student->id);
             [$teacher] = $this->resolveTeacherForStudent($student, $tahsin, $tahfidz, null, $academicYear);
+            $coordinator = $tahsin?->coordinator ?? $tahfidz?->coordinator;
+            $kuttabLabel = $this->resolveKuttabLabel($student, $academicYear);
+            $coordinatorNitp = $this->formatNitp($coordinator?->nip);
+            $teacherNitp = $this->formatNitp($teacher?->nip);
 
             if ($jenis === 'rapot' || $jenis === 'lengkap') {
                 $mainSurahs = $tahfidz?->details->whereNull('juz')->values() ?? collect();
@@ -651,6 +655,7 @@ class RapotQuranController extends Controller
                 $sheets[] = [
                     'type' => 'rapot',
                     'student' => $student,
+                    'kuttabLabel' => $kuttabLabel,
                     'academicYear' => $academicYear,
                     'semesterLabel' => $semesterLabel,
                     'adabNote' => $adabAspect?->note,
@@ -661,8 +666,10 @@ class RapotQuranController extends Controller
                     'tahsinNote' => $tahsinAspect?->note ?? $tahsin?->note,
                     'tahfidz' => $tahfidz,
                     'surahs' => $mainSurahs,
-                    'coordinator' => $tahsin?->coordinator ?? $tahfidz?->coordinator,
+                    'coordinator' => $coordinator,
+                    'coordinatorNitp' => $coordinatorNitp,
                     'teacher' => $teacher,
+                    'teacherNitp' => $teacherNitp,
                 ];
             }
 
@@ -673,11 +680,13 @@ class RapotQuranController extends Controller
                         $sheets[] = [
                             'type' => 'lampiran',
                             'student' => $student,
+                            'kuttabLabel' => $kuttabLabel,
                             'academicYear' => $academicYear,
                             'semesterLabel' => $semesterLabel,
                             'juz' => $juz,
                             'details' => $details,
                             'teacher' => $teacher,
+                            'teacherNitp' => $teacherNitp,
                         ];
                     }
                 } else {
@@ -690,22 +699,26 @@ class RapotQuranController extends Controller
                             $sheets[] = [
                                 'type' => 'lampiran',
                                 'student' => $student,
+                                'kuttabLabel' => $kuttabLabel,
                                 'academicYear' => $academicYear,
                                 'semesterLabel' => $semesterLabel,
                                 'juz' => (int) $juzKey,
                                 'details' => $details->values(),
                                 'teacher' => $teacher,
+                                'teacherNitp' => $teacherNitp,
                             ];
                         }
                     } elseif (! $skipEmptyLampiran && $jenis === 'lampiran') {
                         $sheets[] = [
                             'type' => 'lampiran',
                             'student' => $student,
+                            'kuttabLabel' => $kuttabLabel,
                             'academicYear' => $academicYear,
                             'semesterLabel' => $semesterLabel,
                             'juz' => null,
                             'details' => $tahfidz?->details->values() ?? collect(),
                             'teacher' => $teacher,
+                            'teacherNitp' => $teacherNitp,
                         ];
                     }
                 }
@@ -861,6 +874,8 @@ class RapotQuranController extends Controller
             }
         }
 
+        EloquentCollection::make(array_values($students))->loadMissing('rombels');
+
         $buckets = [];
 
         foreach ($students as $studentId => $student) {
@@ -914,6 +929,7 @@ class RapotQuranController extends Controller
 
             $buckets[$key]['rows']->push([
                 'student' => $student,
+                'kuttab_label' => $this->resolveKuttabLabel($student, $academicYear),
                 'adab_note' => $adabAspect?->note,
                 'tahsin_target' => $tahsinAspect?->target,
                 'tahsin_achievement' => $tahsinAspect?->achievement ?? $tahsin?->level,
@@ -1045,6 +1061,34 @@ class RapotQuranController extends Controller
                 'note' => $note,
             ],
         );
+    }
+
+    /**
+     * Label Kuttab / Rombel santri: utamakan nama Rombel pada tahun ajaran terkait,
+     * lalu rombel terbaru, lalu kolom `students.kuttab`.
+     */
+    private function resolveKuttabLabel(Student $student, string $academicYear): string
+    {
+        if ($student->relationLoaded('rombels') && $student->rombels->isNotEmpty()) {
+            $rombel = $student->rombels->firstWhere('academic_year', $academicYear)
+                ?? $student->rombels->sortByDesc('academic_year')->first();
+
+            if ($rombel && filled($rombel->name)) {
+                return $rombel->name;
+            }
+        }
+
+        return filled($student->kuttab) ? $student->kuttab : '-';
+    }
+
+    /**
+     * Format NITP untuk tanda tangan PDF tanpa menggandakan awalan "NITP.".
+     */
+    private function formatNitp(?string $nip): string
+    {
+        $clean = trim((string) preg_replace('/^NITP\.?\s*/i', '', (string) ($nip ?? '')));
+
+        return $clean !== '' ? "NITP. {$clean}" : 'NITP. ...........................';
     }
 
     private function cleanText(mixed $value): ?string

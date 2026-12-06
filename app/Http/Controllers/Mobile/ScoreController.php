@@ -171,10 +171,21 @@ class ScoreController extends Controller
     {
         $this->authorizeSheet($sheet);
 
+        if (is_array($request->input('remidi'))) {
+            $request->merge([
+                'remidi' => array_map(
+                    fn ($v) => is_string($v) ? str_replace(',', '.', trim($v)) : $v,
+                    $request->input('remidi'),
+                ),
+            ]);
+        }
+
         $data = $request->validate([
             'remidi' => ['array'],
             'remidi.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
+
+        $lowerCount = 0;
 
         foreach ($this->rows($sheet) as $row) {
             if (! array_key_exists($row->id, $data['remidi'] ?? [])) {
@@ -195,12 +206,23 @@ class ScoreController extends Controller
                 $override = null;
             } else {
                 $override = (float) $value;
+                if ($computed !== null && $override < round($computed, 1)) {
+                    $lowerCount++;
+                }
             }
 
             $row->update(['academic_override' => $override]);
         }
 
-        return $this->tersimpan($request, 'Nilai remidi (NAK) tersimpan.');
+        $pesan = $lowerCount > 0
+            ? "Nilai remidi tersimpan (peringatan: {$lowerCount} santri di bawah NAK)."
+            : 'Nilai remidi (NAK) tersimpan.';
+
+        if ($lowerCount > 0 && ! $request->expectsJson()) {
+            session()->flash('warning', "Peringatan: {$lowerCount} santri memiliki nilai Remidi lebih kecil dari NAK.");
+        }
+
+        return $this->tersimpan($request, $pesan);
     }
 
     // ------------------------------------------------------------------ REKAP

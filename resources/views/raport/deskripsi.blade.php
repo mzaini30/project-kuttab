@@ -5,9 +5,24 @@
     $student = $report->student;
     $byCategory = $report->gradesByCategory();
     $rombel = $report->resolvedRombel();
-    $rombelName = $rombel?->name;
-    $nomor = $report->roll_number;
-    $wali = $report->homeroomTeacher ?? $rombel?->homeroomTeacher;
+
+    // Format Kuttab seperti contoh resmi: "Tamhidi" atau "Tsaani Alif".
+    $kuttabDisplay = $rombel
+        ? trim(implode(' ', array_filter([$rombel->level, $rombel->paralel]))) ?: $rombel->name
+        : ($report->kuttabLabel() ?? '-');
+
+    // Penandatangan wali kelas: 2 kolom (Wali Kelas 1 & 2) bila ada pendamping (Tamhidi/Awwal),
+    // 1 kolom (Wali Kelas) bila tunggal (Tsaani ke atas).
+    $signatories = $report->midSignatories();
+    $waliSatu = $signatories[0] ?? ($report->homeroomTeacher ?? $rombel?->homeroomTeacher);
+    $waliDua = $signatories[1] ?? null;
+    $principal = $report->principal;
+
+    $formatNitp = static function (?string $nip): string {
+        $clean = trim((string) preg_replace('/^NITP\.?\s*/i', '', (string) ($nip ?? '')));
+
+        return $clean !== '' ? "NITP. {$clean}" : 'NITP. ...........................';
+    };
 
     $bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     $tanggal = now()->day . ' ' . $bulan[(int) now()->month] . ' ' . now()->year;
@@ -17,71 +32,68 @@
 <head>
     <meta charset="utf-8">
     <style>
-        @page { margin: 20mm 18mm; }
-        * { font-family: DejaVu Sans, sans-serif; }
-        body { font-size: 10.5px; color: #111; margin: 0; }
+        @page { margin: 18mm 18mm; }
+        * { font-family: DejaVu Serif, Georgia, serif; }
+        body { font-size: 11px; color: #000; margin: 0; line-height: 1.4; }
         .center { text-align: center; }
-        .right { text-align: right; }
         .bold { font-weight: bold; }
+        .underline { text-decoration: underline; }
 
-        .kop { text-align: center; margin-bottom: 6px; }
-        .kop .title { font-size: 13.5px; font-weight: bold; letter-spacing: .4px; }
-        .kop .sub { font-size: 12px; font-weight: bold; }
-        .kop .period { font-size: 10.5px; margin-top: 2px; }
-        hr.rule { border: none; border-top: 2px solid #111; margin: 6px 0 10px; }
+        .kop { text-align: center; margin-bottom: 14px; }
+        .kop .title { font-size: 13px; font-weight: bold; letter-spacing: .3px; }
+        .kop .sub { font-size: 13px; font-weight: bold; margin-top: 2px; }
+        .kop .period { font-size: 11px; margin-top: 2px; }
 
-        table.ident { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10.5px; }
-        table.ident td { padding: 1px 4px; vertical-align: top; }
-        table.ident td.label { width: 90px; }
-        table.ident td.colon { width: 10px; }
+        table.ident { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px; }
+        table.ident td { padding: 1.5px 4px; vertical-align: top; }
+        table.ident td.label { width: 100px; }
+        table.ident td.colon { width: 12px; }
 
         table.deskripsi { width: 100%; border-collapse: collapse; }
-        table.deskripsi th, table.deskripsi td { border: 1px solid #333; padding: 5px 6px; vertical-align: top; }
-        table.deskripsi th { background: #f0f0f0; text-align: center; font-size: 10.5px; }
-        table.deskripsi td.cat { vertical-align: middle; text-align: center; font-weight: bold; background: #fafafa; width: 82px; }
-        table.deskripsi td.no { text-align: center; width: 24px; }
-        table.deskripsi td.mapel { width: 125px; font-weight: bold; }
-        table.deskripsi td.predikat { text-align: center; width: 82px; }
-        table.deskripsi td.uraian { text-align: justify; line-height: 1.45; white-space: pre-line; }
+        table.deskripsi th, table.deskripsi td {
+            border: 1px solid #000; padding: 6px 8px; vertical-align: middle;
+        }
+        table.deskripsi th { text-align: center; font-weight: bold; font-size: 11px; }
+        table.deskripsi td.cat { width: 21%; text-align: center; }
+        table.deskripsi td.mapel { width: 23%; text-align: center; }
+        table.deskripsi td.uraian { width: 56%; text-align: left; vertical-align: top; white-space: pre-line; }
+        table.deskripsi tr { page-break-inside: avoid; }
 
-        .footer-grid { width: 100%; margin-top: 12px; border-collapse: collapse; }
-        .footer-grid td { vertical-align: top; padding: 0; }
+        .after-table { margin-top: 14px; }
+        table.meta-row { width: 100%; border-collapse: collapse; }
+        table.meta-row > tbody > tr > td { vertical-align: top; padding: 0; }
 
-        .box { border: 1px solid #333; padding: 6px 8px; margin-top: 10px; }
-        .box .h { font-weight: bold; margin-bottom: 4px; }
-        table.absensi { border-collapse: collapse; font-size: 10px; width: 100%; }
-        table.absensi td { border: 1px solid #333; padding: 3px 8px; }
+        table.absensi { width: 100%; border-collapse: collapse; font-size: 11px; }
+        table.absensi th, table.absensi td { border: 1px solid #000; padding: 3.5px 8px; }
+        table.absensi th { text-align: center; font-weight: bold; }
 
-        .tempat { text-align: right; margin-top: 18px; font-size: 10.5px; }
-        .ttd { width: 100%; margin-top: 10px; border-collapse: collapse; }
-        .ttd td { width: 33.33%; text-align: center; vertical-align: top; font-size: 10.5px; padding: 0 6px; }
-        .ttd .name { font-weight: bold; text-decoration: underline; margin-top: 46px; }
-        .ttd .nip { font-size: 9.5px; }
+        table.keputusan { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+        table.keputusan th, table.keputusan td { border: 1px solid #000; padding: 4px 8px; }
+        table.keputusan th { text-align: center; font-weight: bold; }
+
+        table.saran { width: 100%; border-collapse: collapse; margin-top: 14px; page-break-inside: avoid; }
+        table.saran td { border: 1px solid #000; padding: 5px 8px; vertical-align: top; }
+        table.saran td.saran-body { height: 54px; white-space: pre-line; }
+
+        .ttd-wrap { margin-top: 24px; page-break-inside: avoid; }
+        table.ttd-top { width: 100%; border-collapse: collapse; }
+        table.ttd-top td { text-align: center; vertical-align: top; padding: 0 6px; font-size: 11px; }
+        .sig-space { height: 52px; }
+        .ttd-principal { text-align: center; margin-top: 24px; font-size: 11px; }
     </style>
 </head>
 <body>
-    @if ($nomor)
-        <div style="position: absolute; top: 0; right: 0; border: 1px solid #333; padding: 2px 10px; text-align: center; font-size: 10px;">
-            NOMOR<br><span class="bold" style="font-size: 14px;">{{ $nomor }}</span>
-        </div>
-    @endif
-
     <div class="kop">
-        @if (is_file(public_path('logo.png')))
-            <img src="{{ public_path('logo.png') }}" alt="Logo" style="height: 50px; margin-bottom: 4px;">
-        @endif
         <div class="title">DESKRIPSI HASIL BELAJAR SANTRI</div>
         <div class="sub">KUTTAB BAITUL IZZAH</div>
-        <div class="period">
-            SEMESTER {{ strtoupper($report->semester_label) }} &mdash; TAHUN AJARAN {{ $report->academic_year }}
-        </div>
+        <div class="period">SEMESTER {{ strtoupper($report->semester_label) }}</div>
+        <div class="period">TAHUN AJARAN {{ $report->academic_year }}</div>
     </div>
-    <hr class="rule">
 
     <table class="ident">
         <tr>
             <td class="label">Nama</td><td class="colon">:</td>
-            <td class="bold">{{ $student->name }}</td>
+            <td>{{ $student->name }}</td>
         </tr>
         <tr>
             <td class="label">NIS</td><td class="colon">:</td>
@@ -89,26 +101,18 @@
         </tr>
         <tr>
             <td class="label">Kuttab</td><td class="colon">:</td>
-            <td>{{ $report->kuttabLabel() ?? '-' }}</td>
+            <td>{{ $kuttabDisplay }}</td>
         </tr>
-        @if ($rombelName)
-            <tr>
-                <td class="label">Rombel</td><td class="colon">:</td>
-                <td>{{ $rombelName }}</td>
-            </tr>
-        @endif
     </table>
 
     <table class="deskripsi">
         <thead>
             <tr>
-                <th colspan="3">Mata Pelajaran</th>
-                <th>Predikat</th>
-                <th>Deskripsi Capaian</th>
+                <th colspan="2">Mata Pelajaran</th>
+                <th>Deskripsi</th>
             </tr>
         </thead>
         <tbody>
-            @php $no = 1; @endphp
             @forelse ($byCategory as $category => $grades)
                 @php $catLabel = Subject::CATEGORIES[$category] ?? 'Lainnya'; @endphp
                 @foreach ($grades as $i => $grade)
@@ -116,86 +120,129 @@
                         @if ($i === 0)
                             <td class="cat" rowspan="{{ $grades->count() }}">{{ $catLabel }}</td>
                         @endif
-                        <td class="no">{{ $no++ }}</td>
                         <td class="mapel">{{ $grade->subject?->name ?? '-' }}</td>
-                        <td class="predikat">{{ $grade->predikat ?? '-' }}</td>
                         <td class="uraian">{{ filled($grade->note) ? $grade->note : '-' }}</td>
                     </tr>
                 @endforeach
             @empty
                 <tr>
-                    <td colspan="5" class="center">Belum ada deskripsi nilai mata pelajaran.</td>
+                    <td colspan="3" class="center">Belum ada deskripsi nilai mata pelajaran.</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
 
-    <table class="footer-grid">
-        <tr>
-            <td style="width: 48%; padding-right: 10px;">
-                <div class="box">
-                    <div class="h">Ketidakhadiran</div>
-                    <table class="absensi">
-                        <tr><td>Sakit</td><td class="center" style="width: 70px;">{{ (int) $report->sick_days }} hari</td></tr>
-                        <tr><td>Izin</td><td class="center">{{ (int) $report->permit_days }} hari</td></tr>
-                        <tr><td>Tanpa Keterangan</td><td class="center">{{ (int) $report->absent_days }} hari</td></tr>
-                    </table>
-                </div>
-            </td>
-            <td style="width: 52%;">
-                @if ($report->promotion_status)
-                    <div class="box">
-                        <div class="h">Keputusan Kenaikan</div>
-                        <div>
-                            Berdasarkan hasil yang dicapai pada semester Ganjil dan Genap, santri ditetapkan:
-                            <span class="bold">{{ $report->promotion_status === 'naik' ? 'NAIK' : 'TINGGAL' }}</span>
-                            @if ($report->next_kuttab)
-                                &mdash; ke Kuttab <span class="bold">{{ $report->next_kuttab }}</span>
-                            @endif
-                        </div>
-                    </div>
-                @endif
-            </td>
-        </tr>
-    </table>
+    <div class="after-table">
+        <table class="meta-row">
+            <tbody>
+                <tr>
+                    <td style="width: 46%;">
+                        <table class="absensi">
+                            <tr>
+                                <th colspan="2">Ketidakhadiran / Absen</th>
+                            </tr>
+                            <tr>
+                                <td class="center">Alasan</td>
+                                <td class="center" style="width: 42%;">Hari</td>
+                            </tr>
+                            <tr>
+                                <td>Sakit</td>
+                                <td class="center">{{ (int) $report->sick_days }}</td>
+                            </tr>
+                            <tr>
+                                <td>Izin</td>
+                                <td class="center">{{ (int) $report->permit_days }}</td>
+                            </tr>
+                            <tr>
+                                <td>Tanpa Keterangan</td>
+                                <td class="center">{{ (int) $report->absent_days }}</td>
+                            </tr>
+                        </table>
+                    </td>
+                    <td style="width: 54%; padding-left: 14px;">
+                        @if ($report->promotion_status)
+                            <table class="keputusan">
+                                <tr>
+                                    <th>Keputusan</th>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        Berdasarkan hasil yang dicapai pada semester Ganjil dan Genap, santri ditetapkan:
+                                        <span class="bold">{{ $report->promotion_status === 'naik' ? 'NAIK' : 'TINGGAL' }}</span>
+                                        @if ($report->next_kuttab)
+                                            ke Kuttab <span class="bold">{{ $report->next_kuttab }}</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            </table>
+                        @endif
+                    </td>
+                </tr>
+            </tbody>
+        </table>
 
-    @if ($report->homeroom_note)
-        <div class="box">
-            <div class="h">Catatan / Saran Wali Kelas</div>
-            <div style="white-space: pre-line;">{{ $report->homeroom_note }}</div>
-        </div>
-    @endif
-    @if ($report->principal_note)
-        <div class="box">
-            <div class="h">Saran Kepala Kuttab</div>
-            <div style="white-space: pre-line;">{{ $report->principal_note }}</div>
-        </div>
-    @endif
+        <table class="saran">
+            <tr>
+                <td class="bold">Saran untuk diperhatikan:</td>
+            </tr>
+            <tr>
+                <td class="saran-body">{{ $report->homeroom_note ?: '' }}@if ($report->homeroom_note && $report->principal_note)
 
-    <div class="tempat">Samarinda, {{ $tanggal }}</div>
-    <table class="ttd">
-        <tr>
-            <td>Orang Tua / Wali Santri</td>
-            <td>Wali Kelas</td>
-            <td>Kepala Kuttab</td>
-        </tr>
-        <tr>
-            <td>
-                <div class="name">(...........................)</div>
-            </td>
-            <td>
-                <div class="name">{{ $wali?->name ?? '(...........................)' }}</div>
-                @if ($wali?->nip)
-                    <div class="nip">NITP. {{ $wali->nip }}</div>
+@endif{{ $report->principal_note ?: '' }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="ttd-wrap">
+        <table class="ttd-top">
+            <tr>
+                <td style="width: 40%;">&nbsp;</td>
+                <td style="width: 60%;" @if ($waliDua) colspan="2" @endif>
+                    Samarinda, {{ $tanggal }}
+                </td>
+            </tr>
+            <tr>
+                <td style="width: 40%;">Orangtua/ Wali Santri</td>
+                @if ($waliDua)
+                    <td style="width: 30%;">Wali Kelas 1</td>
+                    <td style="width: 30%;">Wali Kelas 2</td>
+                @else
+                    <td style="width: 60%;">Wali Kelas</td>
                 @endif
-            </td>
-            <td>
-                <div class="name">{{ $report->principal?->name ?? '(...........................)' }}</div>
-                @if ($report->principal?->nip)
-                    <div class="nip">NITP. {{ $report->principal->nip }}</div>
+            </tr>
+            <tr>
+                <td>
+                    <div class="sig-space"></div>
+                    <div>_____________________</div>
+                </td>
+                @if ($waliDua)
+                    <td>
+                        <div class="sig-space"></div>
+                        <div class="underline">{{ $waliSatu?->name ?? '_____________________' }}</div>
+                        <div>{{ $formatNitp($waliSatu?->nip) }}</div>
+                    </td>
+                    <td>
+                        <div class="sig-space"></div>
+                        <div class="underline">{{ $waliDua->name }}</div>
+                        <div>{{ $formatNitp($waliDua->nip) }}</div>
+                    </td>
+                @else
+                    <td>
+                        <div class="sig-space"></div>
+                        <div>{{ $waliSatu?->name ?? '_____________________' }}</div>
+                        <div>{{ $formatNitp($waliSatu?->nip) }}</div>
+                    </td>
                 @endif
-            </td>
-        </tr>
-    </table>
+            </tr>
+        </table>
+
+        <div class="ttd-principal">
+            <div>Mengetahui,</div>
+            <div>Kepala Kuttab Baitul Izzah</div>
+            <div class="sig-space"></div>
+            <div class="{{ $waliDua ? 'underline' : '' }}">{{ $principal?->name ?? '_____________________' }}</div>
+            <div>{{ $formatNitp($principal?->nip) }}</div>
+        </div>
+    </div>
 </body>
 </html>

@@ -71,19 +71,16 @@ class DeskripsiNilai extends Page
                 Forms\Components\Select::make('rombel_id')
                     ->label('Rombel / Kelas')
                     ->options(fn (): array => $this->rombelOptions()->all())
-                    ->searchable()
                     ->live()
                     ->afterStateUpdated(fn () => $this->loadDeskripsi()),
                 Forms\Components\Select::make('semester')
                     ->label('Semester')
                     ->options([1 => 'Ganjil', 2 => 'Genap'])
-                    ->native(false)
                     ->live()
                     ->afterStateUpdated(fn () => $this->loadDeskripsi()),
                 Forms\Components\Select::make('subject_id')
                     ->label('Mata Pelajaran')
                     ->options(fn (): array => $this->subjectOptions()->all())
-                    ->searchable()
                     ->live()
                     ->afterStateUpdated(fn () => $this->loadDeskripsi()),
             ])
@@ -113,14 +110,14 @@ class DeskripsiNilai extends Page
     }
 
     /**
-     * Daftar mata pelajaran terurut.
+     * Daftar mata pelajaran terurut alfabetis (A–Z).
      *
      * @return Collection<int, string>
      */
     public function subjectOptions(): Collection
     {
         return Subject::query()
-            ->ordered()
+            ->orderBy('name')
             ->pluck('name', 'id');
     }
 

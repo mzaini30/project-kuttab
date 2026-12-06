@@ -86,6 +86,13 @@ class DeskripsiNilaiTest extends TestCase
             ->assertSuccessful()
             ->assertSee('Deskripsi Nilai');
 
+        Subject::create(['name' => 'Adab', 'category' => 'muatan_khusus', 'sort_order' => 9]);
+        Subject::create(['name' => 'Matematika', 'category' => 'murofaqot', 'sort_order' => 1]);
+        $names = (new DeskripsiNilai)->subjectOptions()->values()->all();
+        $sorted = $names;
+        sort($sorted, SORT_STRING);
+        $this->assertSame($sorted, $names);
+
         $parent = User::factory()->create(['role' => 'parent']);
         $this->actingAs($parent)
             ->get('/guru/deskripsi-nilai')
@@ -254,14 +261,20 @@ class DeskripsiNilaiTest extends TestCase
             'note' => 'Sangat baik dalam memahami dan meneladani kisah.',
         ]);
 
-        // View berisi seluruh bagian utama Deskripsi Hasil Belajar.
-        $html = view('raport.deskripsi', ['report' => $card->fresh(['student', 'grades.subject', 'rombel.homeroomTeacher'])])->render();
+        // View mengikuti format resmi Deskripsi Hasil Belajar (Pelajari/Rapot Akademik).
+        $html = view('raport.deskripsi', ['report' => $card->fresh(['student', 'grades.subject', 'rombel.homeroomTeacher', 'rombel.assistantTeacher'])])->render();
         $this->assertStringContainsString('DESKRIPSI HASIL BELAJAR SANTRI', $html);
         $this->assertStringContainsString('Abdurrahman Rafi', $html);
+        $this->assertStringContainsString('Awwal Alif', $html);
         $this->assertStringContainsString('Sangat baik dalam memahami dan meneladani kisah.', $html);
-        $this->assertStringContainsString('Istimewa', $html);
+        $this->assertStringContainsString('Ketidakhadiran / Absen', $html);
+        $this->assertStringContainsString('Saran untuk diperhatikan:', $html);
         $this->assertStringContainsString('Terus semangat murajaah di rumah.', $html);
+        $this->assertStringContainsString('Orangtua/ Wali Santri', $html);
+        $this->assertStringContainsString('Kepala Kuttab Baitul Izzah', $html);
+        $this->assertStringContainsString('NITP.', $html);
         $this->assertStringContainsString('Tsaani', $html);
+        $this->assertStringNotContainsString('Predikat', $html);
 
         // Route PDF dapat diakses wali kelas & super admin, ditolak untuk guru lain.
         $this->actingAs($this->tutor)

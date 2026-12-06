@@ -9,7 +9,7 @@
 <table class="ident">
     <tr><td class="lbl-sm">NAMA</td><td class="col">:</td><td class="bold">{{ $sheet['student']->name }}</td></tr>
     <tr><td class="lbl-sm">NIS</td><td class="col">:</td><td>{{ $sheet['student']->nis ?? '-' }}</td></tr>
-    <tr><td class="lbl-sm">KUTTAB</td><td class="col">:</td><td>{{ $sheet['student']->kuttab ?? '-' }}</td></tr>
+    <tr><td class="lbl-sm">KUTTAB</td><td class="col">:</td><td>{{ $sheet['kuttabLabel'] }}</td></tr>
 </table>
 
 <table class="grid grid-compact">
@@ -45,9 +45,7 @@
             <div>Guru Al Qur'an</div>
             <div class="space"></div>
             <div class="bold">{{ $sheet['teacher']?->name ?? '(...........................)' }}</div>
-            @if ($sheet['teacher']?->nip)
-                <div>NITP. {{ $sheet['teacher']->nip }}</div>
-            @endif
+            <div>{{ $sheet['teacherNitp'] }}</div>
         </td>
     </tr>
 </table>

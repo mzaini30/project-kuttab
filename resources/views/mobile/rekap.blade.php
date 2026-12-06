@@ -55,6 +55,9 @@
 
             <div class="mt-2 text-center text-[11px] text-slate-500">
                 Nilai akhir akademik (NAK): <span class="font-semibold">{{ $angka($row->academic_final) }}</span>
+                @if ($row->academic_override !== null)
+                    <span class="text-amber-700">(remidi, awal {{ $angka($row->academic_computed) }})</span>
+                @endif
                 @if ($row->academic_predikat)
                     · {{ $row->academic_predikat }}
                 @endif

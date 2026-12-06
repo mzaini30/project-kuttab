@@ -100,6 +100,9 @@ Route::prefix('m')->name('m.')->group(function () {
             Route::get('/ujian/{jenis}', [MobileScoreController::class, 'ujian'])->name('ujian');
             Route::post('/ujian/{jenis}', [MobileScoreController::class, 'simpanUjian'])->name('ujian.simpan');
 
+            Route::get('/nak', [MobileScoreController::class, 'nak'])->name('nak');
+            Route::post('/nak', [MobileScoreController::class, 'simpanNak'])->name('nak.simpan');
+
             Route::get('/rekap', [MobileScoreController::class, 'rekap'])->name('rekap');
         });
     });

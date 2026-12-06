@@ -6,6 +6,7 @@ use App\Filament\Concerns\PanelScoped;
 use App\Filament\Resources\ReportCardResource\Pages;
 use App\Filament\Resources\ReportCardResource\RelationManagers\GradesRelationManager;
 use App\Models\ReportCard;
+use App\Models\Rombel;
 use App\Services\AttendanceRecap;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -14,6 +15,7 @@ use Filament\Infolists\Infolist;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -86,6 +88,11 @@ class ReportCardResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->weight('medium'),
+                Tables\Columns\TextColumn::make('rombel.name')
+                    ->label('Rombel')
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Jenis')
                     ->formatStateUsing(fn (ReportCard $record): string => $record->type_label)
@@ -115,7 +122,86 @@ class ReportCardResource extends Resource
                     ->formatStateUsing(fn ($state): string => $state ? "ke-{$state}" : '—')
                     ->sortable(),
             ])
+            ->groups([
+                Tables\Grouping\Group::make('rombel.name')
+                    ->label('Rombel')
+                    ->getTitleFromRecordUsing(fn (ReportCard $record): string => $record->rombel?->name ?? 'Tanpa Rombel')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('rombel.name')
             ->filters([
+                Tables\Filters\Filter::make('rombel_id')
+                    ->label('Rombel')
+                    ->form([
+                        Forms\Components\Select::make('value')
+                            ->label('Rombel')
+                            ->options(fn (): array => self::rombelOptions())
+                            ->default(fn (): ?int => self::defaultRombelId())
+                            ->placeholder('Semua Rombel')
+                            ->hintAction(
+                                Forms\Components\Actions\Action::make('urutkanRombel')
+                                    ->label('Urutkan')
+                                    ->icon('heroicon-m-arrows-up-down')
+                                    ->color('primary')
+                                    ->modalHeading('Urutkan Daftar Rombel')
+                                    ->modalDescription('Geser atau klik tombol panah atas/bawah untuk mengatur urutan rombel, lalu klik Simpan Urutan.')
+                                    ->modalSubmitActionLabel('Simpan Urutan')
+                                    ->modalWidth('md')
+                                    ->fillForm(function (): array {
+                                        $entries = self::rombelReorderEntries();
+
+                                        return [
+                                            'id_map' => json_encode(array_column($entries, 'id', 'label')),
+                                            'rombels' => array_column($entries, 'label'),
+                                        ];
+                                    })
+                                    ->form([
+                                        Forms\Components\Hidden::make('id_map'),
+                                        Forms\Components\Repeater::make('rombels')
+                                            ->hiddenLabel()
+                                            ->simple(
+                                                Forms\Components\TextInput::make('label')
+                                                    ->readOnly(),
+                                            )
+                                            ->addable(false)
+                                            ->deletable(false)
+                                            ->reorderable()
+                                            ->reorderableWithButtons(),
+                                    ])
+                                    ->action(function (array $data): void {
+                                        $idMap = json_decode((string) ($data['id_map'] ?? '{}'), true) ?: [];
+                                        $labels = array_values($data['rombels'] ?? []);
+
+                                        foreach ($labels as $index => $label) {
+                                            $rombelId = $idMap[$label] ?? null;
+
+                                            if ($rombelId) {
+                                                Rombel::whereKey((int) $rombelId)
+                                                    ->update(['sort_order' => $index + 1]);
+                                            }
+                                        }
+
+                                        Notification::make()
+                                            ->title('Urutan rombel berhasil disimpan.')
+                                            ->success()
+                                            ->send();
+                                    }),
+                            ),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        filled($data['value'] ?? null),
+                        fn (Builder $q): Builder => $q->where($q->qualifyColumn('rombel_id'), $data['value']),
+                    ))
+                    ->indicateUsing(function (array $data): ?string {
+                        if (blank($data['value'] ?? null)) {
+                            return null;
+                        }
+
+                        $name = self::rombelOptions()[(int) $data['value']] ?? null;
+
+                        return $name ? "Rombel: {$name}" : null;
+                    })
+                    ->visible(fn (): bool => ! self::isOrtuPanel()),
                 Tables\Filters\SelectFilter::make('type')
                     ->label('Jenis Rapot')
                     ->options(ReportCard::TYPES),
@@ -126,7 +212,8 @@ class ReportCardResource extends Resource
                     ->label('Siswa')
                     ->relationship('student', 'name')
                     ->searchable(),
-            ])
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(4)
             ->actions([
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
@@ -158,7 +245,8 @@ class ReportCardResource extends Resource
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('created_at', 'desc');
+            ->paginated(false)
+            ->defaultSort('student.name', 'asc');
     }
 
     /**
@@ -220,7 +308,9 @@ class ReportCardResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return self::scopeReportQuery(
-            parent::getEloquentQuery()->withAvg('grades', 'score')
+            parent::getEloquentQuery()
+                ->with(['student', 'rombel'])
+                ->withAvg('grades', 'score')
         );
     }
 
@@ -235,15 +325,82 @@ class ReportCardResource extends Resource
             return $query;
         }
 
+        $studentColumn = $query->qualifyColumn('student_id');
+
         if (self::isGuruPanel()) {
-            return $query->whereIn('student_id', $user->taughtStudentIds());
+            return $query->whereIn($studentColumn, $user->taughtStudentIds());
         }
 
         if (self::isOrtuPanel()) {
-            return $query->whereIn('student_id', $user->childrenIds());
+            return $query->whereIn($studentColumn, $user->childrenIds());
         }
 
         return $query;
+    }
+
+    /**
+     * Query rombel yang boleh dilihat user pada filter, terurut sesuai sort_order.
+     */
+    protected static function rombelQueryForFilter(): Builder
+    {
+        $user = auth()->user();
+        $query = Rombel::query()->ordered();
+
+        if (self::isGuruPanel() && $user && ! $user->isSuperAdmin()) {
+            $query->whereIn('id', $user->handledRombelIds());
+        }
+
+        return $query;
+    }
+
+    /**
+     * Daftar rombel untuk filter dropdown (langsung dimuat sebagai opsi statis tanpa async loading).
+     *
+     * @return array<int, string>
+     */
+    protected static function rombelOptions(): array
+    {
+        if (self::isOrtuPanel()) {
+            return [];
+        }
+
+        return self::rombelQueryForFilter()->pluck('name', 'id')->all();
+    }
+
+    /**
+     * Pasangan label unik dan ID rombel untuk modal pengurutan.
+     *
+     * @return array<int, array{id: int, label: string}>
+     */
+    protected static function rombelReorderEntries(): array
+    {
+        $rombels = self::rombelQueryForFilter()->get(['id', 'name', 'academic_year']);
+        $nameCounts = $rombels->countBy('name');
+
+        return $rombels->map(function (Rombel $rombel) use ($nameCounts): array {
+            $label = ($nameCounts[$rombel->name] ?? 0) > 1
+                ? "{$rombel->name} ({$rombel->academic_year})"
+                : $rombel->name;
+
+            return [
+                'id' => $rombel->id,
+                'label' => $label,
+            ];
+        })->all();
+    }
+
+    /**
+     * Rombel bawaan pada filter agar satu rombel langsung tampil utuh di satu halaman.
+     */
+    protected static function defaultRombelId(): ?int
+    {
+        if (self::isOrtuPanel()) {
+            return null;
+        }
+
+        return self::rombelQueryForFilter()
+            ->whereHas('reportCards')
+            ->value('id');
     }
 
     public static function getRelations(): array

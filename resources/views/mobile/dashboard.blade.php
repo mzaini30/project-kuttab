@@ -73,7 +73,7 @@
                         ['label' => 'Ulangan Harian', 'url' => route('m.akademik', [$sheet, 'quizzes']), 'tone' => 'bg-sky-50 text-sky-700'],
                         ['label' => 'Nilai MID', 'url' => route('m.ujian', [$sheet, 'mid']), 'tone' => 'bg-violet-50 text-violet-700'],
                         ['label' => 'Nilai Semester', 'url' => route('m.ujian', [$sheet, 'semester']), 'tone' => 'bg-rose-50 text-rose-700'],
-                        ['label' => 'Rekap Nilai', 'url' => route('m.rekap', $sheet), 'tone' => 'bg-slate-100 text-slate-700'],
+                        ['label' => 'Nilai Akhir (NAK)', 'url' => route('m.nak', $sheet), 'tone' => 'bg-kuttab-600 text-white'],
                     ];
                 @endphp
 
@@ -86,6 +86,14 @@
                     </a>
                 @endforeach
             </div>
+
+            <a href="{{ route('m.rekap', $sheet) }}"
+               class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs font-semibold text-slate-700 active:bg-slate-50">
+                <span>Rekap Nilai &amp; Cetak</span>
+                <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+            </a>
         </section>
     @empty
         <div class="rounded-2xl bg-white p-6 text-center shadow-sm">

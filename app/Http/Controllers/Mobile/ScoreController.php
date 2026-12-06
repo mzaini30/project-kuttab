@@ -155,6 +155,54 @@ class ScoreController extends Controller
         return $this->tersimpan($request, 'Nilai tersimpan.');
     }
 
+    // ------------------------------------------------------ NILAI AKHIR (NAK)
+
+    public function nak(ScoreSheet $sheet): View
+    {
+        $this->authorizeSheet($sheet);
+
+        return view('mobile.nak', [
+            'sheet' => $sheet,
+            'rows' => $this->rows($sheet),
+        ]);
+    }
+
+    public function simpanNak(ScoreSheet $sheet, Request $request): RedirectResponse|JsonResponse
+    {
+        $this->authorizeSheet($sheet);
+
+        $data = $request->validate([
+            'remidi' => ['array'],
+            'remidi.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        foreach ($this->rows($sheet) as $row) {
+            if (! array_key_exists($row->id, $data['remidi'] ?? [])) {
+                continue;
+            }
+
+            $value = $data['remidi'][$row->id];
+            $computed = $row->academic_computed;
+
+            // Bila kosong atau sama persis dengan NAK hasil hitung (1 desimal),
+            // simpan null agar nilai tetap mengikuti perubahan NTH/NUH/MID/Smt
+            // tanpa menandai santri yang tidak ikut remidi.
+            if (
+                $value === null
+                || $value === ''
+                || ($computed !== null && abs((float) $value - round($computed, 1)) < 0.0001)
+            ) {
+                $override = null;
+            } else {
+                $override = (float) $value;
+            }
+
+            $row->update(['academic_override' => $override]);
+        }
+
+        return $this->tersimpan($request, 'Nilai remidi (NAK) tersimpan.');
+    }
+
     // ------------------------------------------------------------------ REKAP
 
     public function rekap(ScoreSheet $sheet): View
@@ -179,6 +227,7 @@ class ScoreController extends Controller
         return $sheet->rows()
             ->with('student')
             ->get()
+            ->each(fn ($row) => $row->setRelation('scoreSheet', $sheet))
             ->sortBy(fn ($row): string => $row->student?->name ?? '')
             ->values();
     }

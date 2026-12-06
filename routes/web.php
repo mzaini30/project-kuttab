@@ -13,6 +13,7 @@ use App\Http\Controllers\Mobile\TeacherAttendanceController as MobileTeacherAtte
 use App\Http\Controllers\PpdbController;
 use App\Http\Controllers\QuranAchievementPdfController;
 use App\Http\Controllers\QuranReportPdfController;
+use App\Http\Controllers\RapotQuranController;
 use App\Http\Controllers\ReportCardPdfController;
 use App\Http\Controllers\ScoreSheetPdfController;
 use App\Models\Campus;
@@ -108,8 +109,19 @@ Route::prefix('m')->name('m.')->group(function () {
     });
 });
 
-// Cetak rapot (PDF). Dilindungi auth + otorisasi per peran di controller.
+// Cetak rapot (PDF) & halaman pengisian nilai Rapot Quran non-Filament. Dilindungi auth + otorisasi per peran di controller.
 Route::middleware('auth')->group(function () {
+    Route::get('/rapot-quran', [RapotQuranController::class, 'index'])
+        ->name('rapot-quran.index');
+    Route::post('/rapot-quran', [RapotQuranController::class, 'store'])
+        ->name('rapot-quran.store');
+    Route::post('/rapot-quran/juziyah', [RapotQuranController::class, 'storeJuziyah'])
+        ->name('rapot-quran.juziyah.store');
+    Route::get('/rapot-quran/cetak/{student}', [RapotQuranController::class, 'cetak'])
+        ->name('rapot-quran.cetak');
+    Route::get('/rapot-quran/lampiran/{student}', [RapotQuranController::class, 'lampiran'])
+        ->name('rapot-quran.lampiran');
+
     Route::get('/raport/akademik/{reportCard}', [ReportCardPdfController::class, 'akademik'])
         ->name('raport.akademik');
     Route::get('/raport/deskripsi/{reportCard}', [ReportCardPdfController::class, 'deskripsi'])

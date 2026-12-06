@@ -20,6 +20,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -67,6 +68,13 @@ class GuruPanelProvider extends PanelProvider
                 DaftarHadir::class,
                 NilaiMidQuran::class,
                 DeskripsiNilai::class,
+            ])
+            ->navigationItems([
+                NavigationItem::make('Rapot Quran')
+                    ->url(fn (): string => route('rapot-quran.index'))
+                    ->icon('heroicon-o-book-open')
+                    ->group('Rapot')
+                    ->sort(5),
             ])
             ->widgets([
                 GuruStatsOverview::class,

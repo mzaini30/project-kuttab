@@ -361,6 +361,18 @@ class MobileAppTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_formulir_nilai_sikap_mengaktifkan_autosave(): void
+    {
+        $sheet = $this->makeSheet(1);
+
+        $this->actingAs($this->tutor)
+            ->get(route('m.sikap', $sheet))
+            ->assertSuccessful()
+            ->assertSee('data-autosave', escape: false)
+            ->assertSee("dispatchEvent(new Event('autosave'))", escape: false)
+            ->assertSee('Auto-save aktif');
+    }
+
     public function test_formulir_nilai_ditandai_untuk_antrian(): void
     {
         $sheet = $this->makeSheet(1);

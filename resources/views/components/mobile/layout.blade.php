@@ -111,10 +111,10 @@
         if (el.value !== clean) el.value = clean;
     });
 
-    // Auto-save terdebounced untuk form nilai mobile (NAK, Tugas, Ulangan, MID, Semester).
+    // Auto-save terdebounced untuk form nilai mobile (Sikap, NAK, Tugas, Ulangan, MID, Semester).
     (() => {
         const form = document.querySelector('form[data-antrian]');
-        if (!form || !form.querySelector('input[data-nav-nilai]')) return;
+        if (!form || (!form.hasAttribute('data-autosave') && !form.querySelector('input[data-nav-nilai]'))) return;
 
         const submitBtn = form.querySelector('button[type="submit"]');
         let statusEl = null;
@@ -194,20 +194,27 @@
             }
         };
 
-        form.addEventListener('input', (e) => {
-            if (!e.target?.matches('input[data-nav-nilai]')) return;
+        const scheduleSave = () => {
             clearTimeout(timer);
             setStatus('Perubahan belum tersimpan…', 'warn');
             timer = setTimeout(() => {
                 timer = null;
                 performSave();
             }, 700);
+        };
+
+        form.addEventListener('input', (e) => {
+            if (!e.target?.matches('input[data-nav-nilai]')) return;
+            scheduleSave();
         });
+
+        form.addEventListener('autosave', scheduleSave);
 
         form.addEventListener('submit', () => {
             clearTimeout(timer);
             timer = null;
             pending = false;
+            setStatus('Auto-save aktif');
         });
 
         window.addEventListener('beforeunload', (e) => {

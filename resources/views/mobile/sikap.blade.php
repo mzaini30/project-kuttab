@@ -26,7 +26,7 @@
         </div>
     @else
         {{-- data-antrian: bila jaringan mati, isian diantre di perangkat. --}}
-        <form method="POST" action="{{ route('m.sikap.simpan', $sheet) }}" data-antrian x-data>
+        <form method="POST" action="{{ route('m.sikap.simpan', $sheet) }}" data-antrian data-autosave x-data>
             @csrf
             <input type="hidden" name="index" value="{{ $index }}">
 
@@ -48,7 +48,7 @@
                                 @foreach ($pilihan as $angka)
                                     {{-- Tombol besar: cukup sekali sentuh, tanpa mengetik. --}}
                                     <button type="button"
-                                            @click="nilai = nilai === '{{ $angka }}' ? '' : '{{ $angka }}'"
+                                            @click="nilai = nilai === '{{ $angka }}' ? '' : '{{ $angka }}'; $nextTick(() => $el.form?.dispatchEvent(new Event('autosave')))"
                                             :class="nilai === '{{ $angka }}'
                                                 ? 'bg-kuttab-600 text-white border-kuttab-600'
                                                 : 'bg-white text-slate-600 border-slate-200'"

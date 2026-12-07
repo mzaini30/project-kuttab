@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\RapotQuranController;
 use App\Models\Campus;
+use App\Models\MonthlyTarget;
 use App\Models\QuranClass;
 use App\Models\Role;
 use App\Models\Rombel;
@@ -614,5 +615,530 @@ class RapotQuranTest extends TestCase
             ->get('/admin')
             ->assertSuccessful()
             ->assertDontSee(route('rapot-quran.index'), false);
+    }
+
+    public function test_admin_dan_super_admin_dapat_menentukan_guru_dan_santri_pada_rapot_quran(): void
+    {
+        $superAdmin = User::factory()->create(['role' => 'super_admin']);
+        $roleAdmin = Role::create(['key' => 'admin_akademik', 'name' => 'Admin Akademik', 'panel' => 'admin']);
+        $roleAdmin->syncPermissions(['tahsin-reports']);
+        $admin = User::factory()->create(['role' => 'admin_akademik']);
+
+        $guruA = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Ahmad']);
+        $guruB = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadzah Maryam']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+
+        $santri1 = $this->buatSantri('Bilal bin Rabah', $campus);
+        $santri2 = $this->buatSantri('Salman Al Farisi', $campus);
+        $santri3 = $this->buatSantri('Umar Al Faruq', $campus);
+
+        // Awal kosong: super admin melihat tombol tentukan guru & santri.
+        $this->actingAs($superAdmin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1')
+            ->assertSuccessful()
+            ->assertSee('Atur Guru &amp; Santri', false)
+            ->assertSee('id="assign-modal"', false);
+
+        // Super admin menentukan Guru A + Santri 1 & 2.
+        $this->actingAs($superAdmin)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'teacher_id' => $guruA->id,
+                'halaqah_name' => 'Halaqah Abu Bakar',
+                'student_ids' => [$santri1->id, $santri2->id],
+            ])
+            ->assertRedirect(route('rapot-quran.index', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'guru' => (string) $guruA->id,
+                'mode' => 'leger',
+            ]));
+
+        // Admin (non-super_admin tapi berizin rapot) menentukan Guru B + Santri 3.
+        $this->actingAs($admin)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'teacher_id' => $guruB->id,
+                'student_ids' => [$santri3->id],
+                'keep_open' => 1,
+            ])
+            ->assertRedirect(route('rapot-quran.index', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'guru' => (string) $guruB->id,
+                'mode' => 'leger',
+                'kelola' => '1',
+                'kelola_guru' => (string) $guruB->id,
+            ]));
+
+        $this->assertDatabaseHas('quran_classes', [
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah Abu Bakar',
+            'teacher_id' => $guruA->id,
+        ]);
+        $this->assertDatabaseHas('quran_classes', [
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah Ustadzah Maryam',
+            'teacher_id' => $guruB->id,
+        ]);
+
+        // Guru A login: hanya melihat santri yang ditetapkan untuknya dan tidak melihat UI pengaturan admin.
+        $this->actingAs($guruA)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1')
+            ->assertSuccessful()
+            ->assertSee('Bilal bin Rabah')
+            ->assertSee('Salman Al Farisi')
+            ->assertDontSee('Umar Al Faruq')
+            ->assertDontSee('id="assign-modal"', false);
+
+        // Guru tidak boleh mengubah penugasan.
+        $this->actingAs($guruA)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'teacher_id' => $guruA->id,
+                'student_ids' => [$santri3->id],
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($guruA)
+            ->delete('/rapot-quran/penugasan/'.$guruB->id, [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_admin_memindahkan_dan_melepas_santri_menyinkronkan_halaqah_dan_rapot(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guruA = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Ahmad']);
+        $guruB = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Yusuf']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+        $santri = $this->buatSantri('Hamzah', $campus);
+
+        $halaqahA = QuranClass::create([
+            'campus_id' => $campus->id,
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah A',
+            'teacher_id' => $guruA->id,
+        ]);
+        $halaqahA->students()->attach($santri->id);
+
+        $tahsin = TahsinReport::create([
+            'student_id' => $santri->id,
+            'semester' => 1,
+            'academic_year' => '2026/2027',
+            'quran_teacher_id' => $guruA->id,
+            'level' => 'UMMI 3',
+        ]);
+        $tahfidz = TahfidzReport::create([
+            'student_id' => $santri->id,
+            'semester' => 1,
+            'academic_year' => '2026/2027',
+            'examiner_id' => $guruA->id,
+            'target' => 'Juz 30',
+        ]);
+
+        // Pindahkan Hamzah dari Guru A ke Guru B.
+        $this->actingAs($admin)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'teacher_id' => $guruB->id,
+                'student_ids' => [$santri->id],
+            ])
+            ->assertRedirect();
+
+        $this->assertFalse($halaqahA->fresh()->students()->where('students.id', $santri->id)->exists());
+        $this->assertSame($guruB->id, $tahsin->fresh()->quran_teacher_id);
+        $this->assertSame($guruB->id, $tahfidz->fresh()->examiner_id);
+
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&guru='.$guruB->id)
+            ->assertSuccessful()
+            ->assertSee('Hamzah');
+
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&guru='.$guruA->id)
+            ->assertSuccessful()
+            ->assertDontSee('Hamzah');
+
+        // Lepas Hamzah dari Guru B: nilai tetap utuh, guru pada rapot dikosongkan.
+        $this->actingAs($admin)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'teacher_id' => $guruB->id,
+                'student_ids' => [],
+            ])
+            ->assertRedirect();
+
+        $this->assertNull($tahsin->fresh()->quran_teacher_id);
+        $this->assertNull($tahfidz->fresh()->examiner_id);
+        $this->assertSame('UMMI 3', $tahsin->fresh()->level);
+    }
+
+    public function test_admin_hapus_guru_menjaga_nilai_dan_target_bulanan_serta_menolak_ortu_sebagai_guru(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guruA = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Hasan']);
+        $guruB = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Husain']);
+        $ortu = User::factory()->create(['role' => 'parent', 'name' => 'Bapak Wali']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+        $santri = $this->buatSantri('Khalid', $campus);
+
+        // Orang tua tidak boleh ditetapkan sebagai Guru Qur'an.
+        $this->actingAs($admin)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'teacher_id' => $ortu->id,
+                'student_ids' => [$santri->id],
+            ])
+            ->assertSessionHasErrors('teacher_id');
+
+        $halaqahTanpaTarget = QuranClass::create([
+            'campus_id' => $campus->id,
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah Hasan',
+            'teacher_id' => $guruA->id,
+        ]);
+        $halaqahTanpaTarget->students()->attach($santri->id);
+
+        $tahsin = TahsinReport::create([
+            'student_id' => $santri->id,
+            'semester' => 1,
+            'academic_year' => '2026/2027',
+            'quran_teacher_id' => $guruA->id,
+            'level' => 'UMMI 4',
+        ]);
+
+        $halaqahDenganTarget = QuranClass::create([
+            'campus_id' => $campus->id,
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah Husain',
+            'teacher_id' => $guruB->id,
+        ]);
+        MonthlyTarget::create([
+            'quran_class_id' => $halaqahDenganTarget->id,
+            'year' => 2026,
+            'month' => 8,
+            'semester' => 1,
+            'target' => 'Juz 30',
+        ]);
+
+        $this->actingAs($admin)
+            ->delete('/rapot-quran/penugasan/'.$guruA->id, [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('quran_classes', ['id' => $halaqahTanpaTarget->id]);
+        $this->assertNull($tahsin->fresh()->quran_teacher_id);
+        $this->assertSame('UMMI 4', $tahsin->fresh()->level);
+
+        $this->actingAs($admin)
+            ->delete('/rapot-quran/penugasan/'.$guruB->id, [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+            ])
+            ->assertRedirect();
+
+        // Halaqah yang sudah punya target bulanan tetap dipertahankan dengan teacher_id null.
+        $this->assertDatabaseHas('quran_classes', [
+            'id' => $halaqahDenganTarget->id,
+            'teacher_id' => null,
+        ]);
+        $this->assertDatabaseHas('monthly_targets', [
+            'quran_class_id' => $halaqahDenganTarget->id,
+        ]);
+    }
+
+    public function test_admin_menyimpan_penugasan_semua_guru_sekaligus(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guruA = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Ali']);
+        $guruB = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Zaid']);
+        $guruC = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadzah Fatimah']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+
+        $santri1 = $this->buatSantri('Thalhah', $campus);
+        $santri2 = $this->buatSantri('Zubair', $campus);
+        $santri3 = $this->buatSantri('Saad', $campus);
+
+        // Modal hanya menampilkan satu tombol Simpan (tidak lagi dua tombol).
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1')
+            ->assertSuccessful()
+            ->assertSee('id="assign-save-btn"', false)
+            ->assertDontSee('Simpan &amp; Atur Guru Lain', false)
+            ->assertDontSee('Simpan &amp; Tutup', false);
+
+        // Simpan awal dua guru sekaligus via assignments_json (seperti form modal).
+        $this->actingAs($admin)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'active_teacher_id' => $guruB->id,
+                'assignments_json' => json_encode([
+                    [
+                        'teacher_id' => $guruA->id,
+                        'halaqah_name' => 'Halaqah Ali',
+                        'campus_id' => $campus->id,
+                        'student_ids' => [$santri1->id],
+                    ],
+                    [
+                        'teacher_id' => $guruB->id,
+                        'halaqah_name' => 'Halaqah Zaid',
+                        'campus_id' => $campus->id,
+                        'student_ids' => [$santri2->id],
+                    ],
+                ]),
+            ])
+            ->assertRedirect(route('rapot-quran.index', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'guru' => (string) $guruB->id,
+                'mode' => 'leger',
+            ]))
+            ->assertSessionHas('status', "Penugasan 2 Guru Qur'an (2 santri) tersimpan.");
+
+        $tahsin1 = TahsinReport::create([
+            'student_id' => $santri1->id,
+            'semester' => 1,
+            'academic_year' => '2026/2027',
+            'quran_teacher_id' => $guruA->id,
+            'level' => 'UMMI 2',
+        ]);
+        $tahfidz2 = TahfidzReport::create([
+            'student_id' => $santri2->id,
+            'semester' => 1,
+            'academic_year' => '2026/2027',
+            'examiner_id' => $guruB->id,
+            'target' => 'Juz 30',
+        ]);
+
+        // Tukar santri antara Guru A & Guru B sekaligus tambah Guru C dalam satu kali simpan.
+        $this->actingAs($admin)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'active_teacher_id' => $guruC->id,
+                'assignments_json' => json_encode([
+                    [
+                        'teacher_id' => $guruA->id,
+                        'halaqah_name' => 'Halaqah Ali',
+                        'campus_id' => $campus->id,
+                        'student_ids' => [$santri2->id],
+                    ],
+                    [
+                        'teacher_id' => $guruB->id,
+                        'halaqah_name' => 'Halaqah Zaid',
+                        'campus_id' => $campus->id,
+                        'student_ids' => [$santri1->id],
+                    ],
+                    [
+                        'teacher_id' => $guruC->id,
+                        'halaqah_name' => 'Halaqah Fatimah',
+                        'campus_id' => $campus->id,
+                        'student_ids' => [$santri3->id],
+                    ],
+                ]),
+            ])
+            ->assertRedirect();
+
+        $kelasA = QuranClass::query()->where('academic_year', '2026/2027')->where('teacher_id', $guruA->id)->firstOrFail();
+        $kelasB = QuranClass::query()->where('academic_year', '2026/2027')->where('teacher_id', $guruB->id)->firstOrFail();
+        $kelasC = QuranClass::query()->where('academic_year', '2026/2027')->where('teacher_id', $guruC->id)->firstOrFail();
+
+        $this->assertEquals([$santri2->id], $kelasA->students()->pluck('students.id')->all());
+        $this->assertEquals([$santri1->id], $kelasB->students()->pluck('students.id')->all());
+        $this->assertEquals([$santri3->id], $kelasC->students()->pluck('students.id')->all());
+        $this->assertSame($guruB->id, $tahsin1->fresh()->quran_teacher_id);
+        $this->assertSame($guruA->id, $tahfidz2->fresh()->examiner_id);
+
+        // Santri yang sama tidak boleh ditetapkan ke dua guru sekaligus.
+        $this->actingAs($admin)
+            ->post('/rapot-quran/penugasan', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'assignments' => [
+                    ['teacher_id' => $guruA->id, 'student_ids' => [$santri1->id]],
+                    ['teacher_id' => $guruB->id, 'student_ids' => [$santri1->id]],
+                ],
+            ])
+            ->assertSessionHasErrors('assignments');
+    }
+
+    public function test_pagination_hanya_aktif_untuk_unassigned_dan_tidak_untuk_guru_quran(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guru = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Ibrahim']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+
+        $halaqah = QuranClass::create([
+            'campus_id' => $campus->id,
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah Ibrahim',
+            'teacher_id' => $guru->id,
+        ]);
+
+        // 30 santri belum punya guru Qur'an (punya rapot tanpa guru) + 30 santri sudah punya guru Qur'an.
+        for ($i = 1; $i <= 30; $i++) {
+            $num = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $unassigned = $this->buatSantri("Santri Lepas {$num}", $campus);
+            TahsinReport::create([
+                'student_id' => $unassigned->id,
+                'semester' => 1,
+                'academic_year' => '2026/2027',
+                'quran_teacher_id' => null,
+                'created_by' => $admin->id,
+                'level' => 'UMMI 1',
+            ]);
+
+            $assigned = $this->buatSantri("Santri Binaan {$num}", $campus);
+            $halaqah->students()->attach($assigned->id);
+        }
+
+        // Unassigned halaman 1: hanya 25 baris input pertama dan muncul bar pagination.
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=leger&guru=unassigned')
+            ->assertSuccessful()
+            ->assertSee('Menampilkan 1–25 dari 30 santri')
+            ->assertSee('class="table-pagination"', false)
+            ->assertSee('<strong>Santri Lepas 01</strong>', false)
+            ->assertSee('<strong>Santri Lepas 25</strong>', false)
+            ->assertDontSee('<strong>Santri Lepas 26</strong>', false);
+
+        // Unassigned halaman 2: menampilkan sisa 5 santri (26–30).
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=leger&guru=unassigned&page=2')
+            ->assertSuccessful()
+            ->assertSee('Menampilkan 26–30 dari 30 santri')
+            ->assertSee('<strong>Santri Lepas 26</strong>', false)
+            ->assertSee('<strong>Santri Lepas 30</strong>', false)
+            ->assertDontSee('<strong>Santri Lepas 01</strong>', false);
+
+        // Guru Qur'an terpilih (30 santri): TIDAK pakai pagination, semua 30 baris tampil langsung.
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=leger&guru='.$guru->id)
+            ->assertSuccessful()
+            ->assertDontSee('class="table-pagination"', false)
+            ->assertSee('<strong>Santri Binaan 01</strong>', false)
+            ->assertSee('<strong>Santri Binaan 30</strong>', false);
+    }
+
+    public function test_simpan_dan_tampil_lebih_dari_10_hafalan_surah(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $guru = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Sulaiman']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+        $santri = $this->buatSantri('Abdurrahman', $campus);
+
+        $halaqah = QuranClass::create([
+            'campus_id' => $campus->id,
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah Sulaiman',
+            'teacher_id' => $guru->id,
+        ]);
+        $halaqah->students()->attach($santri->id);
+
+        $surahs = [];
+        for ($i = 1; $i <= 13; $i++) {
+            $surahs[] = ['surah' => "Surah Uji {$i}", 'score' => 80 + ($i % 15)];
+        }
+
+        $this->actingAs($admin)
+            ->post('/rapot-quran', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'guru' => (string) $guru->id,
+                'nilai' => [
+                    $santri->id => [
+                        'tahfidz_target' => 'Juz 30',
+                        'surahs' => $surahs,
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $report = TahfidzReport::query()
+            ->where('student_id', $santri->id)
+            ->where('academic_year', '2026/2027')
+            ->where('semester', 1)
+            ->firstOrFail();
+
+        $savedSurahs = $report->details()->whereNull('juz')->orderBy('sort_order')->pluck('surah')->all();
+        $this->assertCount(13, $savedSurahs);
+        $this->assertSame('Surah Uji 1', $savedSurahs[0]);
+        $this->assertSame('Surah Uji 13', $savedSurahs[12]);
+
+        // Halaman menampilkan seluruh 13 slot beserta tombol + Tambah Hafalan.
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=leger&guru='.$guru->id)
+            ->assertSuccessful()
+            ->assertSee('Isi Surah (13/13)')
+            ->assertSee('Surah Uji 13')
+            ->assertSee('+ Tambah Hafalan');
+
+        // Santri dengan <= 10 surah tetap 1 lembar; santri dengan > 10 surah rincian nilainya dipisah ke halaman tersendiri.
+        $santriSedikit = $this->buatSantri('Muadz', $campus);
+        $halaqah->students()->attach($santriSedikit->id);
+        $reportSedikit = TahfidzReport::create([
+            'student_id' => $santriSedikit->id,
+            'semester' => 1,
+            'academic_year' => '2026/2027',
+            'examiner_id' => $guru->id,
+            'created_by' => $admin->id,
+        ]);
+        TahfidzDetail::create([
+            'tahfidz_report_id' => $reportSedikit->id,
+            'surah' => 'An Naba',
+            'juz' => null,
+            'score' => 92,
+            'sort_order' => 1,
+        ]);
+
+        $controller = app(RapotQuranController::class);
+        $method = new \ReflectionMethod($controller, 'buildStudentsSheets');
+        $method->setAccessible(true);
+
+        $sheets = $method->invoke(
+            $controller,
+            collect([$santri, $santriSedikit]),
+            '2026/2027',
+            1,
+            'rapot',
+            null,
+        );
+
+        // Santri 13 surah -> 2 lembar (rapot utama + halaman rincian surah), Santri 1 surah -> 1 lembar.
+        $this->assertCount(3, $sheets);
+        $this->assertSame('rapot', $sheets[0]['type']);
+        $this->assertCount(0, $sheets[0]['surahs']);
+        $this->assertSame(13, $sheets[0]['separateSurahCount']);
+
+        $this->assertSame('lampiran', $sheets[1]['type']);
+        $this->assertSame("TAHFIDZUL QUR'AN — RINCIAN NILAI SURAH", $sheets[1]['subtitle']);
+        $this->assertCount(13, $sheets[1]['details']);
+
+        $this->assertSame('rapot', $sheets[2]['type']);
+        $this->assertCount(1, $sheets[2]['surahs']);
+        $this->assertSame(0, $sheets[2]['separateSurahCount']);
+
+        $renderedHtml = view('rapot-quran.pdf-bundle', ['sheets' => $sheets])->render();
+        $decodedHtml = html_entity_decode($renderedHtml, ENT_QUOTES, 'UTF-8');
+        $this->assertStringContainsString('Rincian nilai hafalan (13 surah) terlampir pada halaman tersendiri.', $decodedHtml);
+        $this->assertStringContainsString("TAHFIDZUL QUR'AN — RINCIAN NILAI SURAH", $decodedHtml);
+        $this->assertStringContainsString('Surah Uji 13', $decodedHtml);
+
+        $this->actingAs($admin)
+            ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru='.$guru->id.'&jenis=rapot')
+            ->assertSuccessful()
+            ->assertHeader('content-type', 'application/pdf');
     }
 }

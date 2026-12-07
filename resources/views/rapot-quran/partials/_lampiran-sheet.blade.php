@@ -3,7 +3,7 @@
     <div class="t2">KUTTAB BAITUL IZZAH</div>
     <div class="t3">SEMESTER {{ $sheet['semesterLabel'] }}</div>
     <div class="t3">TAHUN PELAJARAN {{ $sheet['academicYear'] }}</div>
-    <div class="t4">TAHFIDZUL QUR'AN{{ $sheet['juz'] ? ' — JUZ ' . $sheet['juz'] : '' }}</div>
+    <div class="t4">{{ $sheet['subtitle'] ?? ("TAHFIDZUL QUR'AN" . ($sheet['juz'] ? ' — JUZ ' . $sheet['juz'] : '')) }}</div>
 </div>
 
 <table class="ident">

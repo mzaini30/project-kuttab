@@ -46,17 +46,25 @@
             <td colspan="2" class="c bold">{{ $sheet['tahfidz']?->status_label ?: '-' }}</td>
             <td class="catatan">{{ $sheet['tahfidz']?->note ?: '-' }}</td>
         </tr>
-        @foreach ($sheet['surahs'] as $idx => $s)
+        @if (($sheet['separateSurahCount'] ?? 0) > 0)
             <tr>
-                <td class="c" style="width: 24px;">{{ $idx + 1 }}</td>
-                <td>{{ $s->surah }}</td>
-                <td class="shade"></td>
-                <td class="shade"></td>
-                <td class="c">{{ $s->score ?? '-' }}</td>
-                <td class="c">{{ $s->predikat_label ?? '-' }}</td>
-                <td></td>
+                <td colspan="7" class="c" style="font-style: italic; font-size: 10px; color: #333;">
+                    Rincian nilai hafalan ({{ $sheet['separateSurahCount'] }} surah) terlampir pada halaman tersendiri.
+                </td>
             </tr>
-        @endforeach
+        @else
+            @foreach ($sheet['surahs'] as $idx => $s)
+                <tr>
+                    <td class="c" style="width: 24px;">{{ $idx + 1 }}</td>
+                    <td>{{ $s->surah }}</td>
+                    <td class="shade"></td>
+                    <td class="shade"></td>
+                    <td class="c">{{ $s->score ?? '-' }}</td>
+                    <td class="c">{{ $s->predikat_label ?? '-' }}</td>
+                    <td></td>
+                </tr>
+            @endforeach
+        @endif
     </tbody>
 </table>
 

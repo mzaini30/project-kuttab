@@ -184,7 +184,7 @@
         .w-status { min-width: 130px; }
         .predikat-hint { display: block; text-align: center; font-size: 11px; color: var(--primary-ink); font-weight: 700; margin-top: 3px; }
 
-        /* Mini-drawer Surah 1–10 per santri di Leger */
+        /* Mini-drawer Surah Setoran per santri di Leger */
         .surah-details { min-width: 165px; }
         .surah-details summary {
             cursor: pointer; list-style: none; padding: 6px 10px; border-radius: 8px;
@@ -196,8 +196,15 @@
             margin-top: 8px; display: flex; flex-direction: column; gap: 5px;
             min-width: 245px;
         }
-        .surah-row { display: grid; grid-template-columns: 20px 1fr 62px; gap: 5px; align-items: center; }
+        .surah-row { display: grid; grid-template-columns: 24px 1fr 62px; gap: 5px; align-items: center; }
         .surah-row small { color: var(--ink-muted); font-weight: 700; text-align: center; }
+        .surah-add-btn {
+            margin-top: 7px; width: 100%; padding: 6px 10px; border-radius: 8px;
+            border: 1px dashed var(--primary); background: var(--surface-alt);
+            color: var(--primary-ink); font: 700 12px/1.2 var(--font-body);
+            cursor: pointer; text-align: center;
+        }
+        .surah-add-btn:hover { background: var(--primary-soft); }
 
         .row-links { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
         .row-link {
@@ -211,6 +218,23 @@
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
             gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
         }
+        .table-pagination {
+            margin-top: 12px; padding: 10px 14px;
+            border: 1px solid var(--border); border-radius: var(--radius-sm);
+            background: var(--surface-alt);
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+            font-size: 13px; color: var(--ink-muted); font-weight: 700;
+        }
+        .table-page-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+        .table-page-link {
+            min-width: 34px; height: 32px; padding: 0 10px; border-radius: 8px;
+            border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+            font: 700 13px/1 var(--font-body); text-decoration: none;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .table-page-link:hover { border-color: var(--primary); color: var(--primary-ink); background: var(--primary-soft); }
+        .table-page-link.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .table-page-link.is-disabled { opacity: .45; pointer-events: none; }
         .legend-inline { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--ink-muted); }
         .legend-inline span {
             background: var(--surface-alt); border: 1px solid var(--border);
@@ -261,12 +285,213 @@
             border-radius: var(--radius); padding: 36px 20px; text-align: center;
             color: var(--ink-muted);
         }
+        .empty-state-actions { margin-top: 14px; display: flex; justify-content: center; gap: 10px; }
+        .sidebar-head-right { display: flex; align-items: center; gap: 6px; }
+        .btn-danger-outline {
+            background: transparent; color: var(--danger); border-color: #fecaca;
+        }
+        .btn-danger-outline:hover { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+
+        /* Modal pengaturan Guru Qur'an & Santri (khusus admin/super admin) */
+        .assign-modal {
+            position: fixed; inset: 0; z-index: 80;
+            display: none; align-items: center; justify-content: center; padding: 18px;
+            background: rgba(15, 29, 20, .52);
+            backdrop-filter: blur(4px);
+        }
+        .assign-modal.is-open { display: flex; }
+        .assign-modal-card {
+            width: 100%; max-width: 1020px; max-height: 90vh;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); box-shadow: var(--shadow);
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+        .assign-modal-head {
+            padding: 16px 22px; background: var(--surface-alt); border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        .assign-modal-head h2 { font-size: 20px; color: var(--ink); }
+        .assign-modal-head p { font-size: 13px; color: var(--ink-muted); margin-top: 2px; }
+        .assign-close-btn {
+            width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--border);
+            background: var(--surface); color: var(--ink); font-size: 20px; line-height: 1;
+            cursor: pointer; display: grid; place-items: center; flex-shrink: 0;
+        }
+        .assign-close-btn:hover { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+        .assign-modal-alert { padding: 10px 22px 0; }
+        .assign-modal-alert .alert { margin-bottom: 0; padding: 9px 14px; font-size: 13px; }
+        .assign-modal-body {
+            display: grid; grid-template-columns: 290px minmax(0, 1fr);
+            flex: 1; min-height: 0; overflow: hidden;
+        }
+        .assign-left {
+            border-right: 1px solid var(--border); background: #fcfdf9;
+            display: flex; flex-direction: column; min-height: 0;
+        }
+        .assign-add-box {
+            padding: 14px; border-bottom: 1px solid var(--border);
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .assign-add-box label { font-size: 12px; font-weight: 800; color: var(--ink-muted); }
+        .assign-add-row { display: flex; gap: 6px; }
+        .assign-add-row select {
+            flex: 1; min-width: 0; min-height: 36px; padding: 6px 9px;
+            border-radius: 10px; border: 1.5px solid var(--border); background: #fff;
+            color: var(--ink); font: 600 13px/1.2 var(--font-body);
+        }
+        .assign-teacher-list {
+            flex: 1; overflow-y: auto; padding: 8px;
+            display: flex; flex-direction: column; gap: 4px;
+        }
+        .assign-teacher-btn {
+            width: 100%; text-align: left; border: 1px solid transparent; background: transparent;
+            padding: 9px 11px; border-radius: 10px; cursor: pointer;
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            color: var(--ink); font: 700 13px/1.3 var(--font-body);
+        }
+        .assign-teacher-btn:hover { background: var(--surface-alt); border-color: var(--border); }
+        .assign-teacher-btn.is-active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .assign-teacher-btn .nav-count { background: var(--surface-alt); color: var(--ink-muted); }
+        .assign-teacher-btn.is-active .nav-count { background: rgba(255, 255, 255, .22); color: #fff; }
+        .assign-tag-new {
+            display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px;
+            font-size: 10px; font-weight: 800; background: var(--accent-soft); color: var(--accent-ink);
+        }
+        .assign-left-foot {
+            padding: 10px 14px; border-top: 1px solid var(--border); background: var(--surface-alt);
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            font-size: 12px; font-weight: 700; color: var(--ink-muted);
+        }
+        .assign-unassigned-link {
+            border: none; background: transparent; color: var(--primary-ink);
+            font: 800 12px/1.2 var(--font-body); cursor: pointer; text-decoration: underline;
+        }
+
+        .assign-right {
+            display: flex; flex-direction: column; min-height: 0; background: var(--surface);
+        }
+        .assign-right-empty {
+            flex: 1; display: grid; place-items: center; padding: 32px 24px;
+            text-align: center; color: var(--ink-muted); font-size: 14px;
+        }
+        .assign-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+        .assign-teacher-meta {
+            padding: 14px 18px; border-bottom: 1px solid var(--border); background: #fff;
+            display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px;
+        }
+        .assign-meta-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; flex: 1; }
+        .assign-meta-title { min-width: 170px; }
+        .assign-meta-title h3 { font-size: 17px; color: var(--ink); }
+        .assign-meta-field { display: flex; flex-direction: column; gap: 4px; min-width: 190px; }
+        .assign-meta-field label { font-size: 11px; font-weight: 800; color: var(--ink-muted); }
+        .assign-meta-field input, .assign-meta-field select {
+            min-height: 34px; padding: 5px 10px; border-radius: 8px;
+            border: 1.5px solid var(--border); background: var(--bg); color: var(--ink);
+            font: 600 13px/1.2 var(--font-body);
+        }
+        .assign-toolbar {
+            padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--surface-alt);
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .assign-toolbar-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .assign-search {
+            flex: 1; min-width: 180px; min-height: 36px; padding: 6px 11px;
+            border-radius: 10px; border: 1.5px solid var(--border); background: #fff;
+            color: var(--ink); font: 600 13px/1.2 var(--font-body);
+        }
+        .assign-rombel-select {
+            min-height: 36px; padding: 6px 10px; border-radius: 10px;
+            border: 1.5px solid var(--border); background: #fff;
+            color: var(--ink); font: 600 13px/1.2 var(--font-body);
+        }
+        .assign-toolbar-bottom {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+        }
+        .assign-filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+        .assign-filter-pill {
+            padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border);
+            background: #fff; color: var(--ink-muted); font: 700 12px/1.2 var(--font-body);
+            cursor: pointer;
+        }
+        .assign-filter-pill.is-active {
+            background: var(--primary); border-color: var(--primary); color: #fff;
+        }
+        .assign-bulk-actions { display: flex; gap: 6px; }
+        .assign-bulk-btn {
+            padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border);
+            background: #fff; color: var(--primary-ink); font: 700 12px/1.2 var(--font-body);
+            cursor: pointer;
+        }
+        .assign-bulk-btn:hover { background: var(--primary-soft); border-color: var(--primary); }
+
+        .assign-student-list {
+            flex: 1; overflow-y: auto; padding: 10px 18px;
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .assign-student-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+            background: #fff; cursor: pointer;
+            transition: border-color .12s var(--ease), background-color .12s var(--ease);
+        }
+        .assign-student-row:hover { border-color: var(--primary); background: #fbfdf8; }
+        .assign-student-row.is-checked { border-color: var(--primary); background: var(--green-50); }
+        .assign-student-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .assign-student-main input[type="checkbox"] {
+            width: 17px; height: 17px; accent-color: var(--primary); flex-shrink: 0; cursor: pointer;
+        }
+        .assign-student-name { font-size: 13.5px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+        .assign-student-sub { font-size: 11.5px; color: var(--ink-muted); }
+        .assign-pill {
+            flex-shrink: 0; padding: 3px 9px; border-radius: 999px;
+            font-size: 11px; font-weight: 800; white-space: nowrap;
+        }
+        .assign-pill-selected { background: var(--primary-soft); color: var(--primary-ink); }
+        .assign-pill-move { background: var(--accent-soft); color: var(--accent-ink); }
+        .assign-pill-other { background: var(--bg); border: 1px solid var(--border); color: var(--ink-muted); }
+        .assign-pill-none { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+
+        .assign-pagination {
+            flex-shrink: 0;
+            padding: 8px 18px; border-top: 1px solid var(--border); background: #fcfdf9;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+            font-size: 12px; color: var(--ink-muted); font-weight: 700;
+        }
+        .assign-page-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+        .assign-page-btn {
+            min-width: 30px; height: 28px; padding: 0 8px; border-radius: 7px;
+            border: 1px solid var(--border); background: #fff; color: var(--ink);
+            font: 700 12px/1 var(--font-body); cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .assign-page-btn:hover:not(:disabled) {
+            border-color: var(--primary); color: var(--primary-ink); background: var(--primary-soft);
+        }
+        .assign-page-btn.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .assign-page-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .assign-page-ellipsis { padding: 0 4px; color: var(--ink-muted); font-weight: 700; }
+
+        .assign-modal-foot {
+            flex-shrink: 0;
+            padding: 12px 22px; border-top: 1px solid var(--border); background: var(--surface-alt);
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .assign-foot-summary { font-size: 13px; font-weight: 700; color: var(--ink); }
+        .assign-foot-summary small { display: block; font-size: 11.5px; color: var(--accent-ink); font-weight: 700; }
+        .assign-foot-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
         @media (max-width: 960px) {
             .container-wide { padding-left: 16px; padding-right: 16px; }
             .workspace-grid { grid-template-columns: 1fr; }
             .teacher-sidebar { position: static; }
             .teacher-nav { max-height: 240px; }
+        }
+        @media (max-width: 820px) {
+            .assign-modal { padding: 8px; }
+            .assign-modal-card { max-height: 95vh; }
+            .assign-modal-body { grid-template-columns: 1fr; overflow-y: auto; }
+            .assign-left { border-right: none; border-bottom: 1px solid var(--border); max-height: 240px; }
+            .assign-right { min-height: 360px; }
         }
     </style>
 </head>
@@ -295,13 +520,18 @@
             <div>
                 <span class="eyebrow">Rapot · Kelas Qur'an</span>
                 <h1>Input Nilai &amp; Leger Rapot Qur'an</h1>
-                <p>Pilih Guru Qur'an di sidebar kiri, lalu pilih lembar <strong>Leger Rapot Qur'an</strong> (Adab, Tahsin, Tahfidz &amp; Surah 1–10) atau <strong>Form Juziyah</strong>.</p>
+                <p>Pilih Guru Qur'an di sidebar kiri, lalu pilih lembar <strong>Leger Rapot Qur'an</strong> (Adab, Tahsin, Tahfidz &amp; Surah Setoran) atau <strong>Form Juziyah</strong>.</p>
             </div>
             <div class="stats-bar">
                 <span class="stat-chip"><strong>{{ $groups->count() }}</strong> Guru Qur'an</span>
                 <span class="stat-chip"><strong>{{ $totalStudents }}</strong> Santri</span>
                 <span class="stat-chip">{{ $filters['semester'] === 1 ? 'Ganjil' : 'Genap' }} · {{ $filters['tahun_ajaran'] }}</span>
-                @if ($groups->isNotEmpty())
+                @if ($canManageAssignments)
+                    <button type="button" class="btn btn-gold btn-sm" data-open-assign-modal="{{ $activeGroup && $activeGroup['teacher_id'] !== null ? $activeGroup['teacher_id'] : '' }}">
+                        Atur Guru &amp; Santri
+                    </button>
+                @endif
+                @if ($totalStudents > 0)
                     @php
                         $allPrintParams = array_filter([
                             'tahun_ajaran' => $filters['tahun_ajaran'],
@@ -377,7 +607,16 @@
         </section>
 
         @if ($groups->isEmpty())
-            <div class="empty-state">Belum ada santri untuk periode {{ $filters['semester'] === 1 ? 'Ganjil' : 'Genap' }} {{ $filters['tahun_ajaran'] }}.</div>
+            <div class="empty-state">
+                <div>Belum ada santri untuk periode {{ $filters['semester'] === 1 ? 'Ganjil' : 'Genap' }} {{ $filters['tahun_ajaran'] }}.</div>
+                @if ($canManageAssignments)
+                    <div class="empty-state-actions">
+                        <button type="button" class="btn btn-primary btn-sm" data-open-assign-modal>
+                            + Tentukan Guru &amp; Santri Qur'an
+                        </button>
+                    </div>
+                @endif
+            </div>
         @else
             @php
                 $baseQuery = array_filter([
@@ -393,7 +632,12 @@
                 <aside class="teacher-sidebar" aria-label="Daftar Guru Qur'an">
                     <div class="teacher-sidebar-head">
                         <h2>Guru Qur'an</h2>
-                        <span class="badge">{{ $groups->count() }}</span>
+                        <div class="sidebar-head-right">
+                            <span class="badge">{{ $groups->count() }}</span>
+                            @if ($canManageAssignments)
+                                <button type="button" class="btn btn-outline btn-xs" data-open-assign-modal>+ Atur</button>
+                            @endif
+                        </div>
                     </div>
                     <nav class="teacher-nav">
                         @foreach ($groups as $group)
@@ -424,32 +668,50 @@
                                 <span class="badge">{{ $activeGroup['rows']->count() }} santri</span>
                             </div>
                             <div class="panel-head-actions">
-                                <span id="autosave-status" class="save-status" aria-live="polite">Auto-save aktif</span>
-                                @php
-                                    $guruPrintParams = array_filter([
-                                        'tahun_ajaran' => $filters['tahun_ajaran'],
-                                        'semester' => $filters['semester'],
-                                        'q' => $filters['q'],
-                                        'guru' => $activeGroup['key'],
-                                    ], fn ($v) => $v !== '' && $v !== null);
-                                @endphp
-                                <details class="print-menu" data-print-menu>
-                                    <summary>Cetak Rapot Quran &#9662;</summary>
-                                    <div class="print-menu-list">
-                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'rapot'])) }}" target="_blank">Rapot Qur'an (Semua Santri)</a>
-                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lengkap'])) }}" target="_blank">Lengkap (Rapot + Lampiran)</a>
-                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'leger'])) }}" target="_blank">Leger Rekap (Landscape)</a>
-                                        <div class="print-menu-sep"></div>
-                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => 30])) }}" target="_blank">Lampiran Juz 30</a>
-                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => 29])) }}" target="_blank">Lampiran Juz 29</a>
-                                        @if ($mode === 'juz_halaman')
-                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => $selectedJuz])) }}" target="_blank">Lampiran Juz {{ $selectedJuz }}</a>
-                                        @endif
-                                        <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran'])) }}" target="_blank">Semua Lampiran Juziyah</a>
-                                    </div>
-                                </details>
+                                @if ($canManageAssignments && $activeGroup['teacher_id'] !== null)
+                                    <button type="button" class="btn btn-outline btn-xs" data-open-assign-modal="{{ $activeGroup['teacher_id'] }}">
+                                        Atur Santri
+                                    </button>
+                                @endif
+                                @if ($activeGroup['rows']->isNotEmpty())
+                                    <span id="autosave-status" class="save-status" aria-live="polite">Auto-save aktif</span>
+                                    @php
+                                        $guruPrintParams = array_filter([
+                                            'tahun_ajaran' => $filters['tahun_ajaran'],
+                                            'semester' => $filters['semester'],
+                                            'q' => $filters['q'],
+                                            'guru' => $activeGroup['key'],
+                                        ], fn ($v) => $v !== '' && $v !== null);
+                                    @endphp
+                                    <details class="print-menu" data-print-menu>
+                                        <summary>Cetak Rapot Quran &#9662;</summary>
+                                        <div class="print-menu-list">
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'rapot'])) }}" target="_blank">Rapot Qur'an (Semua Santri)</a>
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lengkap'])) }}" target="_blank">Lengkap (Rapot + Lampiran)</a>
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'leger'])) }}" target="_blank">Leger Rekap (Landscape)</a>
+                                            <div class="print-menu-sep"></div>
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => 30])) }}" target="_blank">Lampiran Juz 30</a>
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => 29])) }}" target="_blank">Lampiran Juz 29</a>
+                                            @if ($mode === 'juz_halaman')
+                                                <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => $selectedJuz])) }}" target="_blank">Lampiran Juz {{ $selectedJuz }}</a>
+                                            @endif
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran'])) }}" target="_blank">Semua Lampiran Juziyah</a>
+                                        </div>
+                                    </details>
+                                @endif
                             </div>
                         </div>
+
+                        @php
+                            $paginationQueryBase = array_filter([
+                                'tahun_ajaran' => $filters['tahun_ajaran'],
+                                'semester' => $filters['semester'],
+                                'q' => $filters['q'],
+                                'guru' => $activeGroup['key'],
+                                'mode' => $mode,
+                                'juz' => $mode === 'juz_halaman' ? $selectedJuz : '',
+                            ], fn ($v) => $v !== '' && $v !== null);
+                        @endphp
 
                         <div class="mode-bar">
                             <div class="mode-pills" role="navigation" aria-label="Lembar pengisian">
@@ -462,6 +724,7 @@
                                             'guru' => $activeGroup['key'],
                                             'mode' => $modeKey,
                                             'juz' => $modeKey === 'juz_halaman' ? $selectedJuz : '',
+                                            'page' => $activePagination && $activePagination['current_page'] > 1 ? $activePagination['current_page'] : '',
                                         ], fn ($v) => $v !== '' && $v !== null);
                                     @endphp
                                     <a
@@ -478,6 +741,9 @@
                                     <input type="hidden" name="guru" value="{{ $activeGroup['key'] }}">
                                     <input type="hidden" name="q" value="{{ $filters['q'] }}">
                                     <input type="hidden" name="mode" value="juz_halaman">
+                                    @if ($activePagination && $activePagination['current_page'] > 1)
+                                        <input type="hidden" name="page" value="{{ $activePagination['current_page'] }}">
+                                    @endif
                                     <label for="juz_select">Juz:</label>
                                     <select id="juz_select" name="juz" onchange="this.form.submit()">
                                         @for ($j = 1; $j <= 28; $j++)
@@ -488,13 +754,29 @@
                             @endif
                         </div>
 
-                        @if ($mode === 'leger')
+                        @if ($activeGroup['rows']->isEmpty())
+                            <div class="teacher-body">
+                                <div class="empty-state" style="border-style: dashed;">
+                                    <div>Belum ada santri untuk <strong>{{ $activeGroup['teacher_name'] }}</strong> pada periode ini.</div>
+                                    @if ($canManageAssignments && $activeGroup['teacher_id'] !== null)
+                                        <div class="empty-state-actions">
+                                            <button type="button" class="btn btn-primary btn-sm" data-open-assign-modal="{{ $activeGroup['teacher_id'] }}">
+                                                Pilih Santri untuk {{ $activeGroup['teacher_name'] }}
+                                            </button>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                        @elseif ($mode === 'leger')
                             <form method="POST" action="{{ route('rapot-quran.store') }}" class="teacher-body" data-autosave>
                                 @csrf
                                 <input type="hidden" name="tahun_ajaran" value="{{ $filters['tahun_ajaran'] }}">
                                 <input type="hidden" name="semester" value="{{ $filters['semester'] }}">
                                 <input type="hidden" name="guru" value="{{ $activeGroup['key'] }}">
                                 <input type="hidden" name="q" value="{{ $filters['q'] }}">
+                                @if ($activePagination && $activePagination['current_page'] > 1)
+                                    <input type="hidden" name="page" value="{{ $activePagination['current_page'] }}">
+                                @endif
 
                                 <div class="table-scroll">
                                     <table class="input-table">
@@ -515,15 +797,15 @@
                                                 <th class="group-tahfidz">Target</th>
                                                 <th class="group-tahfidz">Pencapaian</th>
                                                 <th class="group-tahfidz">Ketercapaian</th>
-                                                <th class="group-tahfidz">Surah Setoran (1–10)</th>
+                                                <th class="group-tahfidz">Surah Setoran</th>
                                                 <th class="group-tahfidz">Catatan Tahfidz</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @foreach ($activeGroup['rows'] as $i => $row)
+                                            @foreach ($activeRows as $i => $row)
                                                 @php $sid = $row['student']->id; @endphp
                                                 <tr>
-                                                    <td style="text-align: center;" class="muted">{{ $i + 1 }}</td>
+                                                    <td style="text-align: center;" class="muted">{{ ($activePagination['offset'] ?? 0) + $i + 1 }}</td>
                                                     <td class="col-student sticky-col">
                                                         <strong>{{ $row['student']->name }}</strong>
                                                         <div class="muted">
@@ -637,10 +919,15 @@
                                                         </select>
                                                     </td>
                                                     <td>
-                                                        <details class="surah-details" data-surah-box>
-                                                            <summary data-surah-summary>Isi Surah ({{ $row['surah_filled_count'] }}/10)</summary>
-                                                            <div class="surah-grid">
-                                                                @foreach ($row['surahs'] as $slotIdx => $slot)
+                                                        @php
+                                                            $oldSurahs = (array) old("nilai.$sid.surahs", []);
+                                                            $surahSlotTotal = max(count($row['surahs']), count($oldSurahs));
+                                                        @endphp
+                                                        <details class="surah-details" data-surah-box data-student-id="{{ $sid }}">
+                                                            <summary data-surah-summary>Isi Surah ({{ $row['surah_filled_count'] }}/{{ $surahSlotTotal }})</summary>
+                                                            <div class="surah-grid" data-surah-list>
+                                                                @for ($slotIdx = 0; $slotIdx < $surahSlotTotal; $slotIdx++)
+                                                                    @php $slot = $row['surahs'][$slotIdx] ?? ['surah' => null, 'score' => null]; @endphp
                                                                     <div class="surah-row">
                                                                         <small>{{ $slotIdx + 1 }}</small>
                                                                         <input
@@ -669,8 +956,9 @@
                                                                             data-subcol="score"
                                                                         >
                                                                     </div>
-                                                                @endforeach
+                                                                @endfor
                                                             </div>
+                                                            <button type="button" class="surah-add-btn" data-add-surah>+ Tambah Hafalan</button>
                                                         </details>
                                                     </td>
                                                     <td class="w-lg">
@@ -687,6 +975,33 @@
                                         </tbody>
                                     </table>
                                 </div>
+
+                                @if ($activePagination)
+                                    <nav class="table-pagination" aria-label="Navigasi halaman santri">
+                                        <span>Menampilkan {{ $activePagination['from'] }}–{{ $activePagination['to'] }} dari {{ $activePagination['total'] }} santri</span>
+                                        <div class="table-page-links">
+                                            @if ($activePagination['current_page'] > 1)
+                                                <a class="table-page-link" href="{{ route('rapot-quran.index', array_merge($paginationQueryBase, ['page' => $activePagination['current_page'] - 1])) }}" aria-label="Halaman sebelumnya">&lsaquo;</a>
+                                            @else
+                                                <span class="table-page-link is-disabled" aria-disabled="true">&lsaquo;</span>
+                                            @endif
+                                            @foreach ($activePagination['pages'] as $pageEntry)
+                                                @if ($pageEntry === '...')
+                                                    <span class="assign-page-ellipsis">&hellip;</span>
+                                                @elseif ($pageEntry === $activePagination['current_page'])
+                                                    <span class="table-page-link is-active" aria-current="page">{{ $pageEntry }}</span>
+                                                @else
+                                                    <a class="table-page-link" href="{{ route('rapot-quran.index', array_merge($paginationQueryBase, ['page' => $pageEntry])) }}">{{ $pageEntry }}</a>
+                                                @endif
+                                            @endforeach
+                                            @if ($activePagination['current_page'] < $activePagination['total_pages'])
+                                                <a class="table-page-link" href="{{ route('rapot-quran.index', array_merge($paginationQueryBase, ['page' => $activePagination['current_page'] + 1])) }}" aria-label="Halaman berikutnya">&rsaquo;</a>
+                                            @else
+                                                <span class="table-page-link is-disabled" aria-disabled="true">&rsaquo;</span>
+                                            @endif
+                                        </div>
+                                    </nav>
+                                @endif
 
                                 <div class="panel-footer">
                                     <div class="legend-inline">
@@ -708,6 +1023,9 @@
                                 @if ($mode === 'juz_halaman')
                                     <input type="hidden" name="juz" value="{{ $selectedJuz }}">
                                 @endif
+                                @if ($activePagination && $activePagination['current_page'] > 1)
+                                    <input type="hidden" name="page" value="{{ $activePagination['current_page'] }}">
+                                @endif
 
                                 <div class="table-scroll">
                                     <table class="input-table">
@@ -726,10 +1044,10 @@
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            @foreach ($activeGroup['rows'] as $i => $row)
+                                            @foreach ($activeRows as $i => $row)
                                                 @php $sid = $row['student']->id; @endphp
                                                 <tr>
-                                                    <td style="text-align: center;" class="muted">{{ $i + 1 }}</td>
+                                                    <td style="text-align: center;" class="muted">{{ ($activePagination['offset'] ?? 0) + $i + 1 }}</td>
                                                     <td class="col-student sticky-col">
                                                         <strong>{{ $row['student']->name }}</strong>
                                                         <div class="muted">
@@ -777,6 +1095,33 @@
                                     </table>
                                 </div>
 
+                                @if ($activePagination)
+                                    <nav class="table-pagination" aria-label="Navigasi halaman santri">
+                                        <span>Menampilkan {{ $activePagination['from'] }}–{{ $activePagination['to'] }} dari {{ $activePagination['total'] }} santri</span>
+                                        <div class="table-page-links">
+                                            @if ($activePagination['current_page'] > 1)
+                                                <a class="table-page-link" href="{{ route('rapot-quran.index', array_merge($paginationQueryBase, ['page' => $activePagination['current_page'] - 1])) }}" aria-label="Halaman sebelumnya">&lsaquo;</a>
+                                            @else
+                                                <span class="table-page-link is-disabled" aria-disabled="true">&lsaquo;</span>
+                                            @endif
+                                            @foreach ($activePagination['pages'] as $pageEntry)
+                                                @if ($pageEntry === '...')
+                                                    <span class="assign-page-ellipsis">&hellip;</span>
+                                                @elseif ($pageEntry === $activePagination['current_page'])
+                                                    <span class="table-page-link is-active" aria-current="page">{{ $pageEntry }}</span>
+                                                @else
+                                                    <a class="table-page-link" href="{{ route('rapot-quran.index', array_merge($paginationQueryBase, ['page' => $pageEntry])) }}">{{ $pageEntry }}</a>
+                                                @endif
+                                            @endforeach
+                                            @if ($activePagination['current_page'] < $activePagination['total_pages'])
+                                                <a class="table-page-link" href="{{ route('rapot-quran.index', array_merge($paginationQueryBase, ['page' => $activePagination['current_page'] + 1])) }}" aria-label="Halaman berikutnya">&rsaquo;</a>
+                                            @else
+                                                <span class="table-page-link is-disabled" aria-disabled="true">&rsaquo;</span>
+                                            @endif
+                                        </div>
+                                    </nav>
+                                @endif
+
                                 <div class="panel-footer">
                                     <div class="legend-inline">
                                         @foreach ($predikatLegend as $range => $label)
@@ -798,6 +1143,171 @@
             <option value="{{ $surahName }}"></option>
         @endforeach
     </datalist>
+
+    @if ($canManageAssignments && $assignmentData)
+        @php
+            $shouldOpenModal = $openAssignmentModal || collect($errors->keys())->contains(
+                fn (string $key): bool => in_array($key, ['teacher_id', 'halaqah_name', 'campus_id', 'student_ids', 'assignments'], true)
+                    || str_starts_with($key, 'assignments.')
+            );
+        @endphp
+        <div
+            id="assign-modal"
+            class="assign-modal {{ $shouldOpenModal ? 'is-open' : '' }}"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="assign-modal-title"
+            data-initial-teacher="{{ $initialManageTeacherId }}"
+            data-remove-url-template="{{ route('rapot-quran.assignments.remove', ['teacher' => '__TEACHER_ID__']) }}"
+        >
+            <div class="assign-modal-card">
+                <div class="assign-modal-head">
+                    <div>
+                        <h2 id="assign-modal-title">Atur Guru Qur'an &amp; Santri</h2>
+                        <p>Tentukan Guru Qur'an beserta santri binaannya untuk Tahun Ajaran <strong>{{ $filters['tahun_ajaran'] }}</strong> · Semester {{ $filters['semester'] === 1 ? 'Ganjil' : 'Genap' }}.</p>
+                    </div>
+                    <button type="button" class="assign-close-btn" data-close-assign-modal aria-label="Tutup">&times;</button>
+                </div>
+
+                @if ($shouldOpenModal && (session('status') || $errors->any()))
+                    <div class="assign-modal-alert">
+                        @if (session('status'))
+                            <div class="alert alert-success">{{ session('status') }}</div>
+                        @endif
+                        @if ($errors->any())
+                            <div class="alert alert-danger">
+                                @foreach ($errors->all() as $error)
+                                    <div>{{ $error }}</div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                @endif
+
+                <div class="assign-modal-body">
+                    <div class="assign-left">
+                        <div class="assign-add-box">
+                            <label for="assign-add-teacher-select">Tambah Guru Qur'an</label>
+                            <div class="assign-add-row">
+                                <select id="assign-add-teacher-select"></select>
+                                <button type="button" id="assign-add-teacher-btn" class="btn btn-primary btn-xs">+ Tambah</button>
+                            </div>
+                        </div>
+
+                        <div id="assign-teacher-list" class="assign-teacher-list" role="listbox" aria-label="Daftar Guru Qur'an"></div>
+
+                        <div class="assign-left-foot">
+                            <span id="assign-unassigned-count">Belum punya guru: 0 santri</span>
+                            <button type="button" id="assign-filter-unassigned-shortcut" class="assign-unassigned-link">Lihat</button>
+                        </div>
+                    </div>
+
+                    <div class="assign-right">
+                        <div id="assign-right-empty" class="assign-right-empty">
+                            <div>
+                                <strong>Pilih atau tambahkan Guru Qur'an di sebelah kiri</strong>
+                                <p class="muted" style="margin-top: 6px;">Setelah memilih guru, centang santri yang menjadi binaannya lalu klik Simpan.</p>
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ route('rapot-quran.assignments.sync') }}" id="assign-sync-form" class="assign-form" hidden>
+                            @csrf
+                            <input type="hidden" name="tahun_ajaran" value="{{ $filters['tahun_ajaran'] }}">
+                            <input type="hidden" name="semester" value="{{ $filters['semester'] }}">
+                            <input type="hidden" name="mode" value="{{ $mode }}">
+                            @if ($mode === 'juz_halaman')
+                                <input type="hidden" name="juz" value="{{ $selectedJuz }}">
+                            @endif
+                            <input type="hidden" name="q" value="{{ $filters['q'] }}">
+                            <input type="hidden" name="active_teacher_id" id="assign-active-teacher-id" value="">
+                            <input type="hidden" name="assignments_json" id="assign-payload-json" value="[]">
+
+                            <div class="assign-teacher-meta">
+                                <div class="assign-meta-fields">
+                                    <div class="assign-meta-title">
+                                        <h3 id="assign-selected-teacher-name">Guru Qur'an</h3>
+                                        <div id="assign-selected-teacher-sub" class="muted"></div>
+                                    </div>
+                                    <div class="assign-meta-field">
+                                        <label for="assign-halaqah-name">Nama Halaqah (opsional)</label>
+                                        <input type="text" id="assign-halaqah-name" maxlength="255" placeholder="mis. Halaqah Abu Bakar">
+                                    </div>
+                                    @if (count($assignmentData['campuses']) > 1)
+                                        <div class="assign-meta-field" id="assign-campus-wrap" style="min-width: 155px;">
+                                            <label for="assign-campus-id">Kampus</label>
+                                            <select id="assign-campus-id">
+                                                @foreach ($assignmentData['campuses'] as $campusItem)
+                                                    <option value="{{ $campusItem['id'] }}">{{ $campusItem['name'] }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @endif
+                                </div>
+                                <button type="button" id="assign-remove-teacher-btn" class="btn btn-danger-outline btn-xs" hidden>
+                                    Hapus Guru
+                                </button>
+                            </div>
+
+                            <div class="assign-toolbar">
+                                <div class="assign-toolbar-top">
+                                    <input type="search" id="assign-student-search" class="assign-search" placeholder="Cari nama atau NIS santri...">
+                                    <select id="assign-rombel-filter" class="assign-rombel-select" aria-label="Filter Rombel">
+                                        <option value="">Semua Rombel / Kelas</option>
+                                        @foreach ($assignmentData['rombels'] as $rombelLabel)
+                                            <option value="{{ $rombelLabel }}">{{ $rombelLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="assign-toolbar-bottom">
+                                    <div class="assign-filter-pills" role="group" aria-label="Filter status santri">
+                                        <button type="button" class="assign-filter-pill is-active" data-assign-filter="all">Semua</button>
+                                        <button type="button" class="assign-filter-pill" data-assign-filter="selected">Dipilih (<span id="assign-count-selected-pill">0</span>)</button>
+                                        <button type="button" class="assign-filter-pill" data-assign-filter="unassigned">Belum Ada Guru (<span id="assign-count-unassigned-pill">0</span>)</button>
+                                    </div>
+                                    <div class="assign-bulk-actions">
+                                        <button type="button" id="assign-check-visible" class="assign-bulk-btn">Pilih Tampil</button>
+                                        <button type="button" id="assign-uncheck-visible" class="assign-bulk-btn">Batal Pilih Tampil</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="assign-student-list" class="assign-student-list"></div>
+
+                            <div id="assign-pagination" class="assign-pagination" hidden>
+                                <span id="assign-page-info"></span>
+                                <div id="assign-page-controls" class="assign-page-controls" role="navigation" aria-label="Halaman daftar santri"></div>
+                            </div>
+                        </form>
+
+                        <form method="POST" id="assign-remove-form" hidden>
+                            @csrf
+                            @method('DELETE')
+                            <input type="hidden" name="tahun_ajaran" value="{{ $filters['tahun_ajaran'] }}">
+                            <input type="hidden" name="semester" value="{{ $filters['semester'] }}">
+                            <input type="hidden" name="mode" value="{{ $mode }}">
+                            @if ($mode === 'juz_halaman')
+                                <input type="hidden" name="juz" value="{{ $selectedJuz }}">
+                            @endif
+                            <input type="hidden" name="q" value="{{ $filters['q'] }}">
+                            <input type="hidden" name="keep_open" value="1">
+                        </form>
+                    </div>
+                </div>
+
+                <div class="assign-modal-foot">
+                    <div class="assign-foot-summary">
+                        <span id="assign-selected-summary">Belum ada Guru Qur'an</span>
+                        <small id="assign-move-summary" hidden></small>
+                    </div>
+                    <div class="assign-foot-actions">
+                        <button type="submit" form="assign-sync-form" id="assign-save-btn" class="btn btn-primary btn-sm" disabled>Simpan</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script type="application/json" id="assign-modal-data">@json($assignmentData)</script>
+    @endif
 
     <script>
         (() => {
@@ -875,27 +1385,78 @@
                 }, delay);
             };
 
-            form.addEventListener('input', (e) => {
-                const el = e.target;
-                if (el.hasAttribute('data-numeric-score')) {
-                    const digits = el.value.replace(/\D/g, '');
-                    if (el.value !== digits) el.value = digits;
-                }
-                if (el.dataset.predikatTarget) {
-                    const out = document.getElementById(el.dataset.predikatTarget);
-                    if (out) out.textContent = predikatFor(el.value);
-                }
-                if (el.hasAttribute('data-surah-name')) {
-                    const box = el.closest('[data-surah-box]');
+                const updateSurahSummary = (box) => {
                     const summary = box?.querySelector('[data-surah-summary]');
-                    if (box && summary) {
-                        const filled = Array.from(box.querySelectorAll('[data-surah-name]'))
-                            .filter((i) => i.value.trim() !== '').length;
-                        summary.textContent = `Isi Surah (${filled}/10)`;
+                    if (!box || !summary) return;
+                    const inputs = Array.from(box.querySelectorAll('[data-surah-name]'));
+                    const filled = inputs.filter((i) => i.value.trim() !== '').length;
+                    summary.textContent = `Isi Surah (${filled}/${inputs.length})`;
+                };
+
+                form.addEventListener('click', (e) => {
+                    const addBtn = e.target.closest('[data-add-surah]');
+                    if (!addBtn) return;
+
+                    const box = addBtn.closest('[data-surah-box]');
+                    const list = box?.querySelector('[data-surah-list]');
+                    const sid = box?.dataset.studentId;
+                    if (!box || !list || !sid) return;
+
+                    const nextIdx = list.querySelectorAll('.surah-row').length;
+
+                    const row = document.createElement('div');
+                    row.className = 'surah-row';
+
+                    const num = document.createElement('small');
+                    num.textContent = String(nextIdx + 1);
+
+                    const nameInput = document.createElement('input');
+                    nameInput.type = 'text';
+                    nameInput.className = 'cell-input';
+                    nameInput.name = `nilai[${sid}][surahs][${nextIdx}][surah]`;
+                    nameInput.setAttribute('list', 'quran-surahs');
+                    nameInput.autocomplete = 'off';
+                    nameInput.placeholder = 'Ketik nama surah...';
+                    nameInput.maxLength = 120;
+                    nameInput.setAttribute('data-surah-name', '');
+                    nameInput.setAttribute('data-subcol', 'surah');
+
+                    const scoreInput = document.createElement('input');
+                    scoreInput.type = 'tel';
+                    scoreInput.inputMode = 'numeric';
+                    scoreInput.pattern = '[0-9]*';
+                    scoreInput.maxLength = 3;
+                    scoreInput.autocomplete = 'off';
+                    scoreInput.className = 'cell-input w-juz-cell';
+                    scoreInput.name = `nilai[${sid}][surahs][${nextIdx}][score]`;
+                    scoreInput.placeholder = 'Nilai';
+                    scoreInput.setAttribute('data-numeric-score', '');
+                    scoreInput.setAttribute('data-subcol', 'score');
+
+                    row.appendChild(num);
+                    row.appendChild(nameInput);
+                    row.appendChild(scoreInput);
+                    list.appendChild(row);
+
+                    updateSurahSummary(box);
+                    nameInput.focus();
+                });
+
+                form.addEventListener('input', (e) => {
+                    const el = e.target;
+                    if (el.hasAttribute('data-numeric-score')) {
+                        const digits = el.value.replace(/\D/g, '');
+                        if (el.value !== digits) el.value = digits;
                     }
-                }
-                scheduleSave(700);
-            });
+                    if (el.dataset.predikatTarget) {
+                        const out = document.getElementById(el.dataset.predikatTarget);
+                        if (out) out.textContent = predikatFor(el.value);
+                    }
+                    if (el.hasAttribute('data-surah-name')) {
+                        updateSurahSummary(el.closest('[data-surah-box]'));
+                    }
+                    scheduleSave(700);
+                });
 
             form.addEventListener('change', (e) => {
                 if (e.target.tagName === 'SELECT') {
@@ -1003,6 +1564,722 @@
                     e.returnValue = '';
                 }
             });
+        })();
+
+        (() => {
+            const modal = document.getElementById('assign-modal');
+            const dataEl = document.getElementById('assign-modal-data');
+            if (!modal || !dataEl) return;
+
+            let data;
+            try {
+                data = JSON.parse(dataEl.textContent || '{}');
+            } catch {
+                return;
+            }
+
+            const allTeachers = Array.isArray(data.all_teachers) ? data.all_teachers : [];
+            const allStudents = (Array.isArray(data.students) ? data.students : []).map((s) => ({
+                ...s,
+                _id: Number(s.id),
+                _hay: `${s.name || ''} ${s.nis || ''} ${s.kuttab || ''}`.toLowerCase(),
+            }));
+            const defaultCampusId = data.default_campus_id ?? '';
+            const removeUrlTemplate = modal.dataset.removeUrlTemplate || '';
+            const PAGE_SIZE = 25;
+
+            const snapshotTeacher = (item) => ({
+                halaqah_name: String(item.halaqah_name || '').trim(),
+                campus_id: String(item.campus_id ?? ''),
+                student_ids: [...item.student_ids].sort((a, b) => a - b).join(','),
+            });
+
+            const teacherMap = new Map(allTeachers.map((t) => [Number(t.id), t]));
+            const studentOwnerMap = new Map();
+            const configured = (Array.isArray(data.configured_teachers) ? data.configured_teachers : []).map((item) => {
+                const entry = {
+                    teacher_id: Number(item.teacher_id),
+                    teacher_name: String(item.teacher_name || ''),
+                    halaqah_name: String(item.halaqah_name || ''),
+                    campus_id: item.campus_id ?? defaultCampusId,
+                    student_ids: new Set((item.student_ids || []).map(Number)),
+                    is_saved: Boolean(item.is_saved),
+                    initial: null,
+                };
+                entry.initial = entry.is_saved ? snapshotTeacher(entry) : null;
+                entry.student_ids.forEach((sid) => studentOwnerMap.set(sid, entry));
+                return entry;
+            });
+
+            let activeTeacherId = null;
+            let statusFilter = 'all';
+            let currentPage = 1;
+
+            const addSelect = document.getElementById('assign-add-teacher-select');
+            const addBtn = document.getElementById('assign-add-teacher-btn');
+            const teacherListEl = document.getElementById('assign-teacher-list');
+            const unassignedCountEl = document.getElementById('assign-unassigned-count');
+            const unassignedShortcutBtn = document.getElementById('assign-filter-unassigned-shortcut');
+
+            const rightEmptyEl = document.getElementById('assign-right-empty');
+            const syncForm = document.getElementById('assign-sync-form');
+            const removeForm = document.getElementById('assign-remove-form');
+            const activeTeacherIdInput = document.getElementById('assign-active-teacher-id');
+            const payloadJsonInput = document.getElementById('assign-payload-json');
+            const selectedTeacherNameEl = document.getElementById('assign-selected-teacher-name');
+            const selectedTeacherSubEl = document.getElementById('assign-selected-teacher-sub');
+            const halaqahInput = document.getElementById('assign-halaqah-name');
+            const campusWrap = document.getElementById('assign-campus-wrap');
+            const campusSelect = document.getElementById('assign-campus-id');
+            const removeBtn = document.getElementById('assign-remove-teacher-btn');
+
+            const searchInput = document.getElementById('assign-student-search');
+            const rombelSelect = document.getElementById('assign-rombel-filter');
+            const filterPillBtns = Array.from(modal.querySelectorAll('[data-assign-filter]'));
+            const selectedPillCountEl = document.getElementById('assign-count-selected-pill');
+            const unassignedPillCountEl = document.getElementById('assign-count-unassigned-pill');
+            const checkVisibleBtn = document.getElementById('assign-check-visible');
+            const uncheckVisibleBtn = document.getElementById('assign-uncheck-visible');
+            const studentListEl = document.getElementById('assign-student-list');
+            const paginationEl = document.getElementById('assign-pagination');
+            const pageInfoEl = document.getElementById('assign-page-info');
+            const pageControlsEl = document.getElementById('assign-page-controls');
+            const selectedSummaryEl = document.getElementById('assign-selected-summary');
+            const moveSummaryEl = document.getElementById('assign-move-summary');
+            const saveBtn = document.getElementById('assign-save-btn');
+
+            const getActiveTeacher = () => configured.find((t) => t.teacher_id === activeTeacherId) || null;
+
+            const isTeacherDirty = (item) => {
+                if (!item.is_saved || !item.initial) return true;
+                const cur = snapshotTeacher(item);
+                return cur.halaqah_name !== item.initial.halaqah_name
+                    || cur.campus_id !== item.initial.campus_id
+                    || cur.student_ids !== item.initial.student_ids;
+            };
+
+            const getDraftOwner = (sid) => studentOwnerMap.get(sid) || null;
+
+            const assignStudentToTeacher = (sid, targetTeacher) => {
+                const prevOwner = studentOwnerMap.get(sid);
+                if (prevOwner && prevOwner.teacher_id !== targetTeacher.teacher_id) {
+                    prevOwner.student_ids.delete(sid);
+                }
+                targetTeacher.student_ids.add(sid);
+                studentOwnerMap.set(sid, targetTeacher);
+            };
+
+            const unassignStudentFromTeacher = (sid, teacher) => {
+                teacher.student_ids.delete(sid);
+                if (studentOwnerMap.get(sid) === teacher) {
+                    studentOwnerMap.delete(sid);
+                }
+            };
+
+            const saveCurrentMetaDraft = () => {
+                const current = getActiveTeacher();
+                if (!current) return;
+                if (halaqahInput) current.halaqah_name = halaqahInput.value;
+                if (campusSelect) current.campus_id = campusSelect.value;
+            };
+
+            const countUnassigned = () => allStudents.filter((s) => !studentOwnerMap.has(s._id)).length;
+
+            const renderAddSelect = () => {
+                const usedIds = new Set(configured.map((t) => t.teacher_id));
+                const available = allTeachers.filter((t) => !usedIds.has(Number(t.id)));
+
+                addSelect.innerHTML = '';
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = available.length > 0
+                    ? '-- Pilih guru untuk ditambahkan --'
+                    : 'Semua guru sudah ada di daftar';
+                addSelect.appendChild(placeholder);
+
+                available.forEach((t) => {
+                    const opt = document.createElement('option');
+                    opt.value = String(t.id);
+                    opt.textContent = t.name;
+                    addSelect.appendChild(opt);
+                });
+
+                addSelect.disabled = available.length === 0;
+                addBtn.disabled = available.length === 0;
+            };
+
+            const renderTeacherList = () => {
+                teacherListEl.innerHTML = '';
+
+                if (configured.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'muted';
+                    empty.style.padding = '16px 10px';
+                    empty.style.textAlign = 'center';
+                    empty.textContent = "Belum ada Guru Qur'an pada tahun ajaran ini. Tambahkan guru di atas.";
+                    teacherListEl.appendChild(empty);
+                } else {
+                    const sorted = [...configured].sort((a, b) => a.teacher_name.localeCompare(b.teacher_name, 'id'));
+                    sorted.forEach((item) => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'assign-teacher-btn' + (item.teacher_id === activeTeacherId ? ' is-active' : '');
+                        btn.setAttribute('role', 'option');
+                        btn.setAttribute('aria-selected', item.teacher_id === activeTeacherId ? 'true' : 'false');
+
+                        const leftSpan = document.createElement('span');
+                        leftSpan.textContent = item.teacher_name;
+                        if (!item.is_saved) {
+                            const tag = document.createElement('span');
+                            tag.className = 'assign-tag-new';
+                            tag.textContent = 'Baru';
+                            leftSpan.appendChild(tag);
+                        } else if (isTeacherDirty(item)) {
+                            const tag = document.createElement('span');
+                            tag.className = 'assign-tag-new';
+                            tag.textContent = 'Diubah';
+                            leftSpan.appendChild(tag);
+                        }
+
+                        const countSpan = document.createElement('span');
+                        countSpan.className = 'nav-count';
+                        countSpan.textContent = String(item.student_ids.size);
+
+                        btn.appendChild(leftSpan);
+                        btn.appendChild(countSpan);
+                        btn.addEventListener('click', () => selectTeacher(item.teacher_id));
+                        teacherListEl.appendChild(btn);
+                    });
+                }
+
+                const unassigned = countUnassigned();
+                unassignedCountEl.textContent = `Belum punya guru: ${unassigned} santri`;
+                unassignedPillCountEl.textContent = String(unassigned);
+                unassignedShortcutBtn.hidden = unassigned === 0 || activeTeacherId === null;
+            };
+
+            const getFilteredStudents = () => {
+                const active = getActiveTeacher();
+                if (!active) return [];
+
+                const q = (searchInput.value || '').trim().toLowerCase();
+                const rombel = rombelSelect.value || '';
+
+                return allStudents.filter((s) => {
+                    const sid = s._id;
+                    const isChecked = active.student_ids.has(sid);
+                    if (statusFilter === 'selected' && !isChecked) return false;
+                    if (statusFilter === 'unassigned' && studentOwnerMap.has(sid)) return false;
+                    if (rombel !== '' && s.kuttab !== rombel) return false;
+                    if (q !== '' && !s._hay.includes(q)) return false;
+                    return true;
+                });
+            };
+
+            const isPaginationEnabled = () => (rombelSelect.value || '') === '';
+
+            const buildPageNumbers = (current, total) => {
+                if (total <= 7) {
+                    return Array.from({ length: total }, (_, idx) => idx + 1);
+                }
+
+                const set = new Set([1, total, current - 1, current, current + 1]);
+                if (current <= 3) {
+                    set.add(2);
+                    set.add(3);
+                    set.add(4);
+                }
+                if (current >= total - 2) {
+                    set.add(total - 3);
+                    set.add(total - 2);
+                    set.add(total - 1);
+                }
+
+                const sorted = [...set].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+                const result = [];
+                sorted.forEach((p, idx) => {
+                    if (idx > 0 && p - sorted[idx - 1] > 1) {
+                        result.push('...');
+                    }
+                    result.push(p);
+                });
+                return result;
+            };
+
+            const getVisibleSlice = (filtered) => {
+                if (!isPaginationEnabled()) {
+                    return {
+                        items: filtered,
+                        startIdx: 0,
+                        endIdx: filtered.length,
+                        totalPages: 1,
+                        paginated: false,
+                    };
+                }
+
+                const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+                if (currentPage > totalPages) currentPage = totalPages;
+                if (currentPage < 1) currentPage = 1;
+
+                const startIdx = (currentPage - 1) * PAGE_SIZE;
+                const endIdx = Math.min(startIdx + PAGE_SIZE, filtered.length);
+
+                return {
+                    items: filtered.slice(startIdx, endIdx),
+                    startIdx,
+                    endIdx,
+                    totalPages,
+                    paginated: totalPages > 1,
+                };
+            };
+
+            const renderPagination = (totalCount, slice) => {
+                if (!paginationEl || !pageInfoEl || !pageControlsEl) return;
+
+                if (!slice.paginated) {
+                    paginationEl.hidden = true;
+                    pageInfoEl.textContent = '';
+                    pageControlsEl.innerHTML = '';
+                    return;
+                }
+
+                paginationEl.hidden = false;
+                pageInfoEl.textContent = `Menampilkan ${slice.startIdx + 1}–${slice.endIdx} dari ${totalCount} santri`;
+                pageControlsEl.innerHTML = '';
+
+                const goToPage = (page) => {
+                    currentPage = page;
+                    renderStudentList();
+                    studentListEl.scrollTop = 0;
+                };
+
+                const prevBtn = document.createElement('button');
+                prevBtn.type = 'button';
+                prevBtn.className = 'assign-page-btn';
+                prevBtn.textContent = '‹';
+                prevBtn.title = 'Halaman sebelumnya';
+                prevBtn.disabled = currentPage <= 1;
+                prevBtn.addEventListener('click', () => goToPage(currentPage - 1));
+                pageControlsEl.appendChild(prevBtn);
+
+                buildPageNumbers(currentPage, slice.totalPages).forEach((entry) => {
+                    if (entry === '...') {
+                        const ell = document.createElement('span');
+                        ell.className = 'assign-page-ellipsis';
+                        ell.textContent = '…';
+                        pageControlsEl.appendChild(ell);
+                        return;
+                    }
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'assign-page-btn' + (entry === currentPage ? ' is-active' : '');
+                    btn.textContent = String(entry);
+                    if (entry === currentPage) {
+                        btn.setAttribute('aria-current', 'page');
+                    } else {
+                        btn.addEventListener('click', () => goToPage(entry));
+                    }
+                    pageControlsEl.appendChild(btn);
+                });
+
+                const nextBtn = document.createElement('button');
+                nextBtn.type = 'button';
+                nextBtn.className = 'assign-page-btn';
+                nextBtn.textContent = '›';
+                nextBtn.title = 'Halaman berikutnya';
+                nextBtn.disabled = currentPage >= slice.totalPages;
+                nextBtn.addEventListener('click', () => goToPage(currentPage + 1));
+                pageControlsEl.appendChild(nextBtn);
+            };
+
+            const updateSummary = () => {
+                const active = getActiveTeacher();
+                const totalTeachers = configured.length;
+                const totalAssigned = configured.reduce((sum, t) => sum + t.student_ids.size, 0);
+                const dirtyCount = configured.filter((t) => isTeacherDirty(t)).length;
+
+                if (saveBtn) {
+                    saveBtn.disabled = totalTeachers === 0;
+                }
+
+                if (active) {
+                    selectedPillCountEl.textContent = String(active.student_ids.size);
+                    selectedSummaryEl.textContent = `${active.teacher_name}: ${active.student_ids.size} santri · Total ${totalTeachers} guru (${totalAssigned} santri)`;
+                } else {
+                    selectedPillCountEl.textContent = '0';
+                    selectedSummaryEl.textContent = totalTeachers > 0
+                        ? `Total ${totalTeachers} guru (${totalAssigned} santri)`
+                        : "Belum ada Guru Qur'an ditambahkan";
+                }
+
+                let movedCount = 0;
+                allStudents.forEach((s) => {
+                    const owner = getDraftOwner(Number(s.id));
+                    if (owner && s.teacher_id !== null && Number(s.teacher_id) !== owner.teacher_id) {
+                        movedCount++;
+                    }
+                });
+
+                if (dirtyCount > 0 && movedCount > 0) {
+                    moveSummaryEl.textContent = `${dirtyCount} guru berubah (${movedCount} santri dipindahkan) — klik Simpan untuk menyimpan semua guru.`;
+                    moveSummaryEl.hidden = false;
+                } else if (dirtyCount > 0) {
+                    moveSummaryEl.textContent = `${dirtyCount} guru memiliki perubahan — klik Simpan untuk menyimpan semua guru.`;
+                    moveSummaryEl.hidden = false;
+                } else if (movedCount > 0) {
+                    moveSummaryEl.textContent = `${movedCount} santri akan dipindahkan dari guru lain saat disimpan.`;
+                    moveSummaryEl.hidden = false;
+                } else {
+                    moveSummaryEl.hidden = true;
+                }
+            };
+
+            const renderStudentList = () => {
+                const active = getActiveTeacher();
+                if (!active) {
+                    if (paginationEl) paginationEl.hidden = true;
+                    updateSummary();
+                    return;
+                }
+
+                const filtered = getFilteredStudents();
+                const slice = getVisibleSlice(filtered);
+                studentListEl.innerHTML = '';
+
+                if (allStudents.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'muted';
+                    empty.style.padding = '28px 12px';
+                    empty.style.textAlign = 'center';
+                    empty.textContent = 'Belum ada data santri aktif.';
+                    studentListEl.appendChild(empty);
+                    renderPagination(0, slice);
+                    updateSummary();
+                    return;
+                }
+
+                if (filtered.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'muted';
+                    empty.style.padding = '28px 12px';
+                    empty.style.textAlign = 'center';
+                    empty.textContent = 'Tidak ada santri yang sesuai filter pencarian.';
+                    studentListEl.appendChild(empty);
+                    renderPagination(0, slice);
+                    updateSummary();
+                    return;
+                }
+
+                const frag = document.createDocumentFragment();
+                slice.items.forEach((s) => {
+                    const sid = s._id;
+                    const isChecked = active.student_ids.has(sid);
+                    const draftOwner = getDraftOwner(sid);
+                    const isFromOtherDraft = draftOwner !== null && draftOwner.teacher_id !== active.teacher_id;
+                    const isMovedFromSavedOther = isChecked && s.teacher_id !== null && Number(s.teacher_id) !== active.teacher_id;
+
+                    const row = document.createElement('label');
+                    row.className = 'assign-student-row' + (isChecked ? ' is-checked' : '');
+
+                    const main = document.createElement('div');
+                    main.className = 'assign-student-main';
+
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.checked = isChecked;
+                    cb.value = String(sid);
+                    cb.addEventListener('change', () => {
+                        if (cb.checked) {
+                            assignStudentToTeacher(sid, active);
+                        } else {
+                            unassignStudentFromTeacher(sid, active);
+                        }
+                        renderTeacherList();
+                        renderStudentList();
+                    });
+
+                    const info = document.createElement('div');
+                    const nameEl = document.createElement('div');
+                    nameEl.className = 'assign-student-name';
+                    nameEl.textContent = s.name;
+
+                    const subEl = document.createElement('div');
+                    subEl.className = 'assign-student-sub';
+                    const subParts = [];
+                    if (s.nis) subParts.push(`NIS ${s.nis}`);
+                    if (s.kuttab && s.kuttab !== '-') subParts.push(s.kuttab);
+                    subEl.textContent = subParts.join(' · ') || 'Santri';
+
+                    info.appendChild(nameEl);
+                    info.appendChild(subEl);
+                    main.appendChild(cb);
+                    main.appendChild(info);
+
+                    const pill = document.createElement('span');
+                    if (isMovedFromSavedOther) {
+                        pill.className = 'assign-pill assign-pill-move';
+                        pill.textContent = `Pindah dari ${s.teacher_name}`;
+                    } else if (isChecked) {
+                        pill.className = 'assign-pill assign-pill-selected';
+                        pill.textContent = 'Terpilih';
+                    } else if (isFromOtherDraft) {
+                        pill.className = 'assign-pill assign-pill-other';
+                        pill.textContent = `Guru: ${draftOwner.teacher_name}`;
+                    } else {
+                        pill.className = 'assign-pill assign-pill-none';
+                        pill.textContent = 'Belum ada guru';
+                    }
+
+                    row.appendChild(main);
+                    row.appendChild(pill);
+                    frag.appendChild(row);
+                });
+
+                studentListEl.appendChild(frag);
+                renderPagination(filtered.length, slice);
+                updateSummary();
+            };
+
+            const selectTeacher = (teacherId) => {
+                saveCurrentMetaDraft();
+                activeTeacherId = teacherId !== null ? Number(teacherId) : null;
+                currentPage = 1;
+
+                const active = getActiveTeacher();
+                renderTeacherList();
+
+                if (!active) {
+                    rightEmptyEl.hidden = false;
+                    syncForm.hidden = true;
+                    if (paginationEl) paginationEl.hidden = true;
+                    updateSummary();
+                    return;
+                }
+
+                rightEmptyEl.hidden = true;
+                syncForm.hidden = false;
+
+                activeTeacherIdInput.value = String(active.teacher_id);
+                selectedTeacherNameEl.textContent = active.teacher_name;
+                const info = teacherMap.get(active.teacher_id);
+                selectedTeacherSubEl.textContent = info?.nip ? `NITP. ${info.nip}` : "Guru Al-Qur'an";
+                halaqahInput.value = active.halaqah_name;
+
+                if (campusWrap && campusSelect) {
+                    campusWrap.hidden = active.is_saved;
+                    if (active.campus_id) {
+                        campusSelect.value = String(active.campus_id);
+                    }
+                }
+
+                removeBtn.hidden = false;
+                removeBtn.textContent = active.is_saved ? 'Hapus Guru' : 'Batal Tambah';
+                renderStudentList();
+                studentListEl.scrollTop = 0;
+            };
+
+            const setStatusFilter = (nextFilter) => {
+                statusFilter = nextFilter;
+                currentPage = 1;
+                filterPillBtns.forEach((btn) => {
+                    btn.classList.toggle('is-active', btn.dataset.assignFilter === statusFilter);
+                });
+                renderStudentList();
+                studentListEl.scrollTop = 0;
+            };
+
+            const openModal = (preferredTeacherId) => {
+                modal.classList.add('is-open');
+                document.body.style.overflow = 'hidden';
+                renderAddSelect();
+
+                let targetId = null;
+                if (preferredTeacherId) {
+                    const pid = Number(preferredTeacherId);
+                    if (!configured.some((t) => t.teacher_id === pid) && teacherMap.has(pid)) {
+                        const meta = teacherMap.get(pid);
+                        configured.push({
+                            teacher_id: pid,
+                            teacher_name: meta.name,
+                            halaqah_name: `Halaqah ${meta.name}`,
+                            campus_id: defaultCampusId,
+                            student_ids: new Set(),
+                            is_saved: false,
+                            initial: null,
+                        });
+                        renderAddSelect();
+                    }
+                    if (configured.some((t) => t.teacher_id === pid)) {
+                        targetId = pid;
+                    }
+                }
+                if (targetId === null && activeTeacherId && configured.some((t) => t.teacher_id === activeTeacherId)) {
+                    targetId = activeTeacherId;
+                } else if (targetId === null && configured.length > 0) {
+                    const sorted = [...configured].sort((a, b) => a.teacher_name.localeCompare(b.teacher_name, 'id'));
+                    targetId = sorted[0].teacher_id;
+                }
+
+                selectTeacher(targetId);
+            };
+
+            const closeModal = () => {
+                modal.classList.remove('is-open');
+                document.body.style.overflow = '';
+            };
+
+            addBtn.addEventListener('click', () => {
+                const pickedId = Number(addSelect.value);
+                if (!pickedId) return;
+
+                let existing = configured.find((t) => t.teacher_id === pickedId);
+                if (!existing) {
+                    const meta = teacherMap.get(pickedId);
+                    if (!meta) return;
+                    existing = {
+                        teacher_id: pickedId,
+                        teacher_name: meta.name,
+                        halaqah_name: `Halaqah ${meta.name}`,
+                        campus_id: defaultCampusId,
+                        student_ids: new Set(),
+                        is_saved: false,
+                        initial: null,
+                    };
+                    configured.push(existing);
+                }
+
+                renderAddSelect();
+                selectTeacher(pickedId);
+                searchInput.focus();
+            });
+
+            if (halaqahInput) {
+                halaqahInput.addEventListener('input', () => {
+                    saveCurrentMetaDraft();
+                    renderTeacherList();
+                    updateSummary();
+                });
+            }
+            if (campusSelect) {
+                campusSelect.addEventListener('change', () => {
+                    saveCurrentMetaDraft();
+                    renderTeacherList();
+                    updateSummary();
+                });
+            }
+
+            searchInput.addEventListener('input', () => {
+                currentPage = 1;
+                renderStudentList();
+                studentListEl.scrollTop = 0;
+            });
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') e.preventDefault();
+            });
+            rombelSelect.addEventListener('change', () => {
+                currentPage = 1;
+                renderStudentList();
+                studentListEl.scrollTop = 0;
+            });
+            filterPillBtns.forEach((btn) => {
+                btn.addEventListener('click', () => setStatusFilter(btn.dataset.assignFilter || 'all'));
+            });
+
+            unassignedShortcutBtn.addEventListener('click', () => {
+                if (activeTeacherId !== null) {
+                    setStatusFilter('unassigned');
+                }
+            });
+
+            checkVisibleBtn.addEventListener('click', () => {
+                const active = getActiveTeacher();
+                if (!active) return;
+                const slice = getVisibleSlice(getFilteredStudents());
+                slice.items.forEach((s) => assignStudentToTeacher(s._id, active));
+                renderTeacherList();
+                renderStudentList();
+            });
+
+            uncheckVisibleBtn.addEventListener('click', () => {
+                const active = getActiveTeacher();
+                if (!active) return;
+                const slice = getVisibleSlice(getFilteredStudents());
+                slice.items.forEach((s) => unassignStudentFromTeacher(s._id, active));
+                renderTeacherList();
+                renderStudentList();
+            });
+
+            syncForm.addEventListener('submit', (e) => {
+                saveCurrentMetaDraft();
+                if (configured.length === 0) {
+                    e.preventDefault();
+                    return;
+                }
+
+                activeTeacherIdInput.value = activeTeacherId !== null ? String(activeTeacherId) : '';
+                const payload = configured.map((item) => ({
+                    teacher_id: item.teacher_id,
+                    halaqah_name: item.halaqah_name || null,
+                    campus_id: item.campus_id !== '' && item.campus_id !== null ? Number(item.campus_id) : null,
+                    student_ids: Array.from(item.student_ids),
+                }));
+                payloadJsonInput.value = JSON.stringify(payload);
+            });
+
+            removeBtn.addEventListener('click', () => {
+                const active = getActiveTeacher();
+                if (!active) return;
+
+                if (!active.is_saved) {
+                    active.student_ids.forEach((sid) => {
+                        if (studentOwnerMap.get(sid) === active) {
+                            studentOwnerMap.delete(sid);
+                        }
+                    });
+                    const idx = configured.findIndex((t) => t.teacher_id === active.teacher_id);
+                    if (idx >= 0) configured.splice(idx, 1);
+                    renderAddSelect();
+                    const nextTeacher = [...configured].sort((a, b) => a.teacher_name.localeCompare(b.teacher_name, 'id'))[0] || null;
+                    selectTeacher(nextTeacher ? nextTeacher.teacher_id : null);
+                    return;
+                }
+
+                const otherDirty = configured.some((t) => t.teacher_id !== active.teacher_id && isTeacherDirty(t));
+                const confirmMsg = `Hapus Guru Qur'an ${active.teacher_name} dari periode ini?\nNilai rapot santri yang sudah diisi tetap aman dan tidak akan terhapus.`
+                    + (otherDirty ? '\n\nPerubahan pada guru lain yang belum disimpan akan dibatalkan.' : '');
+                if (!window.confirm(confirmMsg)) return;
+
+                removeForm.action = removeUrlTemplate.replace('__TEACHER_ID__', String(active.teacher_id));
+                removeForm.submit();
+            });
+
+            document.querySelectorAll('[data-open-assign-modal]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const tid = btn.getAttribute('data-open-assign-modal');
+                    openModal(tid ? Number(tid) : null);
+                });
+            });
+
+            modal.querySelectorAll('[data-close-assign-modal]').forEach((btn) => {
+                btn.addEventListener('click', closeModal);
+            });
+
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal();
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+                    closeModal();
+                }
+            });
+
+            renderAddSelect();
+            if (modal.classList.contains('is-open')) {
+                const initialId = modal.dataset.initialTeacher ? Number(modal.dataset.initialTeacher) : null;
+                openModal(initialId);
+            }
         })();
     </script>
 </body>

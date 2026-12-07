@@ -117,6 +117,10 @@ Route::middleware('auth')->group(function () {
         ->name('rapot-quran.store');
     Route::post('/rapot-quran/juziyah', [RapotQuranController::class, 'storeJuziyah'])
         ->name('rapot-quran.juziyah.store');
+    Route::post('/rapot-quran/penugasan', [RapotQuranController::class, 'syncAssignment'])
+        ->name('rapot-quran.assignments.sync');
+    Route::delete('/rapot-quran/penugasan/{teacher}', [RapotQuranController::class, 'removeTeacher'])
+        ->name('rapot-quran.assignments.remove');
     Route::get('/rapot-quran/cetak-semua', [RapotQuranController::class, 'cetakSemua'])
         ->name('rapot-quran.cetak-semua');
     Route::get('/rapot-quran/cetak/{student}', [RapotQuranController::class, 'cetak'])

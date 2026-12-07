@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Campus;
 use App\Models\QuranClass;
+use App\Models\Role;
 use App\Models\Student;
 use App\Models\TahfidzDetail;
 use App\Models\TahfidzReport;
@@ -23,6 +25,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class RapotQuranController extends Controller
@@ -31,11 +34,15 @@ class RapotQuranController extends Controller
     {
         $user = $request->user();
         $allowedStudentIds = $this->allowedStudentIds($user);
+        $canManageAssignments = $this->canManageAssignments($user);
 
         $academicYears = $this->availableAcademicYears($allowedStudentIds);
         $academicYear = trim((string) $request->query('tahun_ajaran', ''));
         if ($academicYear === '') {
             $academicYear = $academicYears->first() ?? $this->defaultAcademicYear();
+        }
+        if (! $academicYears->contains($academicYear)) {
+            $academicYears = $academicYears->push($academicYear)->unique()->sortDesc()->values();
         }
 
         $semester = in_array((int) $request->query('semester'), [1, 2], true)
@@ -61,6 +68,43 @@ class RapotQuranController extends Controller
             ? $groups->get($selectedTeacher)
             : $groups->first();
 
+        $activeRows = $activeGroup ? $activeGroup['rows'] : collect();
+        $activePagination = null;
+
+        if ($activeGroup !== null && $activeGroup['teacher_id'] === null) {
+            $perPage = 25;
+            $totalRows = $activeRows->count();
+            $totalPages = max(1, (int) ceil($totalRows / $perPage));
+            $currentPage = max(1, min($totalPages, (int) $request->query('page', 1)));
+            $offset = ($currentPage - 1) * $perPage;
+            $activeRows = $activeRows->slice($offset, $perPage)->values();
+
+            if ($totalPages > 1) {
+                $activePagination = [
+                    'current_page' => $currentPage,
+                    'total_pages' => $totalPages,
+                    'per_page' => $perPage,
+                    'total' => $totalRows,
+                    'from' => $offset + 1,
+                    'to' => min($offset + $perPage, $totalRows),
+                    'offset' => $offset,
+                    'pages' => $this->buildPaginationNumbers($currentPage, $totalPages),
+                ];
+            }
+        }
+
+        $assignmentData = $canManageAssignments
+            ? $this->buildAssignmentModalData($academicYear, $semester, $search === '' ? $groups : null)
+            : null;
+
+        $openAssignmentModal = $canManageAssignments && (
+            $request->boolean('kelola')
+            || $request->session()->has('open_assignment_modal')
+        );
+        $initialManageTeacherId = $canManageAssignments
+            ? trim((string) ($request->query('kelola_guru', old('teacher_id', ''))))
+            : '';
+
         $panelUrl = match (true) {
             $user->isSuperAdmin(), $user->roleModel()?->panel === 'admin' => url('/admin'),
             $user->isTutor(), $user->roleModel()?->panel === 'guru' => url('/guru'),
@@ -70,6 +114,8 @@ class RapotQuranController extends Controller
         return view('rapot-quran.index', [
             'groups' => $groups->values(),
             'activeGroup' => $activeGroup,
+            'activeRows' => $activeRows,
+            'activePagination' => $activePagination,
             'totalStudents' => $groups->sum(fn (array $g): int => $g['rows']->count()),
             'academicYears' => $academicYears,
             'modes' => QuranJuziyah::MODES,
@@ -86,7 +132,399 @@ class RapotQuranController extends Controller
                 'q' => $search,
             ],
             'panelUrl' => $panelUrl,
+            'canManageAssignments' => $canManageAssignments,
+            'assignmentData' => $assignmentData,
+            'openAssignmentModal' => $openAssignmentModal,
+            'initialManageTeacherId' => $initialManageTeacherId,
         ]);
+    }
+
+    /**
+     * Simpan penugasan Guru Qur'an beserta daftar santri binaannya (khusus admin/super admin).
+     * Mendukung penyimpanan massal semua guru (`assignments` / `assignments_json`) maupun satu guru (`teacher_id`).
+     */
+    public function syncAssignment(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $this->authorizeAdminManager($user);
+
+        if ($request->filled('assignments_json') && ! $request->has('assignments')) {
+            $decoded = json_decode((string) $request->input('assignments_json'), true);
+
+            if (! is_array($decoded)) {
+                throw ValidationException::withMessages([
+                    'assignments' => 'Format data penugasan tidak valid.',
+                ]);
+            }
+
+            $request->merge(['assignments' => $decoded]);
+        }
+
+        $isBatch = $request->has('assignments');
+
+        if ($isBatch) {
+            $validated = $request->validate([
+                'tahun_ajaran' => ['required', 'string', 'max:20'],
+                'semester' => ['required', 'integer', Rule::in([1, 2])],
+                'assignments' => ['required', 'array', 'min:1'],
+                'assignments.*.teacher_id' => ['required', 'integer', 'distinct', Rule::exists('users', 'id')],
+                'assignments.*.halaqah_name' => ['nullable', 'string', 'max:255'],
+                'assignments.*.campus_id' => ['nullable', 'integer', Rule::exists('campuses', 'id')],
+                'assignments.*.student_ids' => ['nullable', 'array'],
+                'assignments.*.student_ids.*' => ['integer', Rule::exists('students', 'id')],
+                'active_teacher_id' => ['nullable', 'integer'],
+                'mode' => ['nullable', 'string', 'max:20'],
+                'juz' => ['nullable', 'integer', 'min:1', 'max:28'],
+                'q' => ['nullable', 'string', 'max:100'],
+                'keep_open' => ['nullable', 'boolean'],
+            ]);
+        } else {
+            $validated = $request->validate([
+                'tahun_ajaran' => ['required', 'string', 'max:20'],
+                'semester' => ['required', 'integer', Rule::in([1, 2])],
+                'teacher_id' => ['required', 'integer', Rule::exists('users', 'id')],
+                'halaqah_name' => ['nullable', 'string', 'max:255'],
+                'campus_id' => ['nullable', 'integer', Rule::exists('campuses', 'id')],
+                'student_ids' => ['nullable', 'array'],
+                'student_ids.*' => ['integer', Rule::exists('students', 'id')],
+                'mode' => ['nullable', 'string', 'max:20'],
+                'juz' => ['nullable', 'integer', 'min:1', 'max:28'],
+                'q' => ['nullable', 'string', 'max:100'],
+                'keep_open' => ['nullable', 'boolean'],
+            ]);
+        }
+
+        $academicYear = trim($validated['tahun_ajaran']);
+        $semester = (int) $validated['semester'];
+
+        $rawItems = $isBatch
+            ? array_values($validated['assignments'])
+            : [[
+                'teacher_id' => (int) $validated['teacher_id'],
+                'halaqah_name' => $validated['halaqah_name'] ?? null,
+                'campus_id' => $validated['campus_id'] ?? null,
+                'student_ids' => $validated['student_ids'] ?? [],
+            ]];
+
+        $requestedTeacherIds = array_values(array_unique(array_map(
+            fn (array $item): int => (int) $item['teacher_id'],
+            $rawItems,
+        )));
+
+        $eligibleTeachers = $this->eligibleTeacherQuery()
+            ->whereIn('id', $requestedTeacherIds)
+            ->get()
+            ->keyBy('id');
+
+        $items = [];
+        $seenStudentIds = [];
+
+        foreach ($rawItems as $idx => $rawItem) {
+            $tid = (int) $rawItem['teacher_id'];
+            $teacher = $eligibleTeachers->get($tid);
+
+            if (! $teacher) {
+                $errorKey = $isBatch ? "assignments.{$idx}.teacher_id" : 'teacher_id';
+                throw ValidationException::withMessages([
+                    $errorKey => "Pengguna yang dipilih tidak dapat dijadikan Guru Qur'an.",
+                ]);
+            }
+
+            $studentIds = array_values(array_unique(array_map('intval', $rawItem['student_ids'] ?? [])));
+
+            foreach ($studentIds as $sid) {
+                if (isset($seenStudentIds[$sid])) {
+                    throw ValidationException::withMessages([
+                        'assignments' => "Satu santri tidak dapat ditetapkan ke lebih dari satu Guru Qur'an secara bersamaan.",
+                    ]);
+                }
+                $seenStudentIds[$sid] = $tid;
+            }
+
+            $items[] = [
+                'teacher' => $teacher,
+                'student_ids' => $studentIds,
+                'halaqah_name' => $this->cleanText($rawItem['halaqah_name'] ?? null),
+                'campus_id' => isset($rawItem['campus_id']) && $rawItem['campus_id'] !== '' ? (int) $rawItem['campus_id'] : null,
+                'error_prefix' => $isBatch ? "assignments.{$idx}." : '',
+            ];
+        }
+
+        DB::transaction(function () use ($academicYear, $semester, $items, $user): void {
+            foreach ($items as $item) {
+                $this->syncSingleTeacherAssignment(
+                    $academicYear,
+                    $semester,
+                    $item['teacher'],
+                    $item['student_ids'],
+                    $item['halaqah_name'],
+                    $item['campus_id'],
+                    $user,
+                    $item['error_prefix'],
+                );
+            }
+        });
+
+        $activeTeacherId = isset($validated['active_teacher_id']) ? (int) $validated['active_teacher_id'] : null;
+        $focusTeacher = collect($items)
+            ->pluck('teacher')
+            ->first(fn (User $t): bool => $activeTeacherId !== null && $t->id === $activeTeacherId)
+            ?? $items[0]['teacher'];
+
+        $keepOpen = $request->boolean('keep_open');
+        $mode = trim((string) ($validated['mode'] ?? 'leger'));
+        $redirectParams = array_filter([
+            'tahun_ajaran' => $academicYear,
+            'semester' => $semester,
+            'guru' => (string) $focusTeacher->id,
+            'mode' => array_key_exists($mode, QuranJuziyah::MODES) ? $mode : 'leger',
+            'juz' => $mode === 'juz_halaman' ? ($validated['juz'] ?? 1) : '',
+            'q' => trim((string) ($validated['q'] ?? '')),
+            'kelola' => $keepOpen ? '1' : '',
+            'kelola_guru' => $keepOpen ? (string) $focusTeacher->id : '',
+        ], fn ($v) => $v !== '' && $v !== null);
+
+        $teacherCount = count($items);
+        $totalStudents = array_sum(array_map(fn (array $item): int => count($item['student_ids']), $items));
+
+        $statusMessage = $teacherCount === 1
+            ? "Penugasan {$items[0]['teacher']->name} ({$totalStudents} santri) tersimpan."
+            : "Penugasan {$teacherCount} Guru Qur'an ({$totalStudents} santri) tersimpan.";
+
+        return redirect()
+            ->route('rapot-quran.index', $redirectParams)
+            ->with('status', $statusMessage);
+    }
+
+    /**
+     * Sinkronkan satu Guru Qur'an beserta halaqah, santri, dan referensi rapot pada periode terpilih.
+     *
+     * @param  list<int>  $studentIds
+     */
+    private function syncSingleTeacherAssignment(
+        string $academicYear,
+        int $semester,
+        User $teacher,
+        array $studentIds,
+        ?string $requestedHalaqahName,
+        ?int $requestedCampusId,
+        User $actingAdmin,
+        string $errorPrefix = '',
+    ): void {
+        $teacherClasses = QuranClass::query()
+            ->where('academic_year', $academicYear)
+            ->where('teacher_id', $teacher->id)
+            ->with('students:id')
+            ->orderBy('id')
+            ->get();
+
+        if ($teacherClasses->isEmpty()) {
+            $campusId = $requestedCampusId
+                ?? ($studentIds !== [] ? Student::query()->whereIn('id', $studentIds)->value('campus_id') : null)
+                ?? Campus::query()->orderBy('id')->value('id');
+
+            if (! $campusId) {
+                throw ValidationException::withMessages([
+                    "{$errorPrefix}campus_id" => 'Belum ada data kampus. Tambahkan kampus terlebih dahulu di panel admin.',
+                ]);
+            }
+
+            if ($requestedHalaqahName !== null) {
+                $exists = QuranClass::query()
+                    ->where('campus_id', $campusId)
+                    ->where('academic_year', $academicYear)
+                    ->where('name', $requestedHalaqahName)
+                    ->exists();
+
+                if ($exists) {
+                    throw ValidationException::withMessages([
+                        "{$errorPrefix}halaqah_name" => "Nama halaqah \"{$requestedHalaqahName}\" sudah digunakan pada tahun ajaran ini.",
+                    ]);
+                }
+                $className = $requestedHalaqahName;
+            } else {
+                $className = $this->uniqueHalaqahName($campusId, $academicYear, "Halaqah {$teacher->name}");
+            }
+
+            $primaryClass = QuranClass::create([
+                'campus_id' => $campusId,
+                'academic_year' => $academicYear,
+                'name' => $className,
+                'teacher_id' => $teacher->id,
+                'created_by' => $actingAdmin->id,
+            ]);
+            $teacherClasses = new EloquentCollection([$primaryClass]);
+        } else {
+            $primaryClass = $teacherClasses->first();
+
+            if ($requestedHalaqahName !== null && $requestedHalaqahName !== $primaryClass->name) {
+                $exists = QuranClass::query()
+                    ->where('campus_id', $primaryClass->campus_id)
+                    ->where('academic_year', $academicYear)
+                    ->where('name', $requestedHalaqahName)
+                    ->where('id', '!=', $primaryClass->id)
+                    ->exists();
+
+                if ($exists) {
+                    throw ValidationException::withMessages([
+                        "{$errorPrefix}halaqah_name" => "Nama halaqah \"{$requestedHalaqahName}\" sudah digunakan pada tahun ajaran ini.",
+                    ]);
+                }
+
+                $primaryClass->name = $requestedHalaqahName;
+                $primaryClass->save();
+            }
+        }
+
+        $teacherClassIds = $teacherClasses->pluck('id')->all();
+
+        $previousFromClasses = DB::table('quran_class_student')
+            ->whereIn('quran_class_id', $teacherClassIds)
+            ->pluck('student_id')
+            ->map(fn ($id): int => (int) $id);
+
+        $previousFromTahsin = TahsinReport::query()
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->where(function (Builder $q) use ($teacher): void {
+                $q->where('quran_teacher_id', $teacher->id)
+                    ->orWhere(fn (Builder $sub) => $sub
+                        ->whereNull('quran_teacher_id')
+                        ->where('created_by', $teacher->id));
+            })
+            ->pluck('student_id')
+            ->map(fn ($id): int => (int) $id);
+
+        $previousFromTahfidz = TahfidzReport::query()
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->where(function (Builder $q) use ($teacher): void {
+                $q->where('examiner_id', $teacher->id)
+                    ->orWhere(fn (Builder $sub) => $sub
+                        ->whereNull('examiner_id')
+                        ->where('created_by', $teacher->id));
+            })
+            ->pluck('student_id')
+            ->map(fn ($id): int => (int) $id);
+
+        $previousStudentIds = $previousFromClasses
+            ->merge($previousFromTahsin)
+            ->merge($previousFromTahfidz)
+            ->unique()
+            ->values()
+            ->all();
+
+        $removedStudentIds = array_values(array_diff($previousStudentIds, $studentIds));
+
+        // Pindahkan santri yang dipilih keluar dari halaqah guru lain pada tahun ajaran yang sama.
+        if ($studentIds !== []) {
+            $otherClassIds = QuranClass::query()
+                ->where('academic_year', $academicYear)
+                ->whereNotIn('id', $teacherClassIds)
+                ->pluck('id');
+
+            if ($otherClassIds->isNotEmpty()) {
+                DB::table('quran_class_student')
+                    ->whereIn('quran_class_id', $otherClassIds)
+                    ->whereIn('student_id', $studentIds)
+                    ->delete();
+            }
+        }
+
+        // Lepas santri yang dibatalkan dari halaqah guru ini.
+        if ($removedStudentIds !== []) {
+            DB::table('quran_class_student')
+                ->whereIn('quran_class_id', $teacherClassIds)
+                ->whereIn('student_id', $removedStudentIds)
+                ->delete();
+        }
+
+        // Pasang santri baru ke halaqah utama guru ini tanpa mengubah halaqah santri yang sudah tergabung.
+        if ($studentIds !== []) {
+            $alreadyAttached = DB::table('quran_class_student')
+                ->whereIn('quran_class_id', $teacherClassIds)
+                ->whereIn('student_id', $studentIds)
+                ->pluck('student_id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+
+            $toAttach = array_values(array_diff($studentIds, $alreadyAttached));
+            if ($toAttach !== []) {
+                $primaryClass->students()->syncWithoutDetaching($toAttach);
+            }
+
+            // Sinkronkan guru pada rapot periode berjalan yang sudah terlanjur dibuat.
+            TahsinReport::query()
+                ->where('academic_year', $academicYear)
+                ->where('semester', $semester)
+                ->whereIn('student_id', $studentIds)
+                ->update(['quran_teacher_id' => $teacher->id]);
+
+            TahfidzReport::query()
+                ->where('academic_year', $academicYear)
+                ->where('semester', $semester)
+                ->whereIn('student_id', $studentIds)
+                ->update(['examiner_id' => $teacher->id]);
+        }
+
+        if ($removedStudentIds !== []) {
+            $this->clearTeacherFromReports($academicYear, $semester, $teacher->id, $actingAdmin->id, $removedStudentIds);
+        }
+    }
+
+    /**
+     * Hapus seorang Guru Qur'an dari periode terpilih (khusus admin/super admin).
+     * Nilai rapot santri yang sudah ada tetap aman dan tidak ikut terhapus.
+     */
+    public function removeTeacher(Request $request, User $teacher): RedirectResponse
+    {
+        $user = $request->user();
+        $this->authorizeAdminManager($user);
+
+        $validated = $request->validate([
+            'tahun_ajaran' => ['required', 'string', 'max:20'],
+            'semester' => ['required', 'integer', Rule::in([1, 2])],
+            'mode' => ['nullable', 'string', 'max:20'],
+            'juz' => ['nullable', 'integer', 'min:1', 'max:28'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'keep_open' => ['nullable', 'boolean'],
+        ]);
+
+        $academicYear = trim($validated['tahun_ajaran']);
+        $semester = (int) $validated['semester'];
+
+        DB::transaction(function () use ($academicYear, $semester, $teacher, $user): void {
+            $classes = QuranClass::query()
+                ->where('academic_year', $academicYear)
+                ->where('teacher_id', $teacher->id)
+                ->get();
+
+            foreach ($classes as $qc) {
+                $qc->students()->detach();
+                if ($qc->monthlyTargets()->exists()) {
+                    $qc->update(['teacher_id' => null]);
+                } else {
+                    $qc->delete();
+                }
+            }
+
+            $this->clearTeacherFromReports($academicYear, $semester, $teacher->id, $user->id);
+        });
+
+        $keepOpen = $request->boolean('keep_open');
+        $mode = trim((string) ($validated['mode'] ?? 'leger'));
+        $redirectParams = array_filter([
+            'tahun_ajaran' => $academicYear,
+            'semester' => $semester,
+            'mode' => array_key_exists($mode, QuranJuziyah::MODES) ? $mode : 'leger',
+            'juz' => $mode === 'juz_halaman' ? ($validated['juz'] ?? 1) : '',
+            'q' => trim((string) ($validated['q'] ?? '')),
+            'kelola' => $keepOpen ? '1' : '',
+        ], fn ($v) => $v !== '' && $v !== null);
+
+        return redirect()
+            ->route('rapot-quran.index', $redirectParams)
+            ->with('status', "Guru Qur'an {$teacher->name} dihapus dari periode {$academicYear}.");
     }
 
     /**
@@ -102,6 +540,7 @@ class RapotQuranController extends Controller
             'semester' => ['required', 'integer', Rule::in([1, 2])],
             'guru' => ['nullable', 'string', 'max:32'],
             'q' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
             'nilai' => ['nullable', 'array'],
             'nilai.*.adab_note' => ['nullable', 'string', 'max:1500'],
             'nilai.*.tahsin_target' => ['nullable', 'string', 'max:255'],
@@ -175,14 +614,17 @@ class RapotQuranController extends Controller
                     $changed = true;
                 }
 
-                // --- Tahfidz + Surah Setoran 1–10 ---
+                // --- Tahfidz + Surah Setoran (dinamis, bisa lebih dari 10) ---
                 $target = $this->cleanText($input['tahfidz_target'] ?? null);
                 $achievement = $this->cleanText($input['tahfidz_achievement'] ?? null);
                 $status = $this->cleanText($input['tahfidz_status'] ?? null);
                 $tahfidzNote = $this->cleanText($input['tahfidz_note'] ?? null);
 
                 $surahEntries = [];
-                foreach (array_slice((array) ($input['surahs'] ?? []), 0, 10) as $entry) {
+                foreach ((array) ($input['surahs'] ?? []) as $entry) {
+                    if (! is_array($entry)) {
+                        continue;
+                    }
                     $surahName = $this->cleanText($entry['surah'] ?? null);
                     $surahScore = $this->cleanInt($entry['score'] ?? null);
                     if ($surahName !== null) {
@@ -250,6 +692,8 @@ class RapotQuranController extends Controller
             ]);
         }
 
+        $page = (int) ($validated['page'] ?? 0);
+
         return redirect()
             ->route('rapot-quran.index', array_filter([
                 'tahun_ajaran' => $academicYear,
@@ -257,6 +701,7 @@ class RapotQuranController extends Controller
                 'guru' => $guruKey,
                 'mode' => 'leger',
                 'q' => trim((string) ($validated['q'] ?? '')),
+                'page' => $page > 1 ? $page : '',
             ], fn ($v) => $v !== ''))
             ->with('status', $message);
     }
@@ -276,6 +721,7 @@ class RapotQuranController extends Controller
             'juz' => ['nullable', 'integer', 'min:1', 'max:28'],
             'guru' => ['nullable', 'string', 'max:32'],
             'q' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
             'juziyah' => ['nullable', 'array'],
             'juziyah.*' => ['nullable', 'array'],
             'juziyah.*.*' => ['nullable', 'integer', 'min:0', 'max:100'],
@@ -369,6 +815,8 @@ class RapotQuranController extends Controller
             ]);
         }
 
+        $page = (int) ($validated['page'] ?? 0);
+
         return redirect()
             ->route('rapot-quran.index', array_filter([
                 'tahun_ajaran' => $academicYear,
@@ -377,6 +825,7 @@ class RapotQuranController extends Controller
                 'mode' => $mode,
                 'juz' => $mode === 'juz_halaman' ? $selectedJuz : '',
                 'q' => trim((string) ($validated['q'] ?? '')),
+                'page' => $page > 1 ? $page : '',
             ], fn ($v) => $v !== ''))
             ->with('status', $message);
     }
@@ -475,15 +924,16 @@ class RapotQuranController extends Controller
         $part = max(1, (int) $request->query('part', 1));
 
         if ($jenis === 'leger') {
+            $nonEmptyGroups = $groupList->filter(fn (array $g): bool => $g['rows']->isNotEmpty())->values();
             $perPart = self::LEGER_CHUNK_SIZE;
-            $totalItems = $groupList->count();
+            $totalItems = $nonEmptyGroups->count();
             $totalParts = max(1, (int) ceil($totalItems / $perPart));
 
             if (! $isPartialRequest && $totalParts > 1) {
                 return $this->renderProgressView($request, $filename, $jenis, $juz, $scopeLabel, $academicYear, $semester, $totalItems, 'kelompok guru', $totalParts);
             }
 
-            $chunkGroups = $groupList->slice(($part - 1) * $perPart, $perPart)->values();
+            $chunkGroups = $nonEmptyGroups->slice(($part - 1) * $perPart, $perPart)->values();
 
             return Pdf::loadView('rapot-quran.pdf-leger', [
                 'groups' => $chunkGroups,
@@ -649,6 +1099,8 @@ class RapotQuranController extends Controller
                     $mainSurahs = $tahfidz->details->take(10)->values();
                 }
 
+                $splitSurahsToSeparatePage = $mainSurahs->count() > 10;
+
                 $adabAspect = $tahsin?->assessments->firstWhere('aspect', 'Adab');
                 $tahsinAspect = $tahsin?->assessments->firstWhere('aspect', 'Tahsin');
 
@@ -665,12 +1117,28 @@ class RapotQuranController extends Controller
                     'tahsinPredikat' => $tahsinAspect?->predikat_label,
                     'tahsinNote' => $tahsinAspect?->note ?? $tahsin?->note,
                     'tahfidz' => $tahfidz,
-                    'surahs' => $mainSurahs,
+                    'surahs' => $splitSurahsToSeparatePage ? collect() : $mainSurahs,
+                    'separateSurahCount' => $splitSurahsToSeparatePage ? $mainSurahs->count() : 0,
                     'coordinator' => $coordinator,
                     'coordinatorNitp' => $coordinatorNitp,
                     'teacher' => $teacher,
                     'teacherNitp' => $teacherNitp,
                 ];
+
+                if ($splitSurahsToSeparatePage) {
+                    $sheets[] = [
+                        'type' => 'lampiran',
+                        'student' => $student,
+                        'kuttabLabel' => $kuttabLabel,
+                        'academicYear' => $academicYear,
+                        'semesterLabel' => $semesterLabel,
+                        'juz' => null,
+                        'subtitle' => "TAHFIDZUL QUR'AN — RINCIAN NILAI SURAH",
+                        'details' => $mainSurahs,
+                        'teacher' => $teacher,
+                        'teacherNitp' => $teacherNitp,
+                    ];
+                }
             }
 
             if ($jenis === 'lampiran' || $jenis === 'lengkap') {
@@ -737,6 +1205,22 @@ class RapotQuranController extends Controller
         }
     }
 
+    private function authorizeAdminManager(User $user): void
+    {
+        if (! $this->canManageAssignments($user)) {
+            abort(Response::HTTP_FORBIDDEN, "Hanya admin atau super admin yang dapat mengatur guru dan santri Rapot Qur'an.");
+        }
+    }
+
+    private function canManageAssignments(User $user): bool
+    {
+        $access = app(AccessControl::class);
+
+        return $user->isSuperAdmin()
+            || $access->grantsAdminMenu('tahsin-reports', $user)
+            || $access->grantsAdminMenu('tahfidz-reports', $user);
+    }
+
     /**
      * Batasi akses pengisian nilai: super admin / staf berizin rapot = semua santri,
      * guru = santri halaqah & binaan sendiri, peran lain (termasuk orang tua) ditolak.
@@ -745,13 +1229,7 @@ class RapotQuranController extends Controller
      */
     private function allowedStudentIds(User $user): ?Collection
     {
-        $access = app(AccessControl::class);
-
-        if (
-            $user->isSuperAdmin()
-            || $access->grantsAdminMenu('tahsin-reports', $user)
-            || $access->grantsAdminMenu('tahfidz-reports', $user)
-        ) {
+        if ($this->canManageAssignments($user)) {
             return null;
         }
 
@@ -764,6 +1242,203 @@ class RapotQuranController extends Controller
         }
 
         abort(Response::HTTP_FORBIDDEN, "Anda tidak memiliki akses untuk mengisi nilai Qur'an.");
+    }
+
+    /**
+     * Query pengguna yang layak menjadi Guru Qur'an (guru, super admin, dan staf selain orang tua/santri).
+     */
+    private function eligibleTeacherQuery(): Builder
+    {
+        $excludedRoles = Role::query()
+            ->where('panel', 'ortu')
+            ->pluck('key')
+            ->merge(['parent', 'student'])
+            ->unique()
+            ->values()
+            ->all();
+
+        return User::query()
+            ->whereNotIn('role', $excludedRoles)
+            ->orderBy('name');
+    }
+
+    private function uniqueHalaqahName(int $campusId, string $academicYear, string $baseName): string
+    {
+        $candidate = $baseName;
+        $suffix = 2;
+
+        while (QuranClass::query()
+            ->where('campus_id', $campusId)
+            ->where('academic_year', $academicYear)
+            ->where('name', $candidate)
+            ->exists()) {
+            $candidate = "{$baseName} ({$suffix})";
+            $suffix++;
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * @param  list<int>|null  $studentIds  null = semua santri milik guru ini pada periode tersebut
+     */
+    private function clearTeacherFromReports(
+        string $academicYear,
+        int $semester,
+        int $teacherId,
+        int $actingAdminId,
+        ?array $studentIds = null,
+    ): void {
+        $scopeStudents = static fn (Builder $q): Builder => $studentIds === null
+            ? $q
+            : $q->whereIn('student_id', $studentIds);
+
+        $scopeStudents(TahsinReport::query())
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->where('quran_teacher_id', $teacherId)
+            ->update(['quran_teacher_id' => null]);
+
+        $scopeStudents(TahsinReport::query())
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->whereNull('quran_teacher_id')
+            ->where('created_by', $teacherId)
+            ->update(['created_by' => $actingAdminId]);
+
+        $scopeStudents(TahfidzReport::query())
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->where('examiner_id', $teacherId)
+            ->update(['examiner_id' => null]);
+
+        $scopeStudents(TahfidzReport::query())
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->whereNull('examiner_id')
+            ->where('created_by', $teacherId)
+            ->update(['created_by' => $actingAdminId]);
+    }
+
+    /**
+     * Susun data modal pengaturan Guru Qur'an & Santri (selalu tanpa filter pencarian utama).
+     *
+     * @param  Collection<string, array<string, mixed>>|null  $precomputedUnfilteredGroups
+     * @return array<string, mixed>
+     */
+    private function buildAssignmentModalData(
+        string $academicYear,
+        int $semester,
+        ?Collection $precomputedUnfilteredGroups = null,
+    ): array {
+        $unfilteredGroups = $precomputedUnfilteredGroups
+            ?? $this->buildTeacherGroups(null, $academicYear, $semester, '', null);
+
+        $primaryClassesByTeacher = QuranClass::query()
+            ->where('academic_year', $academicYear)
+            ->whereNotNull('teacher_id')
+            ->orderBy('id')
+            ->get(['id', 'teacher_id', 'campus_id', 'name'])
+            ->groupBy('teacher_id')
+            ->map(fn (Collection $items): QuranClass => $items->first());
+
+        $campuses = Campus::query()
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Campus $c): array => ['id' => $c->id, 'name' => $c->name])
+            ->values()
+            ->all();
+
+        $defaultCampusId = $campuses[0]['id'] ?? null;
+
+        $studentTeacherMap = [];
+        $configuredTeachers = [];
+
+        foreach ($unfilteredGroups as $group) {
+            if ($group['teacher_id'] === null) {
+                continue;
+            }
+
+            $tid = (int) $group['teacher_id'];
+            $studentIds = $group['rows']
+                ->map(fn (array $row): int => (int) $row['student']->id)
+                ->values()
+                ->all();
+
+            foreach ($studentIds as $sid) {
+                $studentTeacherMap[$sid] = [
+                    'teacher_id' => $tid,
+                    'teacher_name' => $group['teacher_name'],
+                ];
+            }
+
+            $primaryClass = $primaryClassesByTeacher->get($tid);
+
+            $configuredTeachers[] = [
+                'teacher_id' => $tid,
+                'teacher_name' => $group['teacher_name'],
+                'halaqah_name' => $primaryClass?->name ?? '',
+                'campus_id' => $primaryClass?->campus_id ?? $defaultCampusId,
+                'student_ids' => $studentIds,
+                'is_saved' => true,
+            ];
+        }
+
+        $assignedStudentIds = $unfilteredGroups
+            ->flatMap(fn (array $g): Collection => $g['rows']->pluck('student.id'))
+            ->unique()
+            ->values()
+            ->all();
+
+        $allStudents = Student::query()
+            ->where(function (Builder $q) use ($assignedStudentIds): void {
+                $q->where('status', 'active');
+                if ($assignedStudentIds !== []) {
+                    $q->orWhereIn('id', $assignedStudentIds);
+                }
+            })
+            ->with('rombels')
+            ->orderBy('name')
+            ->get(['id', 'campus_id', 'nis', 'name', 'kuttab', 'status'])
+            ->map(fn (Student $s): array => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'nis' => (string) ($s->nis ?? ''),
+                'kuttab' => $this->resolveKuttabLabel($s, $academicYear),
+                'campus_id' => $s->campus_id,
+                'status' => (string) ($s->status ?? 'active'),
+                'teacher_id' => $studentTeacherMap[$s->id]['teacher_id'] ?? null,
+                'teacher_name' => $studentTeacherMap[$s->id]['teacher_name'] ?? null,
+            ])
+            ->values()
+            ->all();
+
+        $rombelOptions = collect($allStudents)
+            ->pluck('kuttab')
+            ->filter(fn (string $label): bool => $label !== '' && $label !== '-')
+            ->unique()
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
+            ->values()
+            ->all();
+
+        $allTeachers = $this->eligibleTeacherQuery()
+            ->get(['id', 'name', 'nip'])
+            ->map(fn (User $u): array => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'nip' => (string) ($u->nip ?? ''),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'configured_teachers' => $configuredTeachers,
+            'all_teachers' => $allTeachers,
+            'students' => $allStudents,
+            'rombels' => $rombelOptions,
+            'campuses' => $campuses,
+            'default_campus_id' => $defaultCampusId,
+        ];
     }
 
     /**
@@ -878,6 +1553,26 @@ class RapotQuranController extends Controller
 
         $buckets = [];
 
+        // Admin/super admin tetap melihat guru yang sudah ditambahkan ke periode ini walau santrinya belum dipilih.
+        if ($allowedStudentIds === null && $search === '') {
+            foreach ($halaqahClasses as $qc) {
+                if (! $qc->teacher) {
+                    continue;
+                }
+                $tKey = (string) $qc->teacher->id;
+                if (! isset($buckets[$tKey])) {
+                    $buckets[$tKey] = [
+                        'key' => $tKey,
+                        'teacher_id' => $qc->teacher->id,
+                        'teacher_name' => $qc->teacher->name,
+                        'halaqahs' => collect(),
+                        'rows' => collect(),
+                    ];
+                }
+                $buckets[$tKey]['halaqahs']->push($qc->name);
+            }
+        }
+
         foreach ($students as $studentId => $student) {
             $tahsin = $tahsinByStudent->get($studentId);
             $tahfidz = $tahfidzByStudent->get($studentId);
@@ -910,8 +1605,9 @@ class RapotQuranController extends Controller
             $tahsinAspect = $tahsin?->assessments->firstWhere('aspect', 'Tahsin');
 
             $mainSurahs = $tahfidz?->details->whereNull('juz')->values() ?? collect();
+            $slotCount = max(10, $mainSurahs->count());
             $surahSlots = [];
-            for ($slot = 0; $slot < 10; $slot++) {
+            for ($slot = 0; $slot < $slotCount; $slot++) {
                 $detail = $mainSurahs->get($slot);
                 $surahSlots[$slot] = [
                     'surah' => $detail?->surah,
@@ -1096,6 +1792,42 @@ class RapotQuranController extends Controller
         $trimmed = trim((string) ($value ?? ''));
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    /**
+     * Susun daftar nomor halaman ringkas (dengan elipsis '...') untuk navigasi pagination.
+     *
+     * @return list<int|string>
+     */
+    private function buildPaginationNumbers(int $current, int $total): array
+    {
+        if ($total <= 7) {
+            return range(1, $total);
+        }
+
+        $pages = [1, $total, $current - 1, $current, $current + 1];
+        if ($current <= 3) {
+            array_push($pages, 2, 3, 4);
+        }
+        if ($current >= $total - 2) {
+            array_push($pages, $total - 3, $total - 2, $total - 1);
+        }
+
+        $sorted = array_values(array_unique(array_filter(
+            $pages,
+            fn (int $p): bool => $p >= 1 && $p <= $total,
+        )));
+        sort($sorted);
+
+        $result = [];
+        foreach ($sorted as $idx => $p) {
+            if ($idx > 0 && $p - $sorted[$idx - 1] > 1) {
+                $result[] = '...';
+            }
+            $result[] = $p;
+        }
+
+        return $result;
     }
 
     private function cleanInt(mixed $value): ?int

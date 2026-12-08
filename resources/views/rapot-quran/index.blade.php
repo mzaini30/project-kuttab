@@ -182,6 +182,7 @@
         .w-md { min-width: 145px; }
         .w-lg { min-width: 210px; }
         .w-status { min-width: 130px; }
+        .w-examiner { min-width: 195px; }
         .predikat-hint { display: block; text-align: center; font-size: 11px; color: var(--primary-ink); font-weight: 700; margin-top: 3px; }
 
         /* Mini-drawer Surah Setoran per santri di Leger */
@@ -747,7 +748,8 @@
                                     <label for="juz_select">Juz:</label>
                                     <select id="juz_select" name="juz" onchange="this.form.submit()">
                                         @for ($j = 1; $j <= 28; $j++)
-                                            <option value="{{ $j }}" @selected($selectedJuz === $j)>Juz {{ $j }}</option>
+                                            @php [$juzStart, $juzEnd] = \App\Support\QuranJuziyah::juzPageRange($j); @endphp
+                                            <option value="{{ $j }}" @selected($selectedJuz === $j)>Juz {{ $j }} (Hal. {{ $juzStart }}–{{ $juzEnd }})</option>
                                         @endfor
                                     </select>
                                 </form>
@@ -1033,6 +1035,7 @@
                                             <tr>
                                                 <th rowspan="2">No</th>
                                                 <th rowspan="2" class="sticky-col" style="text-align: left;">Santri</th>
+                                                <th rowspan="2" class="w-examiner" style="text-align: left;">Penguji Juziyah</th>
                                                 <th colspan="{{ count($juziyahItems) }}" class="group-tahfidz">
                                                     Nilai tiap {{ $mode === 'juz_halaman' ? 'halaman' : 'surah' }} pada Juz {{ $activeJuzNumber }}
                                                 </th>
@@ -1071,6 +1074,32 @@
                                                                 class="row-link"
                                                             >Lengkap</a>
                                                         </div>
+                                                    </td>
+                                                    @php
+                                                        $defaultExaminerId = $row['teacher_id'] ?? null;
+                                                        $defaultExaminerLabel = ! empty($row['teacher_name'])
+                                                            ? "Guru Qur'an ({$row['teacher_name']})"
+                                                            : '— Pilih Penguji —';
+                                                        $savedExaminerId = $row['juziyah_examiner_id'] ?? null;
+                                                        if ($savedExaminerId !== null && $defaultExaminerId !== null && (int) $savedExaminerId === (int) $defaultExaminerId) {
+                                                            $savedExaminerId = null;
+                                                        }
+                                                        $selectedExaminerId = (string) old("juziyah_examiners.$sid", $savedExaminerId ?? '');
+                                                    @endphp
+                                                    <td class="w-examiner">
+                                                        <select
+                                                            class="cell-select"
+                                                            name="juziyah_examiners[{{ $sid }}]"
+                                                            data-col="juz-examiner"
+                                                            aria-label="Penguji Juziyah {{ $row['student']->name }} — Juz {{ $activeJuzNumber }}"
+                                                        >
+                                                            <option value="" @selected($selectedExaminerId === '')>{{ $defaultExaminerLabel }}</option>
+                                                            @foreach ($examinerOptions as $examiner)
+                                                                @if ($defaultExaminerId === null || (int) $examiner->id !== (int) $defaultExaminerId)
+                                                                    <option value="{{ $examiner->id }}" @selected($selectedExaminerId === (string) $examiner->id)>{{ $examiner->name }}</option>
+                                                                @endif
+                                                            @endforeach
+                                                        </select>
                                                     </td>
                                                     @foreach ($juziyahItems as $itemIdx => $itemLabel)
                                                         <td style="text-align: center;">

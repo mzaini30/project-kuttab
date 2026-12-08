@@ -24,6 +24,7 @@ class TahfidzReport extends Model
         'created_by',
         'quran_coordinator_id',
         'examiner_id',
+        'juziyah_examiners',
     ];
 
     /** @var array<string, string> Status capaian target hafalan. */
@@ -37,7 +38,23 @@ class TahfidzReport extends Model
     {
         return [
             'total_juz' => 'decimal:2',
+            'juziyah_examiners' => 'array',
         ];
+    }
+
+    /**
+     * Ambil ID penguji juziyah khusus untuk nomor juz tertentu (null = default Guru Qur'an).
+     */
+    public function examinerIdForJuz(int $juz): ?int
+    {
+        $map = $this->juziyah_examiners;
+        if (! is_array($map)) {
+            return null;
+        }
+
+        $value = $map[(string) $juz] ?? $map[$juz] ?? null;
+
+        return is_numeric($value) && (int) $value > 0 ? (int) $value : null;
     }
 
     public function student(): BelongsTo

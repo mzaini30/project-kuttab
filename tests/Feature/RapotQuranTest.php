@@ -278,6 +278,20 @@ class RapotQuranTest extends TestCase
             ])
             ->assertRedirect();
 
+        // Simpan Juziyah Juz 2 per halaman (index 0 = Halaman 22, index 19 = Halaman 41)
+        $this->actingAs($admin)
+            ->post('/rapot-quran/juziyah', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'mode' => 'juz_halaman',
+                'juz' => 2,
+                'guru' => (string) $guru->id,
+                'juziyah' => [
+                    $santri->id => [0 => 92, 19 => 88],
+                ],
+            ])
+            ->assertRedirect();
+
         $tahfidz = TahfidzReport::where('student_id', $santri->id)->firstOrFail();
 
         $this->assertDatabaseHas('tahfidz_details', [
@@ -298,8 +312,14 @@ class RapotQuranTest extends TestCase
         $this->assertDatabaseHas('tahfidz_details', [
             'tahfidz_report_id' => $tahfidz->id, 'juz' => 1, 'surah' => 'Halaman 21', 'score' => 80, 'predikat' => 'Jayyid Jiddan',
         ]);
+        $this->assertDatabaseHas('tahfidz_details', [
+            'tahfidz_report_id' => $tahfidz->id, 'juz' => 2, 'surah' => 'Halaman 22', 'score' => 92, 'predikat' => 'Mumtaz',
+        ]);
+        $this->assertDatabaseHas('tahfidz_details', [
+            'tahfidz_report_id' => $tahfidz->id, 'juz' => 2, 'surah' => 'Halaman 41', 'score' => 88, 'predikat' => 'Jayyid Jiddan',
+        ]);
 
-        // Cek layar Juziyah Juz 30 & Juz 1 merender kolom yang tepat.
+        // Cek layar Juziyah Juz 30, Juz 1, & Juz 2 merender kolom yang tepat.
         $this->actingAs($admin)
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=juz30&guru='.$guru->id)
             ->assertSuccessful()
@@ -310,7 +330,22 @@ class RapotQuranTest extends TestCase
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=juz_halaman&juz=1&guru='.$guru->id)
             ->assertSuccessful()
             ->assertSee('Halaman 2')
-            ->assertSee('Halaman 21');
+            ->assertSee('Halaman 21')
+            ->assertDontSee('Halaman 22');
+
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=juz_halaman&juz=2&guru='.$guru->id)
+            ->assertSuccessful()
+            ->assertSee('Halaman 22')
+            ->assertSee('Halaman 41')
+            ->assertDontSee('Halaman 21')
+            ->assertSee('value="92"', false)
+            ->assertSee('value="88"', false);
+
+        // Cek rentang halaman Juz 3 dan Juz 28.
+        $this->assertSame([42, 61], QuranJuziyah::juzPageRange(3));
+        $this->assertSame('Halaman 542', QuranJuziyah::juzPages(28)[0]);
+        $this->assertSame('Halaman 561', QuranJuziyah::juzPages(28)[19]);
     }
 
     public function test_cetak_rapot_quran_dan_lampiran_menghasilkan_pdf(): void
@@ -1140,5 +1175,140 @@ class RapotQuranTest extends TestCase
             ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru='.$guru->id.'&jenis=rapot')
             ->assertSuccessful()
             ->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_penguji_juziyah_per_santri_default_dan_guru_lain(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin', 'name' => 'Admin Kuttab']);
+        $guruQuran = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadz Ibrahim', 'nip' => '201907 1 024']);
+        $pengujiLain = User::factory()->create(['role' => 'tutor', 'name' => 'Ustadzah Metty', 'nip' => '201607 2 014']);
+        $ortu = User::factory()->create(['role' => 'parent', 'name' => 'Wali Santri']);
+        $campus = Campus::create(['name' => 'Kampus Kahoi']);
+        $santri = $this->buatSantri('Fatimah Azzahra', $campus);
+
+        $halaqah = QuranClass::create([
+            'campus_id' => $campus->id,
+            'academic_year' => '2026/2027',
+            'name' => 'Halaqah Khadijah',
+            'teacher_id' => $guruQuran->id,
+        ]);
+        $halaqah->students()->attach($santri->id);
+
+        // Layar Juziyah menampilkan dropdown dengan default Guru Qur'an + opsi guru lain (tanpa ortu).
+        $this->actingAs($guruQuran)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=juz_halaman&juz=2&guru='.$guruQuran->id)
+            ->assertSuccessful()
+            ->assertSee('Penguji Juziyah')
+            ->assertSee("Guru Qur'an (Ustadz Ibrahim)")
+            ->assertSee('Ustadzah Metty')
+            ->assertDontSee('Wali Santri');
+
+        // Simpan Juz 30 dengan penguji default ("" = Guru Qur'an).
+        $this->actingAs($guruQuran)
+            ->post('/rapot-quran/juziyah', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'mode' => 'juz30',
+                'guru' => (string) $guruQuran->id,
+                'juziyah_examiners' => [
+                    $santri->id => '',
+                ],
+                'juziyah' => [
+                    $santri->id => [0 => 98],
+                ],
+            ])
+            ->assertRedirect();
+
+        // Simpan Juz 2 dengan penguji guru lain (Ustadzah Metty).
+        $this->actingAs($guruQuran)
+            ->post('/rapot-quran/juziyah', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'mode' => 'juz_halaman',
+                'juz' => 2,
+                'guru' => (string) $guruQuran->id,
+                'juziyah_examiners' => [
+                    $santri->id => $pengujiLain->id,
+                ],
+                'juziyah' => [
+                    $santri->id => [0 => 91],
+                ],
+            ])
+            ->assertRedirect();
+
+        $tahfidz = TahfidzReport::where('student_id', $santri->id)->firstOrFail();
+
+        // Pengelompokan guru utama tetap Ustadz Ibrahim; penguji khusus Juz 2 = Ustadzah Metty; Juz 30 = default (null).
+        $this->assertSame($guruQuran->id, $tahfidz->examiner_id);
+        $this->assertNull($tahfidz->examinerIdForJuz(30));
+        $this->assertSame($pengujiLain->id, $tahfidz->examinerIdForJuz(2));
+
+        // Cek lembar cetak lengkap: Rapot Utama & Lampiran Juz 30 bertanda tangan Ustadz Ibrahim,
+        // sedangkan Lampiran Juz 2 bertanda tangan Ustadzah Metty beserta NITP-nya.
+        $controller = app(RapotQuranController::class);
+        $method = new \ReflectionMethod($controller, 'buildStudentsSheets');
+        $method->setAccessible(true);
+
+        $sheets = $method->invoke(
+            $controller,
+            collect([$santri]),
+            '2026/2027',
+            1,
+            'lengkap',
+            null,
+        );
+
+        $this->assertCount(3, $sheets);
+        // 0 = rapot utama, 1 = lampiran juz 30 (sortKeysDesc), 2 = lampiran juz 2
+        $this->assertSame('rapot', $sheets[0]['type']);
+        $this->assertSame($guruQuran->id, $sheets[0]['teacher']?->id);
+
+        $this->assertSame('lampiran', $sheets[1]['type']);
+        $this->assertSame(30, $sheets[1]['juz']);
+        $this->assertSame($guruQuran->id, $sheets[1]['teacher']?->id);
+        $this->assertSame('NITP. 201907 1 024', $sheets[1]['teacherNitp']);
+
+        $this->assertSame('lampiran', $sheets[2]['type']);
+        $this->assertSame(2, $sheets[2]['juz']);
+        $this->assertSame($pengujiLain->id, $sheets[2]['teacher']?->id);
+        $this->assertSame('NITP. 201607 2 014', $sheets[2]['teacherNitp']);
+
+        // Mengembalikan dropdown Juz 2 ke default ("") menghapus override penguji.
+        $this->actingAs($guruQuran)
+            ->postJson('/rapot-quran/juziyah', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'mode' => 'juz_halaman',
+                'juz' => 2,
+                'guru' => (string) $guruQuran->id,
+                'juziyah_examiners' => [
+                    $santri->id => '',
+                ],
+                'juziyah' => [
+                    $santri->id => [0 => 91],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertNull($tahfidz->fresh()->examinerIdForJuz(2));
+
+        // Menolak akun orang tua sebagai penguji juziyah.
+        $this->actingAs($admin)
+            ->postJson('/rapot-quran/juziyah', [
+                'tahun_ajaran' => '2026/2027',
+                'semester' => 1,
+                'mode' => 'juz_halaman',
+                'juz' => 2,
+                'guru' => (string) $guruQuran->id,
+                'juziyah_examiners' => [
+                    $santri->id => $ortu->id,
+                ],
+                'juziyah' => [
+                    $santri->id => [0 => 91],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('juziyah_examiners');
     }
 }

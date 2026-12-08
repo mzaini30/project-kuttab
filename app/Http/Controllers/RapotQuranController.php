@@ -54,7 +54,7 @@ class RapotQuranController extends Controller
         $mode = array_key_exists($requestedMode, QuranJuziyah::MODES) ? $requestedMode : 'leger';
         $selectedJuz = max(1, min(28, (int) $request->query('juz', 1)));
         $activeJuzNumber = $mode === 'leger' ? null : QuranJuziyah::juzNumber($mode, $selectedJuz);
-        $juziyahItems = QuranJuziyah::itemsForMode($mode);
+        $juziyahItems = QuranJuziyah::itemsForMode($mode, $selectedJuz);
 
         $groups = $this->buildTeacherGroups(
             $allowedStudentIds,
@@ -111,6 +111,10 @@ class RapotQuranController extends Controller
             default => url('/'),
         };
 
+        $examinerOptions = $mode === 'leger'
+            ? collect()
+            : $this->eligibleTeacherQuery()->get(['id', 'name']);
+
         return view('rapot-quran.index', [
             'groups' => $groups->values(),
             'activeGroup' => $activeGroup,
@@ -123,6 +127,7 @@ class RapotQuranController extends Controller
             'selectedJuz' => $selectedJuz,
             'activeJuzNumber' => $activeJuzNumber,
             'juziyahItems' => $juziyahItems,
+            'examinerOptions' => $examinerOptions,
             'surahSuggestions' => QuranJuziyah::ALL_SURAHS,
             'statusOptions' => TahfidzReport::STATUSES,
             'predikatLegend' => QuranPredikat::legend(),
@@ -725,6 +730,8 @@ class RapotQuranController extends Controller
             'juziyah' => ['nullable', 'array'],
             'juziyah.*' => ['nullable', 'array'],
             'juziyah.*.*' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'juziyah_examiners' => ['nullable', 'array'],
+            'juziyah_examiners.*' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
         $academicYear = trim($validated['tahun_ajaran']);
@@ -732,35 +739,63 @@ class RapotQuranController extends Controller
         $mode = $validated['mode'];
         $selectedJuz = max(1, min(28, (int) ($validated['juz'] ?? 1)));
         $juzNumber = QuranJuziyah::juzNumber($mode, $selectedJuz);
-        $items = QuranJuziyah::itemsForMode($mode);
+        $items = QuranJuziyah::itemsForMode($mode, $selectedJuz);
         $guruKey = trim((string) ($validated['guru'] ?? ''));
         $teacherId = ctype_digit($guruKey) ? (int) $guruKey : null;
         $matrix = $validated['juziyah'] ?? [];
+        $examinerInputs = $validated['juziyah_examiners'] ?? [];
+
+        $requestedExaminerIds = array_values(array_unique(array_filter(
+            array_map(fn ($v): int => is_numeric($v) ? (int) $v : 0, array_values($examinerInputs)),
+            fn (int $id): bool => $id > 0,
+        )));
+
+        if ($requestedExaminerIds !== []) {
+            $validExaminerIds = $this->eligibleTeacherQuery()
+                ->whereIn('id', $requestedExaminerIds)
+                ->pluck('id')
+                ->all();
+
+            if (count($validExaminerIds) !== count($requestedExaminerIds)) {
+                throw ValidationException::withMessages([
+                    'juziyah_examiners' => 'Penguji juziyah harus dipilih dari daftar guru/staf.',
+                ]);
+            }
+        }
+
+        $candidateStudentIds = array_values(array_unique(array_map(
+            'intval',
+            array_merge(array_keys($matrix), array_keys($examinerInputs)),
+        )));
 
         $existingStudentIds = Student::query()
-            ->whereIn('id', array_map('intval', array_keys($matrix)))
+            ->whereIn('id', $candidateStudentIds)
             ->when($allowedStudentIds !== null, fn (Builder $q) => $q->whereIn('id', $allowedStudentIds))
             ->pluck('id')
             ->all();
 
         $saved = 0;
 
-        DB::transaction(function () use ($matrix, $existingStudentIds, $items, $juzNumber, $academicYear, $semester, $teacherId, $user, &$saved): void {
-            foreach ($matrix as $studentId => $scoresByIndex) {
-                $studentId = (int) $studentId;
-                if (! in_array($studentId, $existingStudentIds, true)) {
-                    continue;
-                }
+        DB::transaction(function () use ($matrix, $examinerInputs, $existingStudentIds, $items, $juzNumber, $academicYear, $semester, $teacherId, $user, &$saved): void {
+            foreach ($existingStudentIds as $studentId) {
+                $hasScoresInput = array_key_exists($studentId, $matrix) || array_key_exists((string) $studentId, $matrix);
+                $scoresByIndex = $matrix[$studentId] ?? $matrix[(string) $studentId] ?? [];
+
+                $hasExaminerInput = array_key_exists($studentId, $examinerInputs) || array_key_exists((string) $studentId, $examinerInputs);
+                $rawExaminer = $examinerInputs[$studentId] ?? $examinerInputs[(string) $studentId] ?? null;
+                $selectedExaminerId = is_numeric($rawExaminer) && (int) $rawExaminer > 0 ? (int) $rawExaminer : null;
 
                 $filledItems = [];
-                foreach ($items as $idx => $itemName) {
-                    $score = $this->cleanInt($scoresByIndex[$idx] ?? null);
-                    if ($score !== null) {
-                        $filledItems[] = [
-                            'surah' => $itemName,
-                            'score' => $score,
-                            'sort_order' => $idx + 1,
-                        ];
+                if ($hasScoresInput && is_array($scoresByIndex)) {
+                    foreach ($items as $idx => $itemName) {
+                        $score = $this->cleanInt($scoresByIndex[$idx] ?? null);
+                        if ($score !== null) {
+                            $filledItems[] = [
+                                'surah' => $itemName,
+                                'score' => $score,
+                                'sort_order' => $idx + 1,
+                            ];
+                        }
                     }
                 }
 
@@ -770,7 +805,7 @@ class RapotQuranController extends Controller
                     'academic_year' => $academicYear,
                 ]);
 
-                if (! $tahfidzReport->exists && $filledItems === []) {
+                if (! $tahfidzReport->exists && $filledItems === [] && $selectedExaminerId === null) {
                     continue;
                 }
 
@@ -783,22 +818,32 @@ class RapotQuranController extends Controller
                 if ($filledItems !== [] && blank($tahfidzReport->juziyah)) {
                     $tahfidzReport->juziyah = "Juz {$juzNumber}";
                 }
+                if ($hasExaminerInput) {
+                    $examinerMap = is_array($tahfidzReport->juziyah_examiners) ? $tahfidzReport->juziyah_examiners : [];
+                    unset($examinerMap[$juzNumber], $examinerMap[(string) $juzNumber]);
+                    if ($selectedExaminerId !== null) {
+                        $examinerMap[(string) $juzNumber] = $selectedExaminerId;
+                    }
+                    $tahfidzReport->juziyah_examiners = $examinerMap === [] ? null : $examinerMap;
+                }
                 $tahfidzReport->save();
 
-                TahfidzDetail::query()
-                    ->where('tahfidz_report_id', $tahfidzReport->id)
-                    ->where('juz', $juzNumber)
-                    ->delete();
+                if ($hasScoresInput) {
+                    TahfidzDetail::query()
+                        ->where('tahfidz_report_id', $tahfidzReport->id)
+                        ->where('juz', $juzNumber)
+                        ->delete();
 
-                foreach ($filledItems as $entry) {
-                    TahfidzDetail::create([
-                        'tahfidz_report_id' => $tahfidzReport->id,
-                        'surah' => $entry['surah'],
-                        'juz' => $juzNumber,
-                        'score' => $entry['score'],
-                        'predikat' => QuranPredikat::labelFor($entry['score']),
-                        'sort_order' => $entry['sort_order'],
-                    ]);
+                    foreach ($filledItems as $entry) {
+                        TahfidzDetail::create([
+                            'tahfidz_report_id' => $tahfidzReport->id,
+                            'surah' => $entry['surah'],
+                            'juz' => $juzNumber,
+                            'score' => $entry['score'],
+                            'predikat' => QuranPredikat::labelFor($entry['score']),
+                            'sort_order' => $entry['sort_order'],
+                        ]);
+                    }
                 }
 
                 $saved++;
@@ -1081,6 +1126,27 @@ class RapotQuranController extends Controller
 
         EloquentCollection::make($students->all())->loadMissing(['quranClasses.teacher', 'rombels']);
 
+        $juziyahExaminerIds = $tahfidzByStudent
+            ->flatMap(fn (TahfidzReport $report): array => is_array($report->juziyah_examiners) ? array_values($report->juziyah_examiners) : [])
+            ->filter(fn ($id): bool => is_numeric($id) && (int) $id > 0)
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $juziyahExaminersById = $juziyahExaminerIds !== []
+            ? User::query()->whereIn('id', $juziyahExaminerIds)->get()->keyBy('id')
+            : collect();
+
+        $resolveJuziyahSigner = static function (?TahfidzReport $tahfidz, int $juzNumber, ?User $defaultTeacher) use ($juziyahExaminersById): ?User {
+            $examinerId = $tahfidz?->examinerIdForJuz($juzNumber);
+            if ($examinerId !== null && $juziyahExaminersById->has($examinerId)) {
+                return $juziyahExaminersById->get($examinerId);
+            }
+
+            return $defaultTeacher;
+        };
+
         $semesterLabel = $semester === 1 ? 'GANJIL' : 'GENAP';
         $sheets = [];
 
@@ -1145,6 +1211,7 @@ class RapotQuranController extends Controller
                 if ($juz !== null) {
                     $details = $tahfidz?->details->where('juz', $juz)->values() ?? collect();
                     if (! $skipEmptyLampiran || $details->isNotEmpty()) {
+                        $juzSigner = $resolveJuziyahSigner($tahfidz, $juz, $teacher);
                         $sheets[] = [
                             'type' => 'lampiran',
                             'student' => $student,
@@ -1153,8 +1220,8 @@ class RapotQuranController extends Controller
                             'semesterLabel' => $semesterLabel,
                             'juz' => $juz,
                             'details' => $details,
-                            'teacher' => $teacher,
-                            'teacherNitp' => $teacherNitp,
+                            'teacher' => $juzSigner,
+                            'teacherNitp' => $this->formatNitp($juzSigner?->nip),
                         ];
                     }
                 } else {
@@ -1164,16 +1231,18 @@ class RapotQuranController extends Controller
 
                     if ($groupedByJuz->isNotEmpty()) {
                         foreach ($groupedByJuz as $juzKey => $details) {
+                            $juzInt = (int) $juzKey;
+                            $juzSigner = $resolveJuziyahSigner($tahfidz, $juzInt, $teacher);
                             $sheets[] = [
                                 'type' => 'lampiran',
                                 'student' => $student,
                                 'kuttabLabel' => $kuttabLabel,
                                 'academicYear' => $academicYear,
                                 'semesterLabel' => $semesterLabel,
-                                'juz' => (int) $juzKey,
+                                'juz' => $juzInt,
                                 'details' => $details->values(),
-                                'teacher' => $teacher,
-                                'teacherNitp' => $teacherNitp,
+                                'teacher' => $juzSigner,
+                                'teacherNitp' => $this->formatNitp($juzSigner?->nip),
                             ];
                         }
                     } elseif (! $skipEmptyLampiran && $jenis === 'lampiran') {
@@ -1639,6 +1708,9 @@ class RapotQuranController extends Controller
                 'surahs' => $surahSlots,
                 'surah_filled_count' => $mainSurahs->count(),
                 'juziyah_scores' => $juziyahScores,
+                'teacher_id' => $teacher?->id,
+                'teacher_name' => $teacher?->name,
+                'juziyah_examiner_id' => $activeJuzNumber !== null ? $tahfidz?->examinerIdForJuz($activeJuzNumber) : null,
                 'has_report' => $tahsin !== null || $tahfidz !== null,
             ]);
         }

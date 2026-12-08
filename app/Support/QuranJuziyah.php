@@ -6,7 +6,7 @@ namespace App\Support;
  * Daftar surah & halaman baku untuk Form Juziyah Kuttab Baitul Izzah:
  * - Juz 30: Al-Fatihah + 37 surah Juz 'Amma (38 butir)
  * - Juz 29: Al-Mulk s.d. Al-Mursalat (11 surah)
- * - Juz 1–28: Halaman 2 s.d. Halaman 21 (20 halaman per juz)
+ * - Juz 1–28: 20 halaman per juz sesuai urutan halaman mushaf (Juz 1: Halaman 2–21, Juz 2: Halaman 22–41, ..., Juz 28: Halaman 542–561)
  */
 class QuranJuziyah
 {
@@ -193,19 +193,34 @@ class QuranJuziyah
         'juz_halaman' => 'Juziyah Juz 1, 2, dst.',
     ];
 
-    /** @return list<string> */
-    public static function juzPages(): array
+    /**
+     * Rentang nomor halaman mushaf (20 halaman per juz) untuk Juz 1–28.
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function juzPageRange(int $juz = 1): array
     {
-        return array_map(fn (int $p): string => "Halaman {$p}", range(2, 21));
+        $juz = max(1, min(28, $juz));
+        $startPage = (($juz - 1) * 20) + 2;
+
+        return [$startPage, $startPage + 19];
     }
 
     /** @return list<string> */
-    public static function itemsForMode(string $mode): array
+    public static function juzPages(int $juz = 1): array
+    {
+        [$startPage, $endPage] = self::juzPageRange($juz);
+
+        return array_map(fn (int $p): string => "Halaman {$p}", range($startPage, $endPage));
+    }
+
+    /** @return list<string> */
+    public static function itemsForMode(string $mode, int $juz = 1): array
     {
         return match ($mode) {
             'juz30' => self::JUZ_30_SURAHS,
             'juz29' => self::JUZ_29_SURAHS,
-            'juz_halaman' => self::juzPages(),
+            'juz_halaman' => self::juzPages($juz),
             default => [],
         };
     }

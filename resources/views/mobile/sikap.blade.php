@@ -6,18 +6,73 @@
             </svg>
         </a>
         <div class="leading-tight">
-            <div class="text-sm font-semibold">Nilai Sikap Harian</div>
+            <div class="text-sm font-semibold">Nilai Sikap</div>
             <div class="text-xs opacity-80">
                 {{ $sheet->subject?->name }} · {{ $sheet->rombel?->name }}
             </div>
         </div>
     </x-slot:header>
 
-    @include('mobile.partials.pertemuan', ['url' => route('m.sikap', $sheet)])
+    {{-- Arahan peruntukan 8 slot nilai sikap. --}}
+    <div class="mb-3 rounded-2xl border border-kuttab-200 bg-white p-3.5 shadow-sm">
+        <div class="mb-2 text-xs font-semibold text-slate-700">Arahan Pengisian Nilai Sikap</div>
+        <div class="flex flex-wrap gap-1.5 text-[11px] font-medium">
+            <span class="inline-flex items-center gap-1 rounded-lg bg-kuttab-50 px-2 py-1 text-kuttab-800">
+                <span class="font-bold">1–6</span> Penilaian sikap harian
+            </span>
+            <span class="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2 py-1 text-violet-800">
+                <span class="font-bold">7</span> Penilaian sikap MID semester
+            </span>
+            <span class="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 text-rose-800">
+                <span class="font-bold">8</span> Penilaian sikap semester
+            </span>
+        </div>
+    </div>
 
-    <div class="mb-4 flex items-baseline justify-between px-1">
-        <h2 class="text-base font-bold text-slate-900">Pertemuan {{ $index + 1 }}</h2>
-        <span class="text-xs text-slate-500">{{ $tanggal ?? 'Tanggal belum diatur' }}</span>
+    {{-- Pemilih 1–8 dengan label singkat agar jelas antara Harian, MID, dan Semester. --}}
+    <div class="mb-4 -mx-4 overflow-x-auto px-4">
+        <div class="flex gap-2">
+            @for ($i = 0; $i < $max; $i++)
+                @php
+                    $isMid = $i === 6;
+                    $isSmt = $i === 7;
+                    $subLabel = $isMid ? 'MID' : ($isSmt ? 'Smt' : 'Harian');
+                    $aktif = $i === $index;
+                @endphp
+                <a href="{{ route('m.sikap', $sheet) }}?ke={{ $i }}"
+                   @class([
+                       'flex h-12 min-w-[46px] shrink-0 flex-col items-center justify-center rounded-xl px-2 leading-tight transition-colors',
+                       'bg-violet-600 text-white shadow-sm' => $aktif && $isMid,
+                       'bg-rose-600 text-white shadow-sm' => $aktif && $isSmt,
+                       'bg-kuttab-600 text-white shadow-sm' => $aktif && ! $isMid && ! $isSmt,
+                       'border border-violet-200 bg-violet-50 text-violet-700 shadow-sm' => ! $aktif && $isMid,
+                       'border border-rose-200 bg-rose-50 text-rose-700 shadow-sm' => ! $aktif && $isSmt,
+                       'bg-white text-slate-600 shadow-sm' => ! $aktif && ! $isMid && ! $isSmt,
+                   ])>
+                    <span class="text-sm font-bold">{{ $i + 1 }}</span>
+                    <span @class([
+                        'text-[10px] font-medium',
+                        'text-white/85' => $aktif,
+                        'text-violet-600' => ! $aktif && $isMid,
+                        'text-rose-600' => ! $aktif && $isSmt,
+                        'text-slate-400' => ! $aktif && ! $isMid && ! $isSmt,
+                    ])>{{ $subLabel }}</span>
+                </a>
+            @endfor
+        </div>
+    </div>
+
+    <div class="mb-4 flex items-baseline justify-between gap-2 px-1">
+        <div>
+            <h2 class="text-base font-bold text-slate-900">{{ $slot['judul'] }}</h2>
+            <div @class([
+                'text-xs font-medium',
+                'text-violet-700' => $slot['jenis'] === 'mid',
+                'text-rose-700' => $slot['jenis'] === 'semester',
+                'text-kuttab-700' => $slot['jenis'] === 'harian',
+            ])>{{ $slot['keterangan'] }}</div>
+        </div>
+        <span class="shrink-0 text-xs text-slate-500">{{ $tanggal ?? 'Tanggal belum diatur' }}</span>
     </div>
 
     @if ($rows->isEmpty())
@@ -31,7 +86,7 @@
             <input type="hidden" name="index" value="{{ $index }}">
 
             @foreach ($rows as $no => $row)
-                @php $nilai = $row->meetingAspects($index); @endphp
+                @php $nilai = $row->attitudeSlotAspects($index); @endphp
 
                 <section class="mb-3 rounded-2xl bg-white p-4 shadow-sm">
                     <div class="mb-3 flex items-center gap-2">
@@ -68,7 +123,7 @@
                 <div class="mx-auto max-w-lg">
                     <button type="submit"
                             class="w-full rounded-xl bg-kuttab-600 px-4 py-3.5 text-base font-semibold text-white shadow-lg active:bg-kuttab-700">
-                        Simpan Pertemuan {{ $index + 1 }}
+                        {{ $slot['tombol'] }}
                     </button>
                 </div>
             </div>

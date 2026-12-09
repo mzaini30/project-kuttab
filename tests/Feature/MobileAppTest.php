@@ -373,6 +373,146 @@ class MobileAppTest extends TestCase
             ->assertSee('Auto-save aktif');
     }
 
+    public function test_halaman_nilai_sikap_menampilkan_arahan_harian_mid_dan_semester(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        // Nomor 1–6: Sikap Harian (Kedisiplinan, Ketertiban, Keaktifan).
+        $this->actingAs($this->tutor)
+            ->get(route('m.sikap', $sheet))
+            ->assertSuccessful()
+            ->assertSee('Arahan Pengisian Nilai Sikap')
+            ->assertSee('Penilaian sikap harian')
+            ->assertSee('Penilaian sikap MID semester')
+            ->assertSee('Penilaian sikap semester')
+            ->assertSee('Pertemuan 1')
+            ->assertSee('Keaktifan')
+            ->assertDontSee('Kejujuran')
+            ->assertSee('Simpan Pertemuan 1');
+
+        // Nomor 7: Sikap MID Semester (Keaktifan diganti Kejujuran).
+        $this->actingAs($this->tutor)
+            ->get(route('m.sikap', $sheet).'?ke=6')
+            ->assertSuccessful()
+            ->assertSee('Penilaian Sikap MID Semester')
+            ->assertSee('Kejujuran')
+            ->assertDontSee('Keaktifan')
+            ->assertSee('Simpan Sikap MID Semester');
+
+        // Nomor 8: Sikap Semester (Keaktifan diganti Kejujuran).
+        $this->actingAs($this->tutor)
+            ->get(route('m.sikap', $sheet).'?ke=7')
+            ->assertSuccessful()
+            ->assertSee('Penilaian Sikap Semester')
+            ->assertSee('Kejujuran')
+            ->assertDontSee('Keaktifan')
+            ->assertSee('Simpan Sikap Semester');
+
+        // Simpan slot 7 → masuk attitude_mid (D/T/J), slot 8 → masuk attitude_semester (D/T/J).
+        $this->actingAs($this->tutor)
+            ->postJson(route('m.sikap.simpan', $sheet), [
+                'index' => 6,
+                'nilai' => [$row->id => ['d' => 30, 't' => 30, 'j' => 25]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('pesan', 'Nilai sikap MID semester tersimpan.');
+
+        $this->actingAs($this->tutor)
+            ->postJson(route('m.sikap.simpan', $sheet), [
+                'index' => 7,
+                'nilai' => [$row->id => ['d' => 30, 't' => 25, 'j' => 30]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('pesan', 'Nilai sikap semester tersimpan.');
+
+        $row->refresh();
+        $this->assertSame(['d' => 30, 't' => 30, 'j' => 25], $row->attitude_mid);
+        $this->assertSame(['d' => 30, 't' => 25, 'j' => 30], $row->attitude_semester);
+        $this->assertSame(85.0, $row->attitude_mid_total);
+        $this->assertSame(85.0, $row->attitude_semester_total);
+        $this->assertSame(85.0, $row->attitude_average);
+        $this->assertSame([], $row->attitude_meeting_totals);
+    }
+
+    public function test_sikap_mid_dan_semester_membersihkan_slot_lama_agar_tidak_terhitung_ganda(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        // Simulasi data lama sebelum migrasi slot 7 ke attitude_mid.
+        $row->setMeetingAspects(0, ['d' => 30, 't' => 30, 'a' => 30]); // 90
+        $row->setMeetingAspects(6, ['d' => 25, 't' => 25, 'a' => 25]); // 75 (lama)
+        $row->save();
+
+        // Fallback baca tetap menampilkan nilai lama di ?ke=6.
+        $this->assertSame(['d' => 25, 't' => 25, 'j' => 25], $row->fresh()->attitudeSlotAspects(6));
+
+        // Saat disimpan di ?ke=6, berpindah ke attitude_mid dan indeks 6 di attitude_meetings dibersihkan.
+        $this->actingAs($this->tutor)
+            ->postJson(route('m.sikap.simpan', $sheet), [
+                'index' => 6,
+                'nilai' => [$row->id => ['d' => 30, 't' => 25, 'j' => 25]], // 80
+            ])
+            ->assertOk();
+
+        $row->refresh();
+        $this->assertSame([90.0], $row->attitude_meeting_totals);
+        $this->assertSame(80.0, $row->attitude_mid_total);
+        $this->assertSame(85.0, $row->attitude_average);
+    }
+
+    public function test_nilai_tugas_ulangan_mid_dan_semester_menerima_desimal_koma_dan_titik(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+
+        $this->actingAs($this->tutor);
+
+        foreach ([
+            route('m.akademik', [$sheet, 'assignments']),
+            route('m.akademik', [$sheet, 'quizzes']),
+            route('m.ujian', [$sheet, 'mid']),
+            route('m.ujian', [$sheet, 'semester']),
+        ] as $url) {
+            $this->get($url)
+                ->assertSuccessful()
+                ->assertSee('inputmode="decimal"', escape: false)
+                ->assertSee('data-nav-nilai="decimal"', escape: false);
+        }
+
+        // Koma untuk Tugas Harian & MID; titik untuk Ulangan Harian & Semester.
+        $this->post(route('m.akademik.simpan', [$sheet, 'assignments']), [
+            'index' => 0,
+            'nilai' => [$row->id => '85,5'],
+        ])->assertRedirect();
+
+        $this->post(route('m.akademik.simpan', [$sheet, 'quizzes']), [
+            'index' => 0,
+            'nilai' => [$row->id => '90.25'],
+        ])->assertRedirect();
+
+        $this->post(route('m.ujian.simpan', [$sheet, 'mid']), [
+            'nilai' => [$row->id => '88,5'],
+        ])->assertRedirect();
+
+        $this->post(route('m.ujian.simpan', [$sheet, 'semester']), [
+            'nilai' => [$row->id => '92.75'],
+        ])->assertRedirect();
+
+        $row->refresh();
+        $this->assertEquals(85.5, $row->scoreAt('assignments', 0));
+        $this->assertEquals(90.25, $row->scoreAt('quizzes', 0));
+        $this->assertEquals(88.5, $row->mid_score);
+        $this->assertEquals(92.75, $row->semester_score);
+
+        // Nilai desimal tampil utuh saat halaman dibuka kembali (tidak terpotong jadi integer).
+        $this->get(route('m.akademik', [$sheet, 'assignments']))->assertSee('value="85.5"', escape: false);
+        $this->get(route('m.akademik', [$sheet, 'quizzes']))->assertSee('value="90.25"', escape: false);
+        $this->get(route('m.ujian', [$sheet, 'mid']))->assertSee('value="88.5"', escape: false);
+        $this->get(route('m.ujian', [$sheet, 'semester']))->assertSee('value="92.75"', escape: false);
+    }
+
     public function test_formulir_nilai_ditandai_untuk_antrian(): void
     {
         $sheet = $this->makeSheet(1);

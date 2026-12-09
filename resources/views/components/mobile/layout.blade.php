@@ -100,10 +100,10 @@
         const mode = el.dataset.navNilai;
         let clean = el.value;
         if (mode === 'decimal') {
-            clean = clean.replace(/,/g, '.').replace(/[^0-9.]/g, '');
-            const dot = clean.indexOf('.');
-            if (dot !== -1) {
-                clean = clean.slice(0, dot + 1) + clean.slice(dot + 1).replace(/\./g, '');
+            clean = clean.replace(/[^0-9.,]/g, '');
+            const sep = clean.search(/[.,]/);
+            if (sep !== -1) {
+                clean = clean.slice(0, sep + 1) + clean.slice(sep + 1).replace(/[.,]/g, '');
             }
         } else {
             clean = clean.replace(/\D/g, '');

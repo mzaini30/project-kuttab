@@ -405,11 +405,12 @@ class RapotQuranTest extends TestCase
             ->assertSuccessful()
             ->assertHeader('content-type', 'application/pdf');
 
-        // Guru lain tidak boleh mencetak santri yang bukan binaannya.
+        // Guru lain dapat membantu mencetak santri binaan guru lain.
         $guruLain = User::factory()->create(['role' => 'tutor']);
         $this->actingAs($guruLain)
             ->get('/rapot-quran/cetak/'.$santri->id.'?tahun_ajaran=2026/2027&semester=1')
-            ->assertForbidden();
+            ->assertSuccessful()
+            ->assertHeader('content-type', 'application/pdf');
 
         // Orang tua tidak boleh mencetak lewat endpoint input ini.
         $ortu = User::factory()->create(['role' => 'parent']);
@@ -559,37 +560,53 @@ class RapotQuranTest extends TestCase
                 'Halaqah: Halaqah Abu Bakar',
                 'Santri Halaqah',
             ])
-            ->assertDontSee('Santri Langsung')
-            ->assertDontSee('Santri Tanpa Guru');
+            ->assertSee('<strong>Santri Halaqah</strong>', false)
+            ->assertDontSee('<strong>Santri Langsung</strong>', false)
+            ->assertDontSee('<strong>Santri Tanpa Guru</strong>', false);
 
         // Pindah ke guru kedua.
         $this->actingAs($admin)
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&guru='.$guruB->id)
             ->assertSuccessful()
-            ->assertSee('Santri Langsung')
-            ->assertDontSee('Santri Halaqah')
-            ->assertDontSee('Santri Tanpa Guru');
+            ->assertSee('<strong>Santri Langsung</strong>', false)
+            ->assertDontSee('<strong>Santri Halaqah</strong>', false)
+            ->assertDontSee('<strong>Santri Tanpa Guru</strong>', false);
 
-        // Guru hanya bisa melihat & menyimpan santri binaannya sendiri.
+        // Guru melihat seluruh Guru Qur'an di sidebar agar dapat saling membantu input nilai,
+        // dengan kelompok miliknya terbuka terlebih dahulu secara default.
         $this->actingAs($guruA)
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1')
             ->assertSuccessful()
-            ->assertSee('Santri Halaqah')
-            ->assertDontSee('Santri Langsung');
+            ->assertSeeInOrder([
+                'Ustadz Ahmad',
+                'Ustadzah Fatimah',
+                "Belum Ada Guru Qur'an",
+                'Santri Halaqah',
+            ])
+            ->assertSee('<strong>Santri Halaqah</strong>', false);
+
+        // Guru A dapat membuka daftar santri milik Guru B dan membantu menginput nilainya.
+        $this->actingAs($guruA)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&guru='.$guruB->id)
+            ->assertSuccessful()
+            ->assertSee('<strong>Santri Langsung</strong>', false)
+            ->assertDontSee('<strong>Santri Halaqah</strong>', false);
 
         $this->actingAs($guruA)
             ->post('/rapot-quran', [
                 'tahun_ajaran' => '2026/2027',
                 'semester' => 1,
+                'guru' => (string) $guruB->id,
                 'nilai' => [
-                    $santriLangsung->id => ['tahsin_achievement' => 'Harusnya Ditolak'],
+                    $santriLangsung->id => ['tahsin_achievement' => 'UMMI 4 Hal 10'],
                 ],
             ])
             ->assertRedirect();
 
-        $this->assertDatabaseMissing('tahsin_reports', [
+        $this->assertDatabaseHas('tahsin_reports', [
             'student_id' => $santriLangsung->id,
-            'level' => 'Harusnya Ditolak',
+            'quran_teacher_id' => $guruB->id,
+            'level' => 'UMMI 4 Hal 10',
         ]);
     }
 
@@ -719,16 +736,25 @@ class RapotQuranTest extends TestCase
             'teacher_id' => $guruB->id,
         ]);
 
-        // Guru A login: hanya melihat santri yang ditetapkan untuknya dan tidak melihat UI pengaturan admin.
+        // Guru A login: melihat seluruh guru di sidebar (termasuk Guru B) dan bisa membuka santri Guru B,
+        // tetapi TIDAK melihat UI pengaturan Atur Guru & Santri (khusus admin/super admin).
         $this->actingAs($guruA)
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1')
             ->assertSuccessful()
+            ->assertSee('Ustadz Ahmad')
+            ->assertSee('Ustadzah Maryam')
             ->assertSee('Bilal bin Rabah')
             ->assertSee('Salman Al Farisi')
-            ->assertDontSee('Umar Al Faruq')
+            ->assertDontSee('Atur Guru &amp; Santri', false)
             ->assertDontSee('id="assign-modal"', false);
 
-        // Guru tidak boleh mengubah penugasan.
+        $this->actingAs($guruA)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&guru='.$guruB->id)
+            ->assertSuccessful()
+            ->assertSee('Umar Al Faruq')
+            ->assertDontSee('id="assign-modal"', false);
+
+        // Guru tidak boleh mengubah penugasan (khusus admin/super admin).
         $this->actingAs($guruA)
             ->post('/rapot-quran/penugasan', [
                 'tahun_ajaran' => '2026/2027',
@@ -794,12 +820,12 @@ class RapotQuranTest extends TestCase
         $this->actingAs($admin)
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&guru='.$guruB->id)
             ->assertSuccessful()
-            ->assertSee('Hamzah');
+            ->assertSee('<strong>Hamzah</strong>', false);
 
         $this->actingAs($admin)
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&guru='.$guruA->id)
             ->assertSuccessful()
-            ->assertDontSee('Hamzah');
+            ->assertDontSee('<strong>Hamzah</strong>', false);
 
         // Lepas Hamzah dari Guru B: nilai tetap utuh, guru pada rapot dikosongkan.
         $this->actingAs($admin)

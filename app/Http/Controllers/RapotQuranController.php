@@ -66,7 +66,7 @@ class RapotQuranController extends Controller
 
         $activeGroup = ($selectedTeacher !== '' && $groups->has($selectedTeacher))
             ? $groups->get($selectedTeacher)
-            : $groups->first();
+            : ($groups->has((string) $user->id) ? $groups->get((string) $user->id) : $groups->first());
 
         $activeRows = $activeGroup ? $activeGroup['rows'] : collect();
         $activePagination = null;
@@ -473,7 +473,8 @@ class RapotQuranController extends Controller
         }
 
         if ($removedStudentIds !== []) {
-            $this->clearTeacherFromReports($academicYear, $semester, $teacher->id, $actingAdmin->id, $removedStudentIds);
+            $fallbackCreatorId = $actingAdmin->isTutor() ? null : $actingAdmin->id;
+            $this->clearTeacherFromReports($academicYear, $semester, $teacher->id, $fallbackCreatorId, $removedStudentIds);
         }
     }
 
@@ -513,7 +514,8 @@ class RapotQuranController extends Controller
                 }
             }
 
-            $this->clearTeacherFromReports($academicYear, $semester, $teacher->id, $user->id);
+            $fallbackCreatorId = $user->isTutor() ? null : $user->id;
+            $this->clearTeacherFromReports($academicYear, $semester, $teacher->id, $fallbackCreatorId);
         });
 
         $keepOpen = $request->boolean('keep_open');
@@ -1291,23 +1293,20 @@ class RapotQuranController extends Controller
     }
 
     /**
-     * Batasi akses pengisian nilai: super admin / staf berizin rapot = semua santri,
-     * guru = santri halaqah & binaan sendiri, peran lain (termasuk orang tua) ditolak.
+     * Batasi akses pengisian nilai: super admin, staf berizin rapot, dan seluruh guru
+     * dapat melihat & mengisi nilai lintas semua Guru Qur'an (agar dapat saling membantu input nilai).
+     * Peran lain (orang tua, santri, staf tanpa izin) ditolak.
      *
      * @return Collection<int, int>|null null = tanpa batasan
      */
     private function allowedStudentIds(User $user): ?Collection
     {
-        if ($this->canManageAssignments($user)) {
+        if (
+            $this->canManageAssignments($user)
+            || $user->isTutor()
+            || $user->roleModel()?->panel === 'guru'
+        ) {
             return null;
-        }
-
-        if ($user->isTutor()) {
-            $halaqahStudentIds = Student::query()
-                ->whereHas('quranClasses', fn (Builder $q) => $q->where('teacher_id', $user->id))
-                ->pluck('id');
-
-            return $user->taughtStudentIds()->merge($halaqahStudentIds)->unique()->values();
         }
 
         abort(Response::HTTP_FORBIDDEN, "Anda tidak memiliki akses untuk mengisi nilai Qur'an.");
@@ -1355,7 +1354,7 @@ class RapotQuranController extends Controller
         string $academicYear,
         int $semester,
         int $teacherId,
-        int $actingAdminId,
+        ?int $fallbackCreatorId,
         ?array $studentIds = null,
     ): void {
         $scopeStudents = static fn (Builder $q): Builder => $studentIds === null
@@ -1373,7 +1372,7 @@ class RapotQuranController extends Controller
             ->where('semester', $semester)
             ->whereNull('quran_teacher_id')
             ->where('created_by', $teacherId)
-            ->update(['created_by' => $actingAdminId]);
+            ->update(['created_by' => $fallbackCreatorId]);
 
         $scopeStudents(TahfidzReport::query())
             ->where('academic_year', $academicYear)
@@ -1386,7 +1385,7 @@ class RapotQuranController extends Controller
             ->where('semester', $semester)
             ->whereNull('examiner_id')
             ->where('created_by', $teacherId)
-            ->update(['created_by' => $actingAdminId]);
+            ->update(['created_by' => $fallbackCreatorId]);
     }
 
     /**

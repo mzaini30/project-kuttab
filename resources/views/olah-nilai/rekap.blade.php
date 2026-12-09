@@ -6,6 +6,7 @@
     /** @var \Illuminate\Support\Collection<int, \App\Models\ScoreSheetStudent> $rows */
     $pertemuan = ScoreSheet::MAX_ATTITUDE_MEETINGS;
     $angka = fn ($v, int $desimal = 2) => $v === null ? '' : number_format((float) $v, $desimal, ',', '');
+    $ringkas = fn ($v) => $v === null ? '' : rtrim(rtrim(number_format((float) $v, 2, ',', ''), '0'), ',');
     $bulat = fn ($v) => $v === null ? '' : (string) (int) round((float) $v);
 @endphp
 <!DOCTYPE html>
@@ -74,8 +75,8 @@
 
                     <td>{{ $angka($row->assignment_average) }}</td>
                     <td>{{ $angka($row->quiz_average) }}</td>
-                    <td>{{ $bulat($row->mid_score) }}</td>
-                    <td>{{ $bulat($row->semester_score) }}</td>
+                    <td>{{ $ringkas($row->mid_score) }}</td>
+                    <td>{{ $ringkas($row->semester_score) }}</td>
 
                     <td class="bold">{{ $angka($row->academic_computed) }}</td>
                     <td class="predikat">{{ OlahNilaiPredikat::labelFor($row->academic_computed) ?? '' }}</td>

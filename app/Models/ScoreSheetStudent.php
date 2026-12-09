@@ -250,6 +250,76 @@ class ScoreSheetStudent extends Model
     }
 
     /**
+     * Nilai sikap berdasarkan slot mobile (0–5 harian, 6 MID, 7 Semester).
+     *
+     * @return array<string, int|null>
+     */
+    public function attitudeSlotAspects(int $index): array
+    {
+        if ($index === 6 || $index === 7) {
+            $column = $index === 6 ? 'attitude_mid' : 'attitude_semester';
+            $row = $this->{$column} ?? [];
+
+            // Fallback aman bila sebelumnya sudah terlanjur tersimpan di slot harian ke-7/8.
+            if (! array_filter($row, fn ($v): bool => $v !== null && $v !== '')) {
+                $legacy = $this->attitude_meetings[$index] ?? [];
+                if (array_filter($legacy, fn ($v): bool => $v !== null && $v !== '')) {
+                    return [
+                        'd' => $legacy['d'] ?? null,
+                        't' => $legacy['t'] ?? null,
+                        'j' => $legacy['a'] ?? null,
+                    ];
+                }
+            }
+
+            return [
+                'd' => $row['d'] ?? null,
+                't' => $row['t'] ?? null,
+                'j' => $row['j'] ?? null,
+            ];
+        }
+
+        return $this->meetingAspects($index);
+    }
+
+    /**
+     * Simpan nilai sikap berdasarkan slot mobile:
+     * 0–5 masuk sikap harian (D/T/A), 6 masuk sikap MID (D/T/J), 7 masuk sikap Semester (D/T/J).
+     *
+     * @param  array<string, int|string|null>  $aspects
+     */
+    public function setAttitudeSlotAspects(int $index, array $aspects): void
+    {
+        if ($index === 6 || $index === 7) {
+            $column = $index === 6 ? 'attitude_mid' : 'attitude_semester';
+            $filled = [];
+
+            foreach (['d', 't', 'j'] as $key) {
+                $value = $aspects[$key] ?? null;
+                if ($value !== null && $value !== '') {
+                    $filled[$key] = (int) $value;
+                }
+            }
+
+            $this->{$column} = $filled === [] ? null : $filled;
+
+            // Bersihkan data lama pada indeks 6/7 di attitude_meetings agar tidak terhitung ganda.
+            $meetings = $this->attitude_meetings ?? [];
+            if (isset($meetings[$index])) {
+                $meetings[$index] = [];
+                while ($meetings !== [] && end($meetings) === []) {
+                    array_pop($meetings);
+                }
+                $this->attitude_meetings = array_values($meetings);
+            }
+
+            return;
+        }
+
+        $this->setMeetingAspects($index, $aspects);
+    }
+
+    /**
      * Nilai akademik pada urutan tertentu.
      *
      * @param  'assignments'|'quizzes'  $column

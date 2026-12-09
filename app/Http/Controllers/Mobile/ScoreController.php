@@ -35,14 +35,19 @@ class ScoreController extends Controller
         $this->authorizeSheet($sheet);
 
         $index = $this->boundedIndex($request, ScoreSheet::MAX_ATTITUDE_MEETINGS);
+        $slot = $this->sikapSlotMeta($index);
+        $aspek = $index >= 6
+            ? ['d' => 'Kedisiplinan', 't' => 'Ketertiban', 'j' => 'Kejujuran']
+            : ['d' => 'Kedisiplinan', 't' => 'Ketertiban', 'a' => 'Keaktifan'];
 
         return view('mobile.sikap', [
             'sheet' => $sheet,
             'rows' => $this->rows($sheet),
             'index' => $index,
             'max' => ScoreSheet::MAX_ATTITUDE_MEETINGS,
+            'slot' => $slot,
             'tanggal' => $sheet->dateLabel('meeting_dates', $index),
-            'aspek' => ['d' => 'Kedisiplinan', 't' => 'Ketertiban', 'a' => 'Keaktifan'],
+            'aspek' => $aspek,
             'pilihan' => ScoreSheet::ASPECT_SCORES,
         ]);
     }
@@ -57,6 +62,7 @@ class ScoreController extends Controller
             'nilai.*.d' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
             'nilai.*.t' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
             'nilai.*.a' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
+            'nilai.*.j' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
         ]);
 
         foreach ($this->rows($sheet) as $row) {
@@ -66,11 +72,13 @@ class ScoreController extends Controller
                 continue;
             }
 
-            $row->setMeetingAspects((int) $data['index'], $aspects);
+            $row->setAttitudeSlotAspects((int) $data['index'], $aspects);
             $row->save();
         }
 
-        return $this->tersimpan($request, 'Nilai sikap pertemuan '.($data['index'] + 1).' tersimpan.');
+        $slot = $this->sikapSlotMeta((int) $data['index']);
+
+        return $this->tersimpan($request, 'Nilai '.$slot['pesan'].' tersimpan.');
     }
 
     // --------------------------------------------------------------- AKADEMIK
@@ -98,6 +106,7 @@ class ScoreController extends Controller
     {
         $this->authorizeSheet($sheet);
         $meta = $this->academicMeta($jenis);
+        $this->normalizeDecimalInput($request, 'nilai');
 
         $data = $request->validate([
             'index' => ['required', 'integer', 'min:0', 'max:'.($meta['max'] - 1)],
@@ -137,6 +146,7 @@ class ScoreController extends Controller
     {
         $this->authorizeSheet($sheet);
         $column = $this->examColumn($jenis);
+        $this->normalizeDecimalInput($request, 'nilai');
 
         $data = $request->validate([
             'nilai' => ['array'],
@@ -170,15 +180,7 @@ class ScoreController extends Controller
     public function simpanNak(ScoreSheet $sheet, Request $request): RedirectResponse|JsonResponse
     {
         $this->authorizeSheet($sheet);
-
-        if (is_array($request->input('remidi'))) {
-            $request->merge([
-                'remidi' => array_map(
-                    fn ($v) => is_string($v) ? str_replace(',', '.', trim($v)) : $v,
-                    $request->input('remidi'),
-                ),
-            ]);
-        }
+        $this->normalizeDecimalInput($request, 'remidi');
 
         $data = $request->validate([
             'remidi' => ['array'],
@@ -269,6 +271,57 @@ class ScoreController extends Controller
         abort_unless(in_array($jenis, ['mid', 'semester'], true), Response::HTTP_NOT_FOUND);
 
         return $jenis === 'mid' ? 'mid_score' : 'semester_score';
+    }
+
+    /**
+     * Label dan arahan tiap slot pengisian nilai sikap (1–6 harian, 7 MID, 8 semester).
+     *
+     * @return array{jenis: string, judul: string, keterangan: string, tombol: string, pesan: string}
+     */
+    protected function sikapSlotMeta(int $index): array
+    {
+        return match ($index) {
+            6 => [
+                'jenis' => 'mid',
+                'judul' => 'Penilaian Sikap MID Semester',
+                'keterangan' => 'Kolom 7 · MID Semester',
+                'tombol' => 'Simpan Sikap MID Semester',
+                'pesan' => 'sikap MID semester',
+            ],
+            7 => [
+                'jenis' => 'semester',
+                'judul' => 'Penilaian Sikap Semester',
+                'keterangan' => 'Kolom 8 · Semester',
+                'tombol' => 'Simpan Sikap Semester',
+                'pesan' => 'sikap semester',
+            ],
+            default => [
+                'jenis' => 'harian',
+                'judul' => 'Pertemuan '.($index + 1),
+                'keterangan' => 'Penilaian Sikap Harian',
+                'tombol' => 'Simpan Pertemuan '.($index + 1),
+                'pesan' => 'sikap harian pertemuan '.($index + 1),
+            ],
+        };
+    }
+
+    /**
+     * Ubah pemisah desimal koma menjadi titik sebelum validasi numerik.
+     */
+    protected function normalizeDecimalInput(Request $request, string $field): void
+    {
+        $values = $request->input($field);
+
+        if (! is_array($values)) {
+            return;
+        }
+
+        $request->merge([
+            $field => array_map(
+                fn ($v) => is_string($v) ? str_replace(',', '.', trim($v)) : $v,
+                $values,
+            ),
+        ]);
     }
 
     protected function boundedIndex(Request $request, int $max): int

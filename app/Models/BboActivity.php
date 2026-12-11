@@ -100,7 +100,7 @@ class BboActivity extends Model
             return 'Kuttab';
         }
 
-        return trim('Kuttab '.trim($rombel->level.' '.$rombel->paralel));
+        return 'Kuttab '.$rombel->name;
     }
 
     public function rombel(): BelongsTo

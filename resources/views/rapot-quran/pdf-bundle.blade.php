@@ -7,7 +7,7 @@
 <head>
     <meta charset="utf-8">
     <style>
-        @page { margin: 16mm 16mm; }
+        @page { size: 210mm 330mm; margin: 16mm 16mm; }
         body { font-family: DejaVu Serif, Georgia, serif; font-size: 11px; color: #111; line-height: 1.38; }
         .sheet-break { page-break-after: always; }
         .kop { text-align: center; margin-bottom: 12px; }
@@ -27,7 +27,7 @@
         .shade { background: #d1d5db; }
         .c { text-align: center; }
         .bold { font-weight: bold; }
-        .catatan { font-size: 10px; text-align: center; }
+        .catatan { font-size: 10px; text-align: left; }
         table.ttd { width: 100%; border-collapse: collapse; margin-top: 22px; }
         table.ttd td { text-align: center; vertical-align: top; }
         .ttd .space { height: 50px; }

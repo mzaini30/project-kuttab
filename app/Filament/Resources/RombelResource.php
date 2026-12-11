@@ -65,9 +65,9 @@ class RombelResource extends Resource
                             ->maxLength(10),
                         Forms\Components\TextInput::make('name')
                             ->label('Nama Rombel')
-                            ->placeholder('Kosongkan untuk isi otomatis (mis. "Awwal Alif 1A")')
-                            ->helperText('Diisi otomatis dari Level + Paralel + Kode bila dikosongkan.')
-                            ->maxLength(255),
+                            ->disabled()
+                            ->dehydrated(false)
+                            ->helperText('Nama rombel otomatis mengikuti Level Kuttab.'),
                     ]),
                 Forms\Components\Section::make('Pengajar')
                     ->columns(2)

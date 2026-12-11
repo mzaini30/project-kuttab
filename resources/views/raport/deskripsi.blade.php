@@ -6,10 +6,8 @@
     $byCategory = $report->gradesByCategory();
     $rombel = $report->resolvedRombel();
 
-    // Format Kuttab seperti contoh resmi: "Tamhidi" atau "Tsaani Alif".
-    $kuttabDisplay = $rombel
-        ? trim(implode(' ', array_filter([$rombel->level, $rombel->paralel]))) ?: $rombel->name
-        : ($report->kuttabLabel() ?? '-');
+    // Nama rombel mengikuti level Kuttab tanpa paralel atau kode.
+    $kuttabDisplay = $rombel?->name ?? ($report->kuttabLabel() ?? '-');
 
     // Penandatangan wali kelas: 2 kolom (Wali Kelas 1 & 2) bila ada pendamping (Tamhidi/Awwal),
     // 1 kolom (Wali Kelas) bila tunggal (Tsaani ke atas).

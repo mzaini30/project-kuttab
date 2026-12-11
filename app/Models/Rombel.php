@@ -34,17 +34,16 @@ class Rombel extends Model
         'created_by',
     ];
 
+    public function getNameAttribute($value): ?string
+    {
+        return $this->level ?: $value;
+    }
+
     protected static function booted(): void
     {
-        // Isi nama tampilan otomatis bila kosong, mis. "Awwal Alif 1A".
+        // Nama rombel selalu mengikuti level Kuttab.
         static::saving(function (Rombel $rombel): void {
-            if (blank($rombel->name)) {
-                $rombel->name = trim(implode(' ', array_filter([
-                    $rombel->level,
-                    $rombel->paralel,
-                    $rombel->code,
-                ])));
-            }
+            $rombel->name = $rombel->level;
         });
     }
 

@@ -57,7 +57,7 @@ class MonthlyTargetStudent extends Model
             return '—';
         }
 
-        return trim($rombel->level.' '.$rombel->paralel) ?: $rombel->name;
+        return $rombel->name;
     }
 
     /**

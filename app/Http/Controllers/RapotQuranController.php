@@ -894,7 +894,7 @@ class RapotQuranController extends Controller
         $prefix = $jenis === 'lengkap' ? 'rapot-quran-lengkap' : 'rapot-quran';
 
         return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
-            ->setPaper('a4', 'portrait')
+            ->setPaper([0, 0, 595.28, 935.43], 'portrait')
             ->stream(Str::slug("{$prefix}-{$student->name}-{$academicYear}-s{$semester}").'.pdf');
     }
 
@@ -915,7 +915,7 @@ class RapotQuranController extends Controller
         $juzSlug = $juz !== null ? "juz-{$juz}" : 'semua-lampiran';
 
         return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
-            ->setPaper('a4', 'portrait')
+            ->setPaper([0, 0, 595.28, 935.43], 'portrait')
             ->stream(Str::slug("lampiran-quran-{$juzSlug}-{$student->name}-{$academicYear}-s{$semester}").'.pdf');
     }
 
@@ -1019,7 +1019,7 @@ class RapotQuranController extends Controller
         }
 
         return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
-            ->setPaper('a4', 'portrait')
+            ->setPaper([0, 0, 595.28, 935.43], 'portrait')
             ->stream($filename);
     }
 

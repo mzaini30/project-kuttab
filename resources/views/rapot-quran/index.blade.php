@@ -544,13 +544,8 @@
                     <details class="print-menu" data-print-menu>
                         <summary>Cetak Semua Rapot Quran &#9662;</summary>
                         <div class="print-menu-list">
-                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'rapot'])) }}" target="_blank">Rapot Qur'an Semua Santri</a>
-                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lengkap'])) }}" target="_blank">Lengkap (Rapot + Lampiran)</a>
-                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'leger'])) }}" target="_blank">Leger Rekap (Landscape)</a>
-                            <div class="print-menu-sep"></div>
-                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lampiran', 'juz' => 30])) }}" target="_blank">Lampiran Juz 30</a>
-                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lampiran', 'juz' => 29])) }}" target="_blank">Lampiran Juz 29</a>
-                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lampiran'])) }}" target="_blank">Semua Lampiran Juziyah</a>
+                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'lengkap'])) }}" target="_blank" data-print-date>Cetak Rapot + Lampiran</a>
+                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($allPrintParams, ['jenis' => 'leger'])) }}" target="_blank" data-print-date>Leger Rekap (Landscape)</a>
                         </div>
                     </details>
                 @endif
@@ -682,21 +677,13 @@
                                             'semester' => $filters['semester'],
                                             'q' => $filters['q'],
                                             'guru' => $activeGroup['key'],
-                                        ], fn ($v) => $v !== '' && $v !== null);
+                                                        ], fn ($v) => $v !== '' && $v !== null);
                                     @endphp
                                     <details class="print-menu" data-print-menu>
                                         <summary>Cetak Rapot Quran &#9662;</summary>
                                         <div class="print-menu-list">
-                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'rapot'])) }}" target="_blank">Rapot Qur'an (Semua Santri)</a>
-                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lengkap'])) }}" target="_blank">Lengkap (Rapot + Lampiran)</a>
-                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'leger'])) }}" target="_blank">Leger Rekap (Landscape)</a>
-                                            <div class="print-menu-sep"></div>
-                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => 30])) }}" target="_blank">Lampiran Juz 30</a>
-                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => 29])) }}" target="_blank">Lampiran Juz 29</a>
-                                            @if ($mode === 'juz_halaman')
-                                                <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran', 'juz' => $selectedJuz])) }}" target="_blank">Lampiran Juz {{ $selectedJuz }}</a>
-                                            @endif
-                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lampiran'])) }}" target="_blank">Semua Lampiran Juziyah</a>
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'lengkap'])) }}" target="_blank" data-print-date>Cetak Rapot + Lampiran</a>
+                                            <a href="{{ route('rapot-quran.cetak-semua', array_merge($guruPrintParams, ['jenis' => 'leger'])) }}" target="_blank" data-print-date>Leger Rekap (Landscape)</a>
                                         </div>
                                     </details>
                                 @endif
@@ -818,17 +805,17 @@
                                                             <a
                                                                 href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester']]) }}"
                                                                 target="_blank"
-                                                                class="row-link"
+                                                                class="row-link" data-print-date
                                                             >Rapot</a>
                                                             <a
                                                                 href="{{ route('rapot-quran.lampiran', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester']]) }}"
                                                                 target="_blank"
-                                                                class="row-link"
+                                                                class="row-link" data-print-date
                                                             >Lampiran</a>
                                                             <a
                                                                 href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester'], 'jenis' => 'lengkap']) }}"
                                                                 target="_blank"
-                                                                class="row-link"
+                                                                class="row-link" data-print-date
                                                             >Lengkap</a>
                                                         </div>
                                                     </td>
@@ -1061,17 +1048,17 @@
                                                             <a
                                                                 href="{{ route('rapot-quran.lampiran', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester'], 'juz' => $activeJuzNumber]) }}"
                                                                 target="_blank"
-                                                                class="row-link"
+                                                                class="row-link" data-print-date
                                                             >Lampiran Juz {{ $activeJuzNumber }}</a>
                                                             <a
                                                                 href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester']]) }}"
                                                                 target="_blank"
-                                                                class="row-link"
+                                                                class="row-link" data-print-date
                                                             >Rapot</a>
                                                             <a
                                                                 href="{{ route('rapot-quran.cetak', ['student' => $sid, 'tahun_ajaran' => $filters['tahun_ajaran'], 'semester' => $filters['semester'], 'jenis' => 'lengkap']) }}"
                                                                 target="_blank"
-                                                                class="row-link"
+                                                                class="row-link" data-print-date
                                                             >Lengkap</a>
                                                         </div>
                                                     </td>
@@ -1337,6 +1324,27 @@
 
         <script type="application/json" id="assign-modal-data">@json($assignmentData)</script>
     @endif
+
+    <div id="print-date-dialog" class="assign-modal" role="dialog" aria-modal="true" aria-labelledby="print-date-dialog-title">
+        <div class="assign-modal-card" style="max-width: 380px;">
+            <div class="assign-modal-head">
+                <div>
+                    <h2 id="print-date-dialog-title" style="font-size: 16px;">Tanggal di Kop Rapot</h2>
+                    <p>Pilih tanggal yang akan tampil di PDF, lalu cetak.</p>
+                </div>
+                <button type="button" class="assign-close-btn" data-close-print-date-dialog aria-label="Tutup">&times;</button>
+            </div>
+            <form id="print-date-form" style="padding: 16px 22px; display: grid; gap: 14px;">
+                <label style="font-size: 13px; font-weight: 600;">
+                    Tanggal Cetak
+                    <input type="date" id="print-date-input" name="tanggal" style="margin-top: 6px; width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit;"> </label>
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button type="button" class="btn btn-outline btn-sm" data-close-print-date-dialog>Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Cetak PDF</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <script>
         (() => {
@@ -2309,6 +2317,42 @@
                 const initialId = modal.dataset.initialTeacher ? Number(modal.dataset.initialTeacher) : null;
                 openModal(initialId);
             }
+        })();
+
+        (function () {
+            const dialog = document.getElementById('print-date-dialog');
+            if (!dialog) {
+                return;
+            }
+            const input = document.getElementById('print-date-input');
+            const form = document.getElementById('print-date-form');
+            let baseUrl = null;
+
+            const openDialog = (url) => {
+                baseUrl = url;
+                input.value = new Date().toISOString().slice(0, 10);
+                dialog.classList.add('is-open');
+                input.focus();
+            };
+
+            document.querySelectorAll('a[data-print-date]').forEach((anchor) => {
+                anchor.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    openDialog(anchor.getAttribute('href'));
+                });
+            });
+
+            dialog.querySelectorAll('[data-close-print-date-dialog]').forEach((btn) => {
+                btn.addEventListener('click', () => dialog.classList.remove('is-open'));
+            });
+
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const tanggal = input.value;
+                const url = tanggal !== '' ? baseUrl + '&tanggal=' + encodeURIComponent(tanggal) : baseUrl;
+                window.open(url, '_blank');
+                dialog.classList.remove('is-open');
+            });
         })();
     </script>
 </body>

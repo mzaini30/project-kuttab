@@ -503,7 +503,8 @@ class RapotQuranTest extends TestCase
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1')
             ->assertSuccessful()
             ->assertSee('Ibnu Nabil Abimanyu')
-            ->assertSee('Khaamis Alif 5A');
+            ->assertSee('Khaamis')
+            ->assertDontSee('Khaamis Alif 5A');
 
         // Render template PDF langsung untuk memeriksa teks KUTTAB (rombel) dan NITP.
         $controller = app(RapotQuranController::class);
@@ -511,7 +512,8 @@ class RapotQuranTest extends TestCase
         $sheets = $method->invoke($controller, $santri, '2026/2027', 1, 'rapot', null);
 
         $html = view('rapot-quran.pdf-bundle', ['sheets' => $sheets])->render();
-        $this->assertStringContainsString('Khaamis Alif 5A', $html);
+        $this->assertStringContainsString('Khaamis', $html);
+        $this->assertStringNotContainsString('Khaamis Alif 5A', $html);
         $this->assertStringContainsString('NITP. 201907 1 024', $html);
         $this->assertStringNotContainsString('NITP. NITP.', $html);
         $this->assertStringContainsString('NITP. ...........................', $html);
@@ -1146,7 +1148,7 @@ class RapotQuranTest extends TestCase
             ->assertSee('Surah Uji 13')
             ->assertSee('+ Tambah Hafalan');
 
-        // Santri dengan <= 10 surah tetap 1 lembar; santri dengan > 10 surah rincian nilainya dipisah ke halaman tersendiri.
+        // Santri dengan sedikit surah tetap punya rincian di lampiran; verifikasi lewat jenis 'lengkap' di bawah.
         $santriSedikit = $this->buatSantri('Muadz', $campus);
         $halaqah->students()->attach($santriSedikit->id);
         $reportSedikit = TahfidzReport::create([
@@ -1177,23 +1179,33 @@ class RapotQuranTest extends TestCase
             null,
         );
 
-        // Santri 13 surah -> 2 lembar (rapot utama + halaman rincian surah), Santri 1 surah -> 1 lembar.
-        $this->assertCount(3, $sheets);
+        // Jenis rapot kini tanpa daftar surah; rincian nilai surah hanya tampil di lampiran.
+        $this->assertCount(2, $sheets);
         $this->assertSame('rapot', $sheets[0]['type']);
-        $this->assertCount(0, $sheets[0]['surahs']);
-        $this->assertSame(13, $sheets[0]['separateSurahCount']);
+        $this->assertArrayNotHasKey('surahs', $sheets[0]);
+        $this->assertArrayNotHasKey('separateSurahCount', $sheets[0]);
+        $this->assertSame('rapot', $sheets[1]['type']);
+        $this->assertArrayNotHasKey('surahs', $sheets[1]);
 
-        $this->assertSame('lampiran', $sheets[1]['type']);
-        $this->assertSame("TAHFIDZUL QUR'AN — RINCIAN NILAI SURAH", $sheets[1]['subtitle']);
-        $this->assertCount(13, $sheets[1]['details']);
+        $sheetsLengkap = $method->invoke(
+            $controller,
+            collect([$santri, $santriSedikit]),
+            '2026/2027',
+            1,
+            'lengkap',
+            null,
+        );
 
-        $this->assertSame('rapot', $sheets[2]['type']);
-        $this->assertCount(1, $sheets[2]['surahs']);
-        $this->assertSame(0, $sheets[2]['separateSurahCount']);
+        // Jenis lengkap: per santri lembar rapot + lampiran rincian surah (juz null).
+        $this->assertCount(4, $sheetsLengkap);
+        $this->assertSame('lampiran', $sheetsLengkap[1]['type']);
+        $this->assertSame("TAHFIDZUL QUR'AN — RINCIAN NILAI SURAH", $sheetsLengkap[1]['subtitle']);
+        $this->assertCount(13, $sheetsLengkap[1]['details']);
+        $this->assertCount(1, $sheetsLengkap[3]['details']);
 
-        $renderedHtml = view('rapot-quran.pdf-bundle', ['sheets' => $sheets])->render();
+        $renderedHtml = view('rapot-quran.pdf-bundle', ['sheets' => $sheetsLengkap])->render();
         $decodedHtml = html_entity_decode($renderedHtml, ENT_QUOTES, 'UTF-8');
-        $this->assertStringContainsString('Rincian nilai hafalan (13 surah) terlampir pada halaman tersendiri.', $decodedHtml);
+        $this->assertStringNotContainsString('Rincian nilai hafalan', $decodedHtml);
         $this->assertStringContainsString("TAHFIDZUL QUR'AN — RINCIAN NILAI SURAH", $decodedHtml);
         $this->assertStringContainsString('Surah Uji 13', $decodedHtml);
 
@@ -1201,6 +1213,20 @@ class RapotQuranTest extends TestCase
             ->get('/rapot-quran/cetak-semua?tahun_ajaran=2026/2027&semester=1&guru='.$guru->id.'&jenis=rapot')
             ->assertSuccessful()
             ->assertHeader('content-type', 'application/pdf');
+
+        // Dialog tanggal cetak: klik link cetak memunculkan dialog pengatur tanggal PDF.
+        $this->actingAs($admin)
+            ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=leger&guru='.$guru->id)
+            ->assertSuccessful()
+            ->assertSee('id="print-date-dialog"', false)
+            ->assertSee('data-print-date', false);
+
+        $tanggalMethod = new \ReflectionMethod($controller, 'formatTanggalCetak');
+        $tanggalMethod->setAccessible(true);
+        $defaultHariIni = $tanggalMethod->invoke($controller, \Illuminate\Http\Request::create('/rapot-quran', 'GET', []));
+        $this->assertSame('15 Januari 2026', $tanggalMethod->invoke($controller, \Illuminate\Http\Request::create('/rapot-quran', 'GET', ['tanggal' => '2026-01-15'])));
+        $this->assertSame($defaultHariIni, $tanggalMethod->invoke($controller, \Illuminate\Http\Request::create('/rapot-quran', 'GET', ['tanggal' => '2026-99-99'])));
+        $this->assertSame($defaultHariIni, $tanggalMethod->invoke($controller, \Illuminate\Http\Request::create('/rapot-quran', 'GET', ['tanggal' => '12/01/2026'])));
     }
 
     public function test_penguji_juziyah_per_santri_default_dan_guru_lain(): void

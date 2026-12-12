@@ -22,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -893,7 +894,7 @@ class RapotQuranController extends Controller
         $sheets = $this->buildStudentSheets($student, $academicYear, $semester, $jenis, null);
         $prefix = $jenis === 'lengkap' ? 'rapot-quran-lengkap' : 'rapot-quran';
 
-        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
+        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets, 'tanggal' => $this->formatTanggalCetak($request)])
             ->setPaper([0, 0, 595.28, 935.43], 'portrait')
             ->stream(Str::slug("{$prefix}-{$student->name}-{$academicYear}-s{$semester}").'.pdf');
     }
@@ -914,7 +915,7 @@ class RapotQuranController extends Controller
         $sheets = $this->buildStudentSheets($student, $academicYear, $semester, 'lampiran', $juz);
         $juzSlug = $juz !== null ? "juz-{$juz}" : 'semua-lampiran';
 
-        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
+        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets, 'tanggal' => $this->formatTanggalCetak($request)])
             ->setPaper([0, 0, 595.28, 935.43], 'portrait')
             ->stream(Str::slug("lampiran-quran-{$juzSlug}-{$student->name}-{$academicYear}-s{$semester}").'.pdf');
     }
@@ -1018,7 +1019,7 @@ class RapotQuranController extends Controller
             return response('', Response::HTTP_NO_CONTENT);
         }
 
-        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets])
+        return Pdf::loadView('rapot-quran.pdf-bundle', ['sheets' => $sheets, 'tanggal' => $this->formatTanggalCetak($request)])
             ->setPaper([0, 0, 595.28, 935.43], 'portrait')
             ->stream($filename);
     }
@@ -1049,6 +1050,7 @@ class RapotQuranController extends Controller
             'jenis' => $jenis,
             'juz' => $juz,
             'q' => trim((string) $request->query('q', '')),
+            'tanggal' => trim((string) $request->query('tanggal', '')),
         ], fn ($v) => $v !== '' && $v !== null);
 
         $partUrls = [];
@@ -1079,6 +1081,24 @@ class RapotQuranController extends Controller
      *
      * @return list<array<string, mixed>>
      */
+    /**
+     * Tanggal yang tampil di kop rapot cetak: ambil query `tanggal` (Y-m-d) bila valid, selain itu hari ini.
+     */
+    private function formatTanggalCetak(Request $request): string
+    {
+        $raw = trim((string) $request->query('tanggal', ''));
+        $bagian = preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)
+            ? array_map('intval', explode('-', $raw))
+            : [];
+        $tanggal = count($bagian) === 3 && checkdate($bagian[1], $bagian[2], $bagian[0])
+            ? Date::createFromFormat('Y-m-d', $raw)
+            : Date::now();
+
+        static $bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        return $tanggal->day . ' ' . $bulan[(int) $tanggal->month] . ' ' . $tanggal->year;
+    }
+
     private function buildStudentSheets(
         Student $student,
         string $academicYear,
@@ -1162,13 +1182,6 @@ class RapotQuranController extends Controller
             $teacherNitp = $this->formatNitp($teacher?->nip);
 
             if ($jenis === 'rapot' || $jenis === 'lengkap') {
-                $mainSurahs = $tahfidz?->details->whereNull('juz')->values() ?? collect();
-                if ($mainSurahs->isEmpty() && $tahfidz) {
-                    $mainSurahs = $tahfidz->details->take(10)->values();
-                }
-
-                $splitSurahsToSeparatePage = $mainSurahs->count() > 10;
-
                 $adabAspect = $tahsin?->assessments->firstWhere('aspect', 'Adab');
                 $tahsinAspect = $tahsin?->assessments->firstWhere('aspect', 'Tahsin');
 
@@ -1185,28 +1198,11 @@ class RapotQuranController extends Controller
                     'tahsinPredikat' => $tahsinAspect?->predikat_label,
                     'tahsinNote' => $tahsinAspect?->note ?? $tahsin?->note,
                     'tahfidz' => $tahfidz,
-                    'surahs' => $splitSurahsToSeparatePage ? collect() : $mainSurahs,
-                    'separateSurahCount' => $splitSurahsToSeparatePage ? $mainSurahs->count() : 0,
                     'coordinator' => $coordinator,
                     'coordinatorNitp' => $coordinatorNitp,
                     'teacher' => $teacher,
                     'teacherNitp' => $teacherNitp,
                 ];
-
-                if ($splitSurahsToSeparatePage) {
-                    $sheets[] = [
-                        'type' => 'lampiran',
-                        'student' => $student,
-                        'kuttabLabel' => $kuttabLabel,
-                        'academicYear' => $academicYear,
-                        'semesterLabel' => $semesterLabel,
-                        'juz' => null,
-                        'subtitle' => "TAHFIDZUL QUR'AN — RINCIAN NILAI SURAH",
-                        'details' => $mainSurahs,
-                        'teacher' => $teacher,
-                        'teacherNitp' => $teacherNitp,
-                    ];
-                }
             }
 
             if ($jenis === 'lampiran' || $jenis === 'lengkap') {
@@ -1227,6 +1223,22 @@ class RapotQuranController extends Controller
                         ];
                     }
                 } else {
+                    $mainSurahs = $tahfidz?->details->whereNull('juz')->values() ?? collect();
+                    if ($mainSurahs->isNotEmpty()) {
+                        $sheets[] = [
+                            'type' => 'lampiran',
+                            'student' => $student,
+                            'kuttabLabel' => $kuttabLabel,
+                            'academicYear' => $academicYear,
+                            'semesterLabel' => $semesterLabel,
+                            'juz' => null,
+                            'subtitle' => "TAHFIDZUL QUR'AN — RINCIAN NILAI SURAH",
+                            'details' => $mainSurahs,
+                            'teacher' => $teacher,
+                            'teacherNitp' => $teacherNitp,
+                        ];
+                    }
+
                     $groupedByJuz = $tahfidz
                         ? $tahfidz->details->whereNotNull('juz')->groupBy('juz')->sortKeysDesc()
                         : collect();

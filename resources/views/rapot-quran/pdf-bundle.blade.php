@@ -1,6 +1,6 @@
 @php
     $bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    $tanggal = now()->day . ' ' . $bulan[(int) now()->month] . ' ' . now()->year;
+    $tanggal = $tanggal ?? now()->day . ' ' . $bulan[(int) now()->month] . ' ' . now()->year;
 @endphp
 <!DOCTYPE html>
 <html lang="id">

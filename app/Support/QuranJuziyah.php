@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Collection;
+
 /**
  * Daftar surah & halaman baku untuk Form Juziyah Kuttab Baitul Izzah:
  * - Juz 30: Al-Fatihah + 37 surah Juz 'Amma (38 butir)
@@ -232,5 +234,88 @@ class QuranJuziyah
             'juz29' => 29,
             default => max(1, min(28, $requestedJuz)),
         };
+    }
+
+    /**
+     * Daftar item baku per juz: 38 surah (Juz 30), 11 surah (Juz 29),
+     * atau 20 halaman (Juz 1-28). Dipakai menentukan juz sudah juziyah (lengkap) atau belum.
+     *
+     * @return list<string>
+     */
+    public static function expectedItems(int $juz): array
+    {
+        return match (true) {
+            $juz === 30 => self::JUZ_30_SURAHS,
+            $juz === 29 => self::JUZ_29_SURAHS,
+            default => self::juzPages(max(1, min(28, $juz))),
+        };
+    }
+
+    /**
+     * Juz dianggap juziyah (lengkap) bila SEMUA item bakunya sudah tercatat nilai juziyahnya.
+     * Nama item dinormalisasi (huruf kecil, tanpa spasi/strip/awalan "Qs.") agar data
+     * lama dengan penulisan bebas tetap cocok (mis. "Al Mulk" vs "Al-Mulk").
+     *
+     * @param Collection $details detail juziyah santri untuk juz yang bersangkutan
+     */
+    public static function isJuzLengkap(Collection $details, int $juz): bool
+    {
+        $expected = self::expectedItems($juz);
+        $kunciTerisi = collect($details->pluck('surah'))->map(fn ($nama): string => self::keyNama((string) $nama))->all();
+        $kunciExpected = array_map(fn (string $item): string => self::keyNama($item), $expected);
+
+        return count(array_intersect($kunciExpected, $kunciTerisi)) === count($kunciExpected);
+    }
+
+    /**
+     * Label progres juz belum lengkap:
+     * - Juz 1-28: "Hal. 22 s.d. 24 (3 dari 20 halaman)"
+     * - Juz 29/30:   \"Al-Fatihah s.d. An-Naba (12 dari 38 surah)\"
+     *
+     * @param Collection $details detail juziyah santri untuk juz yang bersangkutan
+     */
+    public static function juzProgressLabel(int $juz, Collection $details): string
+    {
+        $expected = self::expectedItems($juz);
+        $kunciTerisi = collect($details->pluck('surah'))->map(fn ($nama): string => self::keyNama((string) $nama))->all();
+        // Ikuti urutan item baku; hapus duplikat nama (mis. "Al Mulk" + "Al-Mulk").
+        $urutan = [];
+        $terlihat = [];
+        foreach ($expected as $item) {
+            $kunci = self::keyNama($item);
+            if (in_array($kunci, $kunciTerisi, true) && ! isset($terlihat[$kunci])) {
+                $terlihat[$kunci] = true;
+                $urutan[] = $item;
+            }
+        }
+
+        if ($urutan === []) {
+            return 'Belum ada yang terisi';
+        }
+
+        $pertama = $urutan[0];
+        $terakhir = $urutan[count($urutan) - 1];
+
+        if ($juz >= 1 && $juz <= 28) {
+            $nomor = array_map(fn (string $item): int => (int) explode(' ', $item, 2)[1], $urutan);
+            $rentang = $nomor[0] === $nomor[count($nomor) - 1]
+                ? (string) $nomor[0]
+                : $nomor[0].' s.d. '.end($nomor);
+
+            return "Hal. {$rentang} (".count($urutan).' dari '.count($expected).' halaman)';
+        }
+
+        $rentang = $pertama === $terakhir ? $pertama : "{$pertama} s.d. {$terakhir}";
+
+        return "{$rentang} (".count($urutan).' dari '.count($expected).' surah)';
+    }
+
+    /** Kunci nama normal untuk pencocokan item baku vs data bebas (legacy). */
+    private static function keyNama(string $nama): string
+    {
+        $nama = strtolower(trim($nama));
+        $nama = str_replace(['qs.', 'q.s.', '-', "'", '"', '’'], '', $nama);
+
+        return str_replace(' ', '', $nama);
     }
 }

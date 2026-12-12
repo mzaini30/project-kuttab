@@ -6,7 +6,8 @@
     // kedua rapot akademik (cetak angka + deskripsi).
     /** @var \App\Models\ReportCard $report */
     $student = $report->student;
-    $byCategory = $report->gradesByCategory();
+    // Pakai layout MID yang sama dengan halaman nilai agar daftar mapel identik.
+    $midRows = $report->midRows();
     $rombel = $report->resolvedRombel();
 
     $signatories = $report->midSignatories();
@@ -62,15 +63,14 @@
         </tr>
     </thead>
     <tbody>
-        @forelse ($byCategory as $category => $grades)
-            @php $catLabel = Subject::CATEGORIES[$category] ?? 'Lainnya'; @endphp
-            @foreach ($grades as $i => $grade)
+        @forelse ($midRows as $category => $rows)
+            @foreach ($rows as $i => $row)
                 <tr>
                     @if ($i === 0)
-                        <td class="cat" rowspan="{{ $grades->count() }}">{{ $catLabel }}</td>
+                        <td class="cat" rowspan="{{ count($rows) }}">{{ $category }}</td>
                     @endif
-                    <td class="mapel">{{ $grade->subject?->name ?? '-' }}</td>
-                    <td class="uraian">{{ filled($grade->note) ? $grade->note : '-' }}</td>
+                    <td class="mapel">{{ $row['label'] }}</td>
+                    <td class="uraian">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</td>
                 </tr>
             @endforeach
         @empty

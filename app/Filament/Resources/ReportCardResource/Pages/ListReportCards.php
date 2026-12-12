@@ -27,6 +27,15 @@ class ListReportCards extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('printAll')
+                ->label('Cetak Semua Rapot')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->visible(fn (): bool => auth()->user()?->role !== 'parent')
+                ->url(fn (): string => route('raport.pilih-tanggal', [
+                    'ids' => $this->getFilteredTableQuery()->pluck('report_cards.id')->implode(','),
+                ]))
+                ->openUrlInNewTab(),
             Actions\CreateAction::make(),
         ];
     }

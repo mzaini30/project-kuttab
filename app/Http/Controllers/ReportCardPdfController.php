@@ -128,20 +128,49 @@ class ReportCardPdfController extends Controller
     /**
      * Cetak semua rapot terpilih menjadi satu berkas PDF.
      */
-    public function cetakSemua(Request $request): Response
+    public function cetakSemua(Request $request): Response|View
     {
-        $ids = $this->parseIds($request);
-        abort_unless($ids !== [], 404);
+        // Dompdf merender seluruh bundle dalam satu proses; rapot banyak butuh heap
+        // lebih besar dari limit PHP web default 128M.
+        if (function_exists('ini_set')) {
+            ini_set('memory_limit', '512M');
+        }
 
+        $ids = $this->parseIds($request);
+
+        // Tanpa ids, cetak semua rapot yang boleh diakses user.
         $cards = ReportCard::query()
-            ->whereKey($ids)
-            ->orderBy(['academic_year' => 'desc', 'semester' => 'desc', 'id' => 'asc'])
+            ->when($ids !== [], fn ($query) => $query->whereKey($ids))
+            ->orderByDesc('academic_year')
+            ->orderByDesc('semester')
+            ->orderBy('id')
             ->get();
+        abort_if($cards->isEmpty(), 404, 'Tidak ada rapot untuk dicetak.');
         foreach ($cards as $card) {
             $this->authorizeStudentAccess($card->student_id);
         }
 
         $tanggal = PrintDate::format($request);
+        $token = (string) $request->query('token', '');
+        $part = max(0, (int) $request->query('part', 0));
+        $chunkSize = 3;
+        $totalParts = (int) ceil($cards->count() / $chunkSize);
+        $slug = Str::slug('rapot-'.$cards->count().'-santri').'-'.now()->format('Ymd');
+
+        // Tanpa token: halaman proses. Browser memicu tiap bagian, server gabungkan,
+        // lalu browser mengunduh satu PDF utuh.
+        if ($token === '' && $totalParts > 1) {
+            $token = (string) Str::uuid();
+
+            return view('raport.cetak-semua', [
+                'total' => $cards->count(),
+                'totalParts' => $totalParts,
+                'token' => $token,
+                'query' => $request->query(),
+            ]);
+        }
+
+        $cards = $cards->slice(($part - 1) * $chunkSize, $chunkSize)->values();
         $items = [];
         foreach ($cards as $card) {
             if ($card->type === 'mid') {
@@ -186,11 +215,49 @@ class ReportCardPdfController extends Controller
             }
         }
 
-        $slug = Str::slug('rapot-' . $cards->count() . '-santri') . '-' . now()->format('Ymd');
-
-        return Pdf::loadView('raport.bundle', ['items' => $items])
+        $chunkPdf = Pdf::loadView('raport.bundle', ['items' => $items])
             ->setPaper('a4', 'portrait')
-            ->stream($slug.'.pdf');
+            ->output();
+
+        // Satu bagian saja: langsung unduh.
+        if ($token === '' || $totalParts === 1) {
+            return response($chunkPdf, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="'.$slug.'.pdf"',
+            ]);
+        }
+
+        $dir = storage_path('app/rapot-chunks/'.$token);
+        if (! is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        file_put_contents($dir.'/'.$part.'.pdf', $chunkPdf);
+
+        // Bagian terakhir: gabungkan semua bagian jadi satu PDF lalu hapus sementara.
+        if ($part === $totalParts) {
+            $merger = new \setasign\Fpdi\Fpdi;
+            for ($i = 1; $i <= $totalParts; $i++) {
+                $path = $dir.'/'.$i.'.pdf';
+                $pages = $merger->setSourceFile($path);
+                for ($page = 1; $page <= $pages; $page++) {
+                    $template = $merger->importPage($page);
+                    $size = $merger->getTemplateSize($template);
+                    $merger->AddPage($size['orientation'], [$size['width'], $size['height']]);
+                    $merger->useTemplate($template);
+                }
+            }
+
+            $merged = $merger->Output('S');
+            array_map('unlink', glob($dir.'/*.pdf') ?: []);
+            @rmdir($dir);
+
+            return response($merged, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="'.$slug.'.pdf"',
+            ]);
+        }
+
+        return response()->json(['ok' => true, 'part' => $part, 'total' => $totalParts]);
     }
 
     /**

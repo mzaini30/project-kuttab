@@ -1266,12 +1266,12 @@ class RapotQuranTest extends TestCase
                     $santri->id => '',
                 ],
                 'juziyah' => [
-                    $santri->id => [0 => 98],
+                    $santri->id => array_combine(range(0, 37), array_fill(0, 38, 98)),
                 ],
             ])
             ->assertRedirect();
 
-        // Simpan Juz 2 dengan penguji guru lain (Ustadzah Metty).
+        // Simpan Juz 2 (lengkap, 20 halaman) dengan penguji guru lain (Ustadzah Metty).
         $this->actingAs($guruQuran)
             ->post('/rapot-quran/juziyah', [
                 'tahun_ajaran' => '2026/2027',
@@ -1283,7 +1283,7 @@ class RapotQuranTest extends TestCase
                     $santri->id => $pengujiLain->id,
                 ],
                 'juziyah' => [
-                    $santri->id => [0 => 91],
+                    $santri->id => array_combine(range(0, 19), array_fill(0, 20, 91)),
                 ],
             ])
             ->assertRedirect();
@@ -1362,5 +1362,66 @@ class RapotQuranTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('juziyah_examiners');
+    }
+
+    public function test_juz_belum_lengkap_tercatat_di_halaman_utama_bukan_lampiran(): void
+    {
+        $guru = User::factory()->create(['role' => 'tutor', 'name' => 'Guru Qur\'an']);
+        $santri = $this->buatSantri('Utsman');
+
+        $tahfidz = TahfidzReport::create([
+            'student_id' => $santri->id,
+            'semester' => 1,
+            'academic_year' => '2026/2027',
+            'examiner_id' => $guru->id,
+        ]);
+
+        // Juz 1 lengkap (Halaman 2–21, semua item terisi) → dianggap juziyah → lampiran.
+        foreach (QuranJuziyah::juzPages(1) as $idx => $halaman) {
+            TahfidzDetail::create([
+                'tahfidz_report_id' => $tahfidz->id,
+                'surah' => $halaman,
+                'juz' => 1,
+                'score' => 90,
+                'predikat' => 'Mumtaz',
+                'sort_order' => $idx + 1,
+            ]);
+        }
+
+        // Juz 2 belum lengkap (baru Halaman 22–24) → bukan juziyah → bukan lampiran.
+        foreach (['Halaman 22', 'Halaman 23', 'Halaman 24'] as $idx => $halaman) {
+            TahfidzDetail::create([
+                'tahfidz_report_id' => $tahfidz->id,
+                'surah' => $halaman,
+                'juz' => 2,
+                'score' => 92,
+                'predikat' => 'Mumtaz',
+                'sort_order' => $idx + 1,
+            ]);
+        }
+
+        $controller = app(RapotQuranController::class);
+        $method = new \ReflectionMethod($controller, 'buildStudentSheets');
+        $sheets = $method->invoke($controller, $santri, '2026/2027', 1, 'lengkap', null);
+
+        // Cetak 'lengkap': 1 lembar rapot + lampiran hanya untuk juz lengkap (Juz 1).
+        $this->assertSame(['rapot', 'lampiran'], collect($sheets)->pluck('type')->all());
+        $this->assertSame(1, $sheets[1]['juz']);
+
+        // Juz 2 (belum lengkap) tercatat di lembar rapot utama beserta nilainya.
+        $progres = $sheets[0]['juziyahProgres'];
+        $this->assertCount(1, $progres);
+        $this->assertSame('Juz 2 — Hal. 22 s.d. 24 (3 dari 20 halaman)', $progres[0]['label']);
+        $this->assertCount(3, $progres[0]['items']);
+        $this->assertSame('Mumtaz', $progres[0]['predikat']);
+
+        // Render PDF: progres Juz 2 tampil di lembar utama, bukan di lampiran.
+        $html = view('rapot-quran.pdf-bundle', ['sheets' => $sheets])->render();
+        $this->assertStringContainsString('Juz 2 — Hal. 22 s.d. 24', $html);
+        $this->assertStringContainsString('TAHFIDZ JUZIYAH — JUZ BELUM LENGKAP', $html);
+        $this->assertStringNotContainsString('JUZ 2', $html);
+
+        // Cetak lampiran ?juz=2 tidak mengeluarkan lembar apa pun (juz belum lengkap).
+        $this->assertSame([], $method->invoke($controller, $santri, '2026/2027', 1, 'lampiran', 2));
     }
 }

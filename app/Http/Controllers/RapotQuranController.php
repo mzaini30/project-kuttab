@@ -1171,6 +1171,26 @@ class RapotQuranController extends Controller
             $coordinatorNitp = $this->formatNitp($coordinator?->nip);
             $teacherNitp = $this->formatNitp($teacher?->nip);
 
+            // Juziyah: juz lengkap (semua item terisi) masuk lampiran; juz belum
+            // lengkap tercatat di lembar rapot utama (bukan lampiran).
+            $groupedByJuz = $tahfidz
+                ? $tahfidz->details->whereNotNull('juz')->groupBy('juz')->sortKeys()
+                : collect();
+            $juziyahProgres = [];
+            foreach ($groupedByJuz as $juzKey => $juzDetails) {
+                if (QuranJuziyah::isJuzLengkap($juzDetails, (int) $juzKey)) {
+                    continue;
+                }
+
+                $rata2 = $juzDetails->avg('score');
+                $juziyahProgres[] = [
+                    'label' => 'Juz '.$juzKey.' — '.QuranJuziyah::juzProgressLabel((int) $juzKey, $juzDetails),
+                    'items' => $juzDetails->values()->sortBy('sort_order')->all(),
+                    'rata2' => $rata2,
+                    'predikat' => QuranPredikat::labelFor($rata2),
+                ];
+            }
+
             if ($jenis === 'rapot' || $jenis === 'lengkap') {
                 $adabAspect = $tahsin?->assessments->firstWhere('aspect', 'Adab');
                 $tahsinAspect = $tahsin?->assessments->firstWhere('aspect', 'Tahsin');
@@ -1188,6 +1208,7 @@ class RapotQuranController extends Controller
                     'tahsinPredikat' => $tahsinAspect?->predikat_label,
                     'tahsinNote' => $tahsinAspect?->note ?? $tahsin?->note,
                     'tahfidz' => $tahfidz,
+                    'juziyahProgres' => $juziyahProgres,
                     'coordinator' => $coordinator,
                     'coordinatorNitp' => $coordinatorNitp,
                     'teacher' => $teacher,
@@ -1198,20 +1219,24 @@ class RapotQuranController extends Controller
             if ($jenis === 'lampiran' || $jenis === 'lengkap') {
                 if ($juz !== null) {
                     $details = $tahfidz?->details->where('juz', $juz)->values() ?? collect();
-                    if (! $skipEmptyLampiran || $details->isNotEmpty()) {
-                        $juzSigner = $resolveJuziyahSigner($tahfidz, $juz, $teacher);
-                        $sheets[] = [
-                            'type' => 'lampiran',
-                            'student' => $student,
-                            'kuttabLabel' => $kuttabLabel,
-                            'academicYear' => $academicYear,
-                            'semesterLabel' => $semesterLabel,
-                            'juz' => $juz,
-                            'details' => $details,
-                            'teacher' => $juzSigner,
-                            'teacherNitp' => $this->formatNitp($juzSigner?->nip),
-                        ];
+                    // Juz belum lengkap bukan juziyah → tidak keluar sebagai lampiran
+                    // (progresnya tercatat di lembar rapot utama).
+                    if (! QuranJuziyah::isJuzLengkap($details, $juz)) {
+                        continue;
                     }
+
+                    $juzSigner = $resolveJuziyahSigner($tahfidz, $juz, $teacher);
+                    $sheets[] = [
+                        'type' => 'lampiran',
+                        'student' => $student,
+                        'kuttabLabel' => $kuttabLabel,
+                        'academicYear' => $academicYear,
+                        'semesterLabel' => $semesterLabel,
+                        'juz' => $juz,
+                        'details' => $details,
+                        'teacher' => $juzSigner,
+                        'teacherNitp' => $this->formatNitp($juzSigner?->nip),
+                    ];
                 } else {
                     $mainSurahs = $tahfidz?->details->whereNull('juz')->values() ?? collect();
                     if ($mainSurahs->isNotEmpty()) {
@@ -1235,6 +1260,12 @@ class RapotQuranController extends Controller
 
                     if ($groupedByJuz->isNotEmpty()) {
                         foreach ($groupedByJuz as $juzKey => $details) {
+                            // Hanya juz lengkap (semua item terisi) yang dianggap juziyah
+                            // dan keluar sebagai lampiran; sisanya tercatat di lembar utama.
+                            if (! QuranJuziyah::isJuzLengkap($details, (int) $juzKey)) {
+                                continue;
+                            }
+
                             $juzInt = (int) $juzKey;
                             $juzSigner = $resolveJuziyahSigner($tahfidz, $juzInt, $teacher);
                             $sheets[] = [

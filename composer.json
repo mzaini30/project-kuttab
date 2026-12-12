@@ -13,7 +13,9 @@
         "laravel/framework": "^12.69",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.9",
-        "openspout/openspout": "^4.23"
+        "openspout/openspout": "^4.23",
+        "setasign/fpdf": "^1.9",
+        "setasign/fpdi": "^2.6"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

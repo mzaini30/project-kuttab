@@ -49,6 +49,32 @@
     </tbody>
 </table>
 
+@if (filled($sheet['juziyahProgres'] ?? []))
+<table class="grid grid-compact" style="margin-top: 10px;">
+    <thead>
+        <tr><th colspan="3">TAHFIDZ JUZIYAH — JUZ BELUM LENGKAP</th></tr>
+        <tr>
+            <th style="width: 34%;">PROGRES</th>
+            <th style="width: 44%;">NILAI RINCI (PENGUJI JUZIYAH)</th>
+            <th style="width: 22%;">RATA-RATA</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach ($sheet['juziyahProgres'] as $progres)
+        <tr>
+            <td class="bold">{{ $progres['label'] }}</td>
+            <td>
+                @foreach ($progres['items'] as $item)
+                    <div>{{ $item->surah }}: {{ $item->score }} ({{ $item->predikat_label }})</div>
+                @endforeach
+            </td>
+            <td class="c">{{ number_format($progres['rata2'], 1, ',', '') }} ({{ $progres['predikat'] }})</td>
+        </tr>
+        @endforeach
+    </tbody>
+</table>
+@endif
+
 <table class="ttd">
     <tr>
         <td style="width: 50%;">

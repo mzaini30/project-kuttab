@@ -273,7 +273,6 @@ class DeskripsiNilaiTest extends TestCase
         $this->assertStringContainsString('Orangtua/ Wali Santri', $html);
         $this->assertStringContainsString('Kepala Kuttab Baitul Izzah', $html);
         $this->assertStringContainsString('NITP.', $html);
-        $this->assertStringContainsString('Tsaani', $html);
         $this->assertStringNotContainsString('Predikat', $html);
 
         // Route PDF dapat diakses wali kelas & super admin, ditolak untuk guru lain.

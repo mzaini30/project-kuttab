@@ -485,7 +485,7 @@ class RapotQuranTest extends TestCase
             'name' => 'Khaamis Alif 5A',
             'academic_year' => '2026/2027',
             'level' => 'Khaamis',
-            'parallel' => 'Alif',
+            'paralel' => 'Alif',
             'code' => '5A',
         ]);
         $rombel->students()->attach($santri->id);
@@ -503,7 +503,7 @@ class RapotQuranTest extends TestCase
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1')
             ->assertSuccessful()
             ->assertSee('Ibnu Nabil Abimanyu')
-            ->assertSee('Khaamis')
+            ->assertSee('Khaamis Alif')
             ->assertDontSee('Khaamis Alif 5A');
 
         // Render template PDF langsung untuk memeriksa teks KUTTAB (rombel) dan NITP.
@@ -512,7 +512,7 @@ class RapotQuranTest extends TestCase
         $sheets = $method->invoke($controller, $santri, '2026/2027', 1, 'rapot', null);
 
         $html = view('rapot-quran.pdf-bundle', ['sheets' => $sheets])->render();
-        $this->assertStringContainsString('Khaamis', $html);
+        $this->assertStringContainsString('Khaamis Alif', $html);
         $this->assertStringNotContainsString('Khaamis Alif 5A', $html);
         $this->assertStringContainsString('NITP. 201907 1 024', $html);
         $this->assertStringNotContainsString('NITP. NITP.', $html);

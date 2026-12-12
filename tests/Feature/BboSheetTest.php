@@ -87,6 +87,7 @@ class BboSheetTest extends TestCase
 
     public function test_nama_kelas_mengikuti_jenjang_dan_paralel(): void
     {
+        // Nama rombel selalu = level Kuttab + paralel (hook Rombel::saving).
         $this->assertSame('Kuttab Tsaalits Alif', $this->lembar()->class_label);
     }
 

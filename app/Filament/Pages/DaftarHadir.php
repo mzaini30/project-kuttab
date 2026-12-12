@@ -300,7 +300,7 @@ class DaftarHadir extends Page
             if (! $card->exists) {
                 $card->created_by = auth()->id();
                 $card->rombel_id = $rombel->id;
-                $card->kuttab = $rombel->level;
+                $card->kuttab = $rombel->name; // level + paralel, sesuai nama rombel
                 $card->homeroom_teacher_id = $rombel->homeroom_teacher_id;
             } elseif (! $card->rombel_id) {
                 $card->rombel_id = $rombel->id;

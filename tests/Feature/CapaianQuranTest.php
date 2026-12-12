@@ -100,6 +100,7 @@ class CapaianQuranTest extends TestCase
         $baris = $target->achievements()->with('student')->get()
             ->keyBy(fn (MonthlyTargetStudent $r): int => $r->student_id);
 
+        // Kuttab label = nama rombel (level + paralel, hook Rombel::saving).
         $this->assertSame('Tsaani Ba', $baris[$amira->id]->kuttabLabel());
         $this->assertSame('Tsaalits Alif', $baris[$aidil->id]->kuttabLabel());
 

@@ -67,7 +67,7 @@ class RombelResource extends Resource
                             ->label('Nama Rombel')
                             ->disabled()
                             ->dehydrated(false)
-                            ->helperText('Nama rombel otomatis mengikuti Level Kuttab.'),
+                            ->helperText('Nama rombel otomatis mengikuti Level Kuttab + Paralel.'),
                     ]),
                 Forms\Components\Section::make('Pengajar')
                     ->columns(2)

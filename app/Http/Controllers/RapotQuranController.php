@@ -12,6 +12,7 @@ use App\Models\TahsinAssessment;
 use App\Models\TahsinReport;
 use App\Models\User;
 use App\Services\AccessControl;
+use App\Support\PrintDate;
 use App\Support\QuranJuziyah;
 use App\Support\QuranPredikat;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -22,7 +23,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -1086,17 +1086,7 @@ class RapotQuranController extends Controller
      */
     private function formatTanggalCetak(Request $request): string
     {
-        $raw = trim((string) $request->query('tanggal', ''));
-        $bagian = preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)
-            ? array_map('intval', explode('-', $raw))
-            : [];
-        $tanggal = count($bagian) === 3 && checkdate($bagian[1], $bagian[2], $bagian[0])
-            ? Date::createFromFormat('Y-m-d', $raw)
-            : Date::now();
-
-        static $bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-
-        return $tanggal->day . ' ' . $bulan[(int) $tanggal->month] . ' ' . $tanggal->year;
+        return PrintDate::format($request);
     }
 
     private function buildStudentSheets(

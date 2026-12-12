@@ -207,9 +207,9 @@
                 @endif
             </td>
             <td>
-                <div class="name">{{ $report->principal?->name ?? '(...........................)' }}</div>
-                @if ($report->principal?->nip)
-                    <div class="nip">NIP. {{ $report->principal->nip }}</div>
+                <div class="name">{{ $report->resolvedPrincipal()?->name ?? '(...........................)' }}</div>
+                @if ($report->resolvedPrincipal()?->nip)
+                    <div class="nip">NIP. {{ $report->resolvedPrincipal()->nip }}</div>
                 @endif
             </td>
         </tr>

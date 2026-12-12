@@ -221,16 +221,20 @@ class ReportCardResource extends Resource
                     ->label('Cetak PDF')
                     ->icon('heroicon-o-printer')
                     ->color('gray')
-                    ->url(fn (ReportCard $record): string => $record->type === 'mid'
-                        ? route('raport.mid', $record)
-                        : route('raport.akademik', $record))
+                    ->url(fn (ReportCard $record): string => route('raport.pilih-tanggal', [
+                        'card' => $record->id,
+                        'target' => $record->type === 'mid' ? 'mid' : 'akademik',
+                    ]))
                     ->openUrlInNewTab(),
                 Tables\Actions\Action::make('pdfDeskripsi')
                     ->label('Cetak Deskripsi')
                     ->icon('heroicon-o-document-text')
                     ->color('gray')
                     ->visible(fn (ReportCard $record): bool => $record->type !== 'mid')
-                    ->url(fn (ReportCard $record): string => route('raport.deskripsi', $record))
+                    ->url(fn (ReportCard $record): string => route('raport.pilih-tanggal', [
+                        'card' => $record->id,
+                        'target' => 'deskripsi',
+                    ]))
                     ->openUrlInNewTab(),
                 Tables\Actions\Action::make('rekapKehadiran')
                     ->label('Isi Ketidakhadiran dari Jurnal')
@@ -243,6 +247,17 @@ class ReportCardResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('pdfSemua')
+                        ->label('Cetak Semua PDF')
+                        ->icon('heroicon-o-printer')
+                        ->color('gray')
+                        ->visible(fn (): bool => ! self::isOrtuPanel())
+                        ->url(function (?array $records): ?string {
+                            return $records
+                                ? route('raport.pilih-tanggal', ['ids' => implode(',', array_keys($records))])
+                                : null;
+                        })
+                        ->openUrlInNewTab(),
                     Tables\Actions\BulkAction::make('rekapKehadiran')
                         ->label('Isi Ketidakhadiran dari Jurnal')
                         ->icon('heroicon-o-clipboard-document-check')

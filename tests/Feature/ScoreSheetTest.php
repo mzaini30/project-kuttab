@@ -252,7 +252,8 @@ class ScoreSheetTest extends TestCase
 
         $html = view('raport.mid', ['report' => $card, 'tahsin' => null, 'tahfidz' => null])->render();
         $this->assertStringContainsString('Kreatifitas', $html);
-        $this->assertStringContainsString('Tahfidz', $html);
+        // Nilai Qur'an tidak lagi tampil di rapot angka (ikut template 2A_cetak angka).
+        $this->assertStringNotContainsString('Tahfidz', $html);
         $this->assertStringContainsString('95,00', $html);
     }
 

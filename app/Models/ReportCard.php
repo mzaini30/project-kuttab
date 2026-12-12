@@ -117,6 +117,15 @@ class ReportCard extends Model
         return $this->belongsTo(User::class, 'principal_id');
     }
 
+    /**
+     * Kepala Kuttab penandatangan rapot: FK rapot bila diisi, selain itu
+     * pengguna ber-peran kepala_kuttab (menu Users, role "Kepala Kuttab").
+     */
+    public function resolvedPrincipal(): ?User
+    {
+        return $this->principal ?? User::query()->where('role', 'kepala_kuttab')->first();
+    }
+
     public function grades(): HasMany
     {
         return $this->hasMany(Grade::class);
@@ -258,15 +267,15 @@ class ReportCard extends Model
         return null;
     }
 
-    /** Nama Kuttab untuk identitas rapot, diambil dari rombel. */
+    /** Nama Kuttab untuk identitas rapot: nama rombel (level + paralel). */
     public function kuttabLabel(): ?string
     {
-        return $this->resolvedRombel()?->level ?? $this->kuttab ?? $this->student?->kuttab;
+        return $this->resolvedRombel()?->name ?? $this->kuttab ?? $this->student?->kuttab;
     }
 
     /**
-     * Penandatangan rapot MID sesuai data rombel. Kelas 0 (Tamhidi) dan kelas 1
-     * memakai dua wali kelas (wali kelas + pendamping); kelas 2–6 cukup satu.
+     * Penandatangan rapot MID: satu wali kelas, diambil dari rombel santri
+     * (homeroom_teacher_id rombel; bila kosong, FK rapot).
      *
      * @return array<int, ?User>
      */
@@ -275,11 +284,9 @@ class ReportCard extends Model
         $rombel = $this->resolvedRombel();
         $waliSatu = $rombel?->homeroomTeacher ?? $this->homeroomTeacher;
 
-        if (($this->levelIndex() ?? 0) >= 2) {
-            return [$waliSatu];
-        }
-
-        return [$waliSatu, $rombel?->assistantTeacher];
+        // Ttd wali kelas selalu satu kolom: wali kelas rombel santri tersebut
+        // (asisten/pendamping rombel tidak ikut ditandatangani).
+        return [$waliSatu];
     }
 
     /**

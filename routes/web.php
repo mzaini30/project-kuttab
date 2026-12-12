@@ -135,6 +135,10 @@ Route::middleware('auth')->group(function () {
         ->name('raport.deskripsi');
     Route::get('/raport/mid/{reportCard}', [ReportCardPdfController::class, 'mid'])
         ->name('raport.mid');
+    Route::get('/raport/pilih-tanggal', [ReportCardPdfController::class, 'pilihTanggal'])
+        ->name('raport.pilih-tanggal');
+    Route::get('/raport/cetak-semua', [ReportCardPdfController::class, 'cetakSemua'])
+        ->name('raport.cetak-semua');
     Route::get('/raport/tahsin/{tahsinReport}', [QuranReportPdfController::class, 'tahsin'])
         ->name('raport.tahsin');
     Route::get('/raport/tahfidz/{tahfidzReport}', [QuranReportPdfController::class, 'tahfidz'])

@@ -62,7 +62,7 @@ class RombelRankingTest extends TestCase
         return $card;
     }
 
-    public function test_rombel_name_is_generated_when_blank(): void
+    public function test_rombel_name_mengikuti_level(): void
     {
         $rombel = Rombel::create([
             'campus_id' => $this->campus->id,
@@ -72,7 +72,8 @@ class RombelRankingTest extends TestCase
             'code' => '1A',
         ]);
 
-        $this->assertSame('Awwal Alif 1A', $rombel->name);
+        // Nama rombel selalu = level + paralel, tanpa kode (hook Rombel::saving).
+        $this->assertSame('Awwal Alif', $rombel->name);
     }
 
     public function test_ranking_orders_by_average_and_links_rombel(): void

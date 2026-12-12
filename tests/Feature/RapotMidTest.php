@@ -112,24 +112,16 @@ class RapotMidTest extends TestCase
         $this->assertStringContainsString('Tamhidi', $html);
     }
 
-    public function test_kelas_nol_dan_satu_dua_wali_kelas(): void
+    public function test_satu_wali_kelas_sesuai_rombel(): void
     {
-        foreach (['Tamhidi', 'Awwal'] as $level) {
+        foreach (['Tamhidi', 'Awwal', 'Tsaani'] as $level) {
             $html = $this->render($this->makeCard($level));
 
-            $this->assertStringContainsString('Wali Kelas II', $html);
+            $this->assertStringNotContainsString('Wali Kelas 1', $html);
+            $this->assertStringNotContainsString('Wali Kelas 2', $html);
+            $this->assertStringContainsString('Wali Kelas', $html);
             $this->assertStringContainsString('Murni Astuti', $html);
-            $this->assertStringContainsString('Zulfa Ilmiah', $html);
         }
-    }
-
-    public function test_kelas_dua_sampai_enam_satu_wali_kelas_dari_rombel(): void
-    {
-        $html = $this->render($this->makeCard('Tsaani'));
-
-        $this->assertStringNotContainsString('Wali Kelas II', $html);
-        $this->assertStringContainsString('Murni Astuti', $html);
-        $this->assertStringNotContainsString('Zulfa Ilmiah', $html);
     }
 
     public function test_menu_nilai_mid_quran_menyimpan_dan_tercetak(): void
@@ -163,9 +155,10 @@ class RapotMidTest extends TestCase
         $this->assertSame('Terlampaui', $card->tahfidz_kualitatif);
         $this->assertSame($rombel->id, $card->rombel_id);
 
+        // Nilai Qur'an tidak lagi tercetak di rapot angka; rapotnya ada di
+        // leger/rapot Qur'an.
         $html = $this->render($card);
-        $this->assertStringContainsString('UMMI Jilid 1 Hal 20', $html);
-        $this->assertStringContainsString('Terlampaui', $html);
+        $this->assertStringNotContainsString('UMMI Jilid 1 Hal 20', $html);
     }
 
     public function test_kualitatif_di_luar_pilihan_ditolak(): void

@@ -1,38 +1,22 @@
 @php
+    use App\Support\AcademicPredikat;
+
     /** @var \App\Models\ReportCard $report */
-    /** @var \App\Models\TahsinReport|null $tahsin */
-    /** @var \App\Models\TahfidzReport|null $tahfidz */
     $student = $report->student;
-    // Susunan baris tetap sesuai format rapot MID; nilai = Nilai MID apa adanya.
     $midRows = $report->midRows();
     $fmt = fn ($n) => number_format((float) $n, 2, ',', '.');
 
+    // Jumlah/rata-rata dari baris nilai yang tampil (tidak ikut nilai
+    // Tahsin/Tahfidz yang tidak tercetak di rapor angka).
+    $midScores = collect($midRows)->flatten(1)
+        ->map(fn (array $row) => $row['grade']?->score)
+        ->filter(fn ($s) => $s !== null)
+        ->values();
+    $midTotal = $midScores->isNotEmpty() ? round((float) $midScores->sum(), 2) : null;
+    $midAvg = $midScores->isNotEmpty() ? round((float) $midScores->avg(), 2) : null;
+
     $bulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    $tanggal = now()->day . ' ' . $bulan[(int) now()->month] . ' ' . now()->year;
-
-    // Penandatangan sesuai rombel: kelas 0 & 1 dua wali kelas, kelas 2–6 satu.
-    $walis = $report->midSignatories();
-
-    // Qur'an: utamakan isian menu "Nilai MID Tahsin Tahfidz"; bila kosong,
-    // nilai mapel Tahsin/Tahfidz, lalu ringkasan rapot Qur'an.
-    $tahsinGrade = $report->gradeForSubjectName('Tahsin');
-    $tahfidzGrade = $report->gradeForSubjectName('Tahfidz');
-    $quranRows = [
-        [
-            'label' => 'Tahsin',
-            'kuant' => $report->tahsin_kuantitatif
-                ?? ($tahsinGrade && $tahsinGrade->score !== null ? $fmt($tahsinGrade->score) : ($tahsin?->level ?? '-')),
-            'kual' => $report->tahsin_kualitatif
-                ?? ($tahsinGrade && $tahsinGrade->predikat ? $tahsinGrade->predikat : ($tahsin ? 'Tercapai' : '-')),
-        ],
-        [
-            'label' => 'Tahfidz',
-            'kuant' => $report->tahfidz_kuantitatif
-                ?? ($tahfidzGrade && $tahfidzGrade->score !== null ? $fmt($tahfidzGrade->score) : ($tahfidz?->details->last()?->surah ?? $tahfidz?->achievement ?? '-')),
-            'kual' => $report->tahfidz_kualitatif
-                ?? ($tahfidzGrade && $tahfidzGrade->predikat ? $tahfidzGrade->predikat : ($tahfidz?->status_label ?? '-')),
-        ],
-    ];
+    $tanggal = $tanggal ?? now()->day . ' ' . $bulan[(int) now()->month] . ' ' . now()->year;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -63,26 +47,23 @@
         table.nilai td.cat { width: 20%; }
         table.nilai td.kuant, table.nilai th.kuant { width: 26%; }
         table.nilai td.kual, table.nilai th.kual { width: 15%; }
+        table.nilai tr.sum td { font-weight: bold; }
+        table.nilai tr.sum td.label-cell { text-align: right; }
 
-        .catatan { border: 1px solid #000; margin-top: 22px; }
-        .catatan .h { background: #92d050; border-bottom: 1px solid #000; text-align: center; padding: 2px 0; }
-        .catatan .isi { min-height: 110px; height: 110px; padding: 4px 6px; text-align: justify; }
-
-        .tempat { text-align: center; margin-top: 20px; font-family: DejaVu Sans, sans-serif; font-size: 10px; }
-        .ttd { width: 100%; margin-top: 8px; border-collapse: collapse; }
-        .ttd td { width: 50%; text-align: center; vertical-align: top; }
-        .ttd .name { text-decoration: underline; margin-top: 50px; }
+        .legend-title { margin-top: 20px; font-weight: bold; text-align: center; }
+        table.legend { width: 100%; border-collapse: collapse; margin-top: 6px; }
+        table.legend th, table.legend td { border: 1px solid #000; padding: 3px 8px; text-align: center; }
+        table.legend th { background: #f2f2f2; }
     </style>
 </head>
 <body>
     <div class="kop">
         @if (is_file(public_path('logo.png')))
-            {{-- Lebar dibiarkan mengikuti rasio agar logo tidak gepeng. --}}
             <img class="logo" src="{{ public_path('logo.png') }}" alt="Logo">
         @endif
         <div class="title">LAPORAN HASIL BELAJAR SANTRI</div>
         <div class="sub">KUTTAB BAITUL IZZAH</div>
-        <div class="period">MID SEMESTER {{ strtoupper($report->semester_label) }}</div>
+        <div class="period">SEMESTER {{ strtoupper($report->semester_label) }}</div>
         <div class="year">TAHUN AJARAN {{ $report->academic_year }}</div>
     </div>
 
@@ -117,45 +98,47 @@
                 @endforeach
             @endforeach
 
-            @foreach ($quranRows as $i => $row)
-                <tr>
-                    @if ($i === 0)
-                        <td class="cat" rowspan="{{ count($quranRows) }}">Qur'an</td>
-                    @endif
-                    <td>{{ $row['label'] }}</td>
-                    <td class="kuant">{{ $row['kuant'] }}</td>
-                    <td class="kual">{{ $row['kual'] }}</td>
-                </tr>
-            @endforeach
+            <tr class="sum">
+                <td colspan="2" class="label-cell" style="text-align: right;">Jumlah Nilai</td>
+                <td class="kuant">{{ $midTotal !== null ? $fmt($midTotal) : '-' }}</td>
+                <td></td>
+            </tr>
+            <tr class="sum">
+                <td colspan="2" class="label-cell" style="text-align: right;">Rata - rata Nilai</td>
+                <td class="kuant">{{ $midAvg !== null ? $fmt($midAvg) : '-' }}</td>
+                <td></td>
+            </tr>
         </tbody>
     </table>
 
-    <div class="catatan">
-        <div class="h">CATATAN YANG PERLU DIPERHATIKAN</div>
-        <div class="isi">{{ $report->homeroom_note }}</div>
-    </div>
-
-    <div class="tempat">Samarinda, {{ $tanggal }}</div>
-    <table class="ttd">
+    <div class="legend-title">Keterangan Interval Nilai<br>Kualitatif</div>
+    <table class="legend">
         <tr>
-            @if (count($walis) > 1)
-                <td>Wali Kelas I</td>
-                <td>Wali Kelas II</td>
-            @else
-                <td></td>
-                <td>Wali Kelas</td>
-            @endif
+            <th style="width: 30%;">Kuantitatif</th>
+            <th>Kualitatif</th>
         </tr>
-        <tr>
-            @if (count($walis) === 1)
-                <td></td>
-            @endif
-            @foreach ($walis as $wali)
-                <td>
-                    <div class="name">{{ $wali?->name ?? '(...........................)' }}</div>
-                </td>
-            @endforeach
-        </tr>
+        @foreach (AcademicPredikat::legend() as $range => $label)
+            <tr>
+                <td>{{ $range }}</td>
+                <td>{{ $label }}</td>
+            </tr>
+        @endforeach
     </table>
+
+    {{-- Bagian deskripsi: kop, identitas, deskripsi mapel, ketidakhadiran,
+         saran, tanda tangan. Sama persis dengan berkas cetak deskripsi. --}}
+    <div style="page-break-before: always; height: 0;"></div>
+    <div class="kop">
+        <div class="title">DESKRIPSI HASIL BELAJAR SANTRI</div>
+        <div class="sub">KUTTAB BAITUL IZZAH</div>
+        <div class="period">SEMESTER {{ strtoupper($report->semester_label) }}</div>
+        <div class="year">TAHUN AJARAN {{ $report->academic_year }}</div>
+    </div>
+    <table class="ident">
+        <tr><td class="label">Nama</td><td class="colon">:</td><td>{{ $student->name }}</td></tr>
+        <tr><td class="label">NIS</td><td class="colon">:</td><td>{{ $student->nis ?? '-' }}</td></tr>
+        <tr><td class="label">Kuttab</td><td class="colon">:</td><td>{{ $report->kuttabLabel() ?? '-' }}</td></tr>
+    </table>
+    @include('raport.partials._deskripsi-section')
 </body>
 </html>

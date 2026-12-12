@@ -210,6 +210,13 @@
 
         form.addEventListener('autosave', scheduleSave);
 
+        form.addEventListener('autosave:cancel', () => {
+            clearTimeout(timer);
+            timer = null;
+            pending = false;
+            inFlight = false;
+        });
+
         form.addEventListener('submit', () => {
             clearTimeout(timer);
             timer = null;

@@ -13,8 +13,90 @@
         </div>
     </x-slot:header>
 
-    {{-- Arahan peruntukan 8 slot nilai sikap. --}}
-    <div class="mb-3 rounded-2xl border border-kuttab-200 bg-white p-3.5 shadow-sm">
+    {{-- Arahan peruntukan 8 slot nilai sikap + tombol isi cepat semua 30 (nomor 1–8). --}}
+    <div class="mb-3 rounded-2xl border border-kuttab-200 bg-white p-3.5 shadow-sm"
+         x-data="{
+            otherFilled: {{ (int) $otherSlotsFilled }},
+            otherNon30: {{ (int) $otherSlotsNon30 }},
+            otherEmpty: {{ (int) $otherSlotsEmpty }},
+            bukaModal: false,
+            memproses: false,
+            totalFilled: 0,
+            totalNon30: 0,
+            totalEmpty: 0,
+
+            hitungStatus() {
+                const form = document.getElementById('form-nilai-sikap');
+                let curFilled = 0;
+                let curNon30 = 0;
+                let curEmpty = 0;
+
+                if (form) {
+                    form.querySelectorAll('input[type=hidden]').forEach((el) => {
+                        if (! el.name.startsWith('nilai[')) return;
+                        const v = (el.value ?? '').trim();
+                        if (v === '') {
+                            curEmpty++;
+                        } else {
+                            curFilled++;
+                            if (v !== '30') curNon30++;
+                        }
+                    });
+                }
+
+                this.totalFilled = this.otherFilled + curFilled;
+                this.totalNon30 = this.otherNon30 + curNon30;
+                this.totalEmpty = this.otherEmpty + curEmpty;
+            },
+
+            klikIsiSemua30() {
+                if (this.memproses) return;
+                this.hitungStatus();
+
+                if (this.totalFilled === 0) {
+                    this.kirimIsiSemua('all');
+                    return;
+                }
+
+                this.bukaModal = true;
+            },
+
+            kirimIsiSemua(mode) {
+                if (this.memproses) return;
+                this.memproses = true;
+                this.bukaModal = false;
+
+                const mainForm = document.getElementById('form-nilai-sikap');
+                if (mainForm) {
+                    mainForm.dispatchEvent(new Event('autosave:cancel'));
+                }
+
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{{ route('m.sikap.isi-semua', $sheet) }}';
+                form.style.display = 'none';
+
+                const tambah = (name, value) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = name;
+                    input.value = value;
+                    form.appendChild(input);
+                };
+
+                if (mainForm) {
+                    for (const [k, v] of new FormData(mainForm).entries()) {
+                        tambah(k, v);
+                    }
+                } else {
+                    tambah('_token', '{{ csrf_token() }}');
+                }
+
+                tambah('mode', mode);
+                document.body.appendChild(form);
+                form.submit();
+            },
+         }">
         <div class="mb-2 text-xs font-semibold text-slate-700">Arahan Pengisian Nilai Sikap</div>
         <div class="flex flex-wrap gap-1.5 text-[11px] font-medium">
             <span class="inline-flex items-center gap-1 rounded-lg bg-kuttab-50 px-2 py-1 text-kuttab-800">
@@ -27,6 +109,70 @@
                 <span class="font-bold">8</span> Penilaian sikap semester
             </span>
         </div>
+
+        @if ($rows->isNotEmpty())
+            <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                <span class="text-[11px] text-slate-500">Isi cepat seluruh santri (nomor 1–8)</span>
+                <button type="button"
+                        @click="klikIsiSemua30()"
+                        :disabled="memproses"
+                        class="shrink-0 rounded-xl border border-kuttab-300 bg-kuttab-50 px-3 py-1.5 text-xs font-semibold text-kuttab-800 transition-colors active:bg-kuttab-100 disabled:opacity-60">
+                    <span x-text="memproses ? 'Memproses…' : 'Semua 30 (1–8)'"></span>
+                </button>
+            </div>
+
+            {{-- Modal konfirmasi bila sebagian/seluruh nilai sikap (1–8) sudah terisi. --}}
+            <template x-if="bukaModal">
+                <div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center"
+                     @click.self="bukaModal = false"
+                     @keydown.escape.window="bukaModal = false">
+                    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" role="dialog" aria-modal="true">
+                        <h3 class="text-base font-bold text-slate-900">Sebagian nilai sikap sudah terisi</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-600">
+                            <template x-if="totalNon30 > 0">
+                                <span>
+                                    Ada <strong x-text="totalFilled"></strong> isian sikap (nomor 1–8) yang sudah terisi
+                                    (<strong x-text="totalNon30"></strong> di antaranya bukan 30).
+                                    Apakah ingin sekalian diubah menjadi <strong>30</strong> juga?
+                                </span>
+                            </template>
+                            <template x-if="totalNon30 === 0 && totalEmpty > 0">
+                                <span>
+                                    Ada <strong x-text="totalFilled"></strong> isian sikap (nomor 1–8) yang sudah terisi dan
+                                    <strong x-text="totalEmpty"></strong> yang masih kosong.
+                                    Mau ubah semuanya menjadi <strong>30</strong> atau isi yang kosong saja?
+                                </span>
+                            </template>
+                            <template x-if="totalNon30 === 0 && totalEmpty === 0">
+                                <span>
+                                    Seluruh nilai sikap (nomor 1–8) sudah terisi <strong>30</strong>.
+                                    Tetap simpan ulang semua menjadi 30?
+                                </span>
+                            </template>
+                        </p>
+
+                        <div class="mt-4 flex flex-col gap-2">
+                            <button type="button"
+                                    @click="kirimIsiSemua('all')"
+                                    class="w-full rounded-xl bg-kuttab-600 px-4 py-3 text-sm font-semibold text-white shadow-sm active:bg-kuttab-700">
+                                Ya, ubah semua jadi 30
+                            </button>
+                            <button type="button"
+                                    x-show="totalEmpty > 0"
+                                    @click="kirimIsiSemua('empty_only')"
+                                    class="w-full rounded-xl border border-kuttab-300 bg-kuttab-50 px-4 py-3 text-sm font-semibold text-kuttab-800 active:bg-kuttab-100">
+                                Tidak, isi yang kosong saja
+                            </button>
+                            <button type="button"
+                                    @click="bukaModal = false"
+                                    class="w-full rounded-xl px-4 py-2.5 text-sm font-medium text-slate-500 active:bg-slate-100">
+                                Batal
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        @endif
     </div>
 
     {{-- Pemilih 1–8 dengan label singkat agar jelas antara Harian, MID, dan Semester. --}}
@@ -81,7 +227,7 @@
         </div>
     @else
         {{-- data-antrian: bila jaringan mati, isian diantre di perangkat. --}}
-        <form method="POST" action="{{ route('m.sikap.simpan', $sheet) }}" data-antrian data-autosave x-data>
+        <form id="form-nilai-sikap" method="POST" action="{{ route('m.sikap.simpan', $sheet) }}" data-antrian data-autosave x-data>
             @csrf
             <input type="hidden" name="index" value="{{ $index }}">
 

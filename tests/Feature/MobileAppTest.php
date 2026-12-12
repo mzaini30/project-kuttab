@@ -462,6 +462,105 @@ class MobileAppTest extends TestCase
         $this->assertSame(85.0, $row->attitude_average);
     }
 
+    public function test_isi_semua_sikap_mode_all_mengubah_seluruh_slot_1_sampai_8_menjadi_30(): void
+    {
+        $sheet = $this->makeSheet(2);
+        [$a, $b] = $sheet->rows;
+
+        // Sebagian nilai sudah terisi selain 30, termasuk data legacy pada indeks 6.
+        $a->attitude_meetings = [
+            0 => ['d' => 25, 't' => 20, 'a' => 25],
+            6 => ['d' => 20, 't' => 20, 'a' => 20],
+        ];
+        $a->attitude_semester = ['d' => 25, 't' => 25, 'j' => 20];
+        $a->save();
+
+        $this->actingAs($this->tutor)
+            ->post(route('m.sikap.isi-semua', $sheet), [
+                'mode' => 'all',
+                'index' => 0,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        foreach ([$a->fresh(), $b->fresh()] as $row) {
+            for ($i = 0; $i < 6; $i++) {
+                $this->assertSame(['d' => 30, 't' => 30, 'a' => 30], $row->attitudeSlotAspects($i));
+            }
+            $this->assertSame(['d' => 30, 't' => 30, 'j' => 30], $row->attitudeSlotAspects(6));
+            $this->assertSame(['d' => 30, 't' => 30, 'j' => 30], $row->attitudeSlotAspects(7));
+            $this->assertCount(6, $row->attitude_meetings);
+            $this->assertSame(90.0, $row->attitude_average);
+        }
+    }
+
+    public function test_isi_semua_sikap_mode_empty_only_hanya_mengisi_yang_kosong_dan_menjaga_isian_aktif(): void
+    {
+        $sheet = $this->makeSheet(2);
+        [$a, $b] = $sheet->rows;
+
+        // Santri A sudah terisi sebagian di pertemuan 2 (indeks 1) dan MID (indeks 6).
+        $a->setAttitudeSlotAspects(1, ['d' => 25, 't' => 20]);
+        $a->setAttitudeSlotAspects(6, ['j' => 25]);
+        $a->save();
+
+        // Guru baru mengetuk 25 untuk Santri B di slot aktif (?ke=0) lalu pilih "isi yang kosong saja".
+        $this->actingAs($this->tutor)
+            ->post(route('m.sikap.isi-semua', $sheet), [
+                'mode' => 'empty_only',
+                'index' => 0,
+                'nilai' => [
+                    $a->id => ['d' => '', 't' => '', 'a' => ''],
+                    $b->id => ['d' => '25', 't' => '', 'a' => ''],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $a->refresh();
+        $b->refresh();
+
+        $this->assertSame(['d' => 30, 't' => 30, 'a' => 30], $a->attitudeSlotAspects(0));
+        $this->assertSame(['d' => 25, 't' => 20, 'a' => 30], $a->attitudeSlotAspects(1));
+        for ($i = 2; $i < 6; $i++) {
+            $this->assertSame(['d' => 30, 't' => 30, 'a' => 30], $a->attitudeSlotAspects($i));
+        }
+        $this->assertSame(['d' => 30, 't' => 30, 'j' => 25], $a->attitudeSlotAspects(6));
+        $this->assertSame(['d' => 30, 't' => 30, 'j' => 30], $a->attitudeSlotAspects(7));
+
+        // Isian aktif Santri B (d=25) tetap terjaga, lainnya terisi 30.
+        $this->assertSame(['d' => 25, 't' => 30, 'a' => 30], $b->attitudeSlotAspects(0));
+        for ($i = 1; $i < 6; $i++) {
+            $this->assertSame(['d' => 30, 't' => 30, 'a' => 30], $b->attitudeSlotAspects($i));
+        }
+        $this->assertSame(['d' => 30, 't' => 30, 'j' => 30], $b->attitudeSlotAspects(6));
+        $this->assertSame(['d' => 30, 't' => 30, 'j' => 30], $b->attitudeSlotAspects(7));
+    }
+
+    public function test_halaman_sikap_menampilkan_tombol_semua_30_dan_menolak_guru_lain(): void
+    {
+        $sheet = $this->makeSheet(1);
+        $row = $sheet->rows->first();
+        $row->setAttitudeSlotAspects(1, ['d' => 25, 't' => 30]);
+        $row->save();
+
+        // Slot lain (indeks 1..7) untuk 1 santri = 7*3 = 21 aspek: 2 terisi (1 bukan 30), 19 kosong.
+        $this->actingAs($this->tutor)
+            ->get(route('m.sikap', $sheet).'?ke=0')
+            ->assertSuccessful()
+            ->assertSee('Semua 30 (1–8)')
+            ->assertSee(route('m.sikap.isi-semua', $sheet), escape: false)
+            ->assertSee('otherFilled: 2', escape: false)
+            ->assertSee('otherNon30: 1', escape: false)
+            ->assertSee('otherEmpty: 19', escape: false);
+
+        $guruLain = User::factory()->create(['role' => 'tutor']);
+
+        $this->actingAs($guruLain)
+            ->post(route('m.sikap.isi-semua', $sheet), ['mode' => 'all'])
+            ->assertForbidden();
+    }
+
     public function test_nilai_tugas_ulangan_mid_dan_semester_menerima_desimal_koma_dan_titik(): void
     {
         $sheet = $this->makeSheet(1);

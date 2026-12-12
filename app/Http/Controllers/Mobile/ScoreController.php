@@ -39,16 +39,45 @@ class ScoreController extends Controller
         $aspek = $index >= 6
             ? ['d' => 'Kedisiplinan', 't' => 'Ketertiban', 'j' => 'Kejujuran']
             : ['d' => 'Kedisiplinan', 't' => 'Ketertiban', 'a' => 'Keaktifan'];
+        $rows = $this->rows($sheet);
+
+        // Hitung isian pada 7 slot selain slot aktif agar tombol "Semua 30 (1–8)"
+        // dapat mendeteksi nilai yang sudah terisi lintas seluruh nomor 1–8.
+        $otherSlotsFilled = 0;
+        $otherSlotsNon30 = 0;
+        $otherSlotsEmpty = 0;
+
+        foreach ($rows as $row) {
+            for ($slotIdx = 0; $slotIdx < ScoreSheet::MAX_ATTITUDE_MEETINGS; $slotIdx++) {
+                if ($slotIdx === $index) {
+                    continue;
+                }
+
+                foreach ($row->attitudeSlotAspects($slotIdx) as $val) {
+                    if ($val === null || $val === '') {
+                        $otherSlotsEmpty++;
+                    } else {
+                        $otherSlotsFilled++;
+                        if ((int) $val !== 30) {
+                            $otherSlotsNon30++;
+                        }
+                    }
+                }
+            }
+        }
 
         return view('mobile.sikap', [
             'sheet' => $sheet,
-            'rows' => $this->rows($sheet),
+            'rows' => $rows,
             'index' => $index,
             'max' => ScoreSheet::MAX_ATTITUDE_MEETINGS,
             'slot' => $slot,
             'tanggal' => $sheet->dateLabel('meeting_dates', $index),
             'aspek' => $aspek,
             'pilihan' => ScoreSheet::ASPECT_SCORES,
+            'otherSlotsFilled' => $otherSlotsFilled,
+            'otherSlotsNon30' => $otherSlotsNon30,
+            'otherSlotsEmpty' => $otherSlotsEmpty,
         ]);
     }
 
@@ -79,6 +108,66 @@ class ScoreController extends Controller
         $slot = $this->sikapSlotMeta((int) $data['index']);
 
         return $this->tersimpan($request, 'Nilai '.$slot['pesan'].' tersimpan.');
+    }
+
+    /**
+     * Isi nilai sikap menjadi 30 untuk seluruh slot 1–8 (harian 1–6, MID 7, Semester 8).
+     * Mode `all` menimpa seluruh isian; `empty_only` hanya mengisi aspek yang masih kosong.
+     */
+    public function isiSemuaSikap(ScoreSheet $sheet, Request $request): RedirectResponse|JsonResponse
+    {
+        $this->authorizeSheet($sheet);
+
+        $data = $request->validate([
+            'mode' => ['required', 'string', 'in:all,empty_only'],
+            'index' => ['nullable', 'integer', 'min:0', 'max:'.(ScoreSheet::MAX_ATTITUDE_MEETINGS - 1)],
+            'nilai' => ['nullable', 'array'],
+            'nilai.*.d' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
+            'nilai.*.t' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
+            'nilai.*.a' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
+            'nilai.*.j' => ['nullable', 'integer', 'in:'.implode(',', ScoreSheet::ASPECT_SCORES)],
+        ]);
+
+        $mode = $data['mode'];
+        $activeIndex = isset($data['index']) ? (int) $data['index'] : null;
+        $rows = $this->rows($sheet);
+
+        if ($rows->isEmpty()) {
+            return $this->tersimpan($request, 'Belum ada santri pada lembar ini.');
+        }
+
+        foreach ($rows as $row) {
+            // Simpan dulu perubahan terbaru pada slot aktif sebelum mengisi yang kosong.
+            if ($activeIndex !== null && isset($data['nilai'][$row->id])) {
+                $row->setAttitudeSlotAspects($activeIndex, $data['nilai'][$row->id]);
+            }
+
+            for ($slotIdx = 0; $slotIdx < ScoreSheet::MAX_ATTITUDE_MEETINGS; $slotIdx++) {
+                $keys = $slotIdx >= 6 ? ['d', 't', 'j'] : ['d', 't', 'a'];
+
+                if ($mode === 'all') {
+                    $updated = array_fill_keys($keys, 30);
+                } else {
+                    $current = $row->attitudeSlotAspects($slotIdx);
+                    $updated = [];
+
+                    foreach ($keys as $key) {
+                        $val = $current[$key] ?? null;
+                        $updated[$key] = ($val === null || $val === '') ? 30 : (int) $val;
+                    }
+                }
+
+                $row->setAttitudeSlotAspects($slotIdx, $updated);
+            }
+
+            $row->save();
+        }
+
+        $pesan = $mode === 'all'
+            ? 'Semua nilai sikap (nomor 1–8) telah diubah menjadi 30.'
+            : 'Nilai sikap yang kosong (nomor 1–8) telah diisi menjadi 30. Nilai yang sudah terisi tetap dipertahankan.';
+
+        return $this->tersimpan($request, $pesan);
     }
 
     // --------------------------------------------------------------- AKADEMIK

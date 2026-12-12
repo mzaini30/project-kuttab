@@ -94,6 +94,7 @@ Route::prefix('m')->name('m.')->group(function () {
 
             Route::get('/sikap', [MobileScoreController::class, 'sikap'])->name('sikap');
             Route::post('/sikap', [MobileScoreController::class, 'simpanSikap'])->name('sikap.simpan');
+            Route::post('/sikap/isi-semua', [MobileScoreController::class, 'isiSemuaSikap'])->name('sikap.isi-semua');
 
             Route::get('/akademik/{jenis}', [MobileScoreController::class, 'akademik'])->name('akademik');
             Route::post('/akademik/{jenis}', [MobileScoreController::class, 'simpanAkademik'])->name('akademik.simpan');

@@ -52,24 +52,26 @@
 @if (filled($sheet['juziyahProgres'] ?? []))
 <table class="grid grid-compact" style="margin-top: 10px;">
     <thead>
-        <tr><th colspan="3">TAHFIDZ JUZIYAH — JUZ BELUM LENGKAP</th></tr>
         <tr>
-            <th style="width: 34%;">PROGRES</th>
-            <th style="width: 44%;">NILAI RINCI (PENGUJI JUZIYAH)</th>
-            <th style="width: 22%;">RATA-RATA</th>
+            <th style="width: 36px;">NO</th>
+            <th>Nama Surah</th>
+            <th style="width: 72px;">Nilai</th>
+            <th style="width: 130px;">Keterangan</th>
         </tr>
     </thead>
     <tbody>
         @foreach ($sheet['juziyahProgres'] as $progres)
         <tr>
-            <td class="bold">{{ $progres['label'] }}</td>
-            <td>
-                @foreach ($progres['items'] as $item)
-                    <div>{{ $item->surah }}: {{ $item->score }} ({{ $item->predikat_label }})</div>
-                @endforeach
-            </td>
-            <td class="c">{{ number_format($progres['rata2'], 1, ',', '') }} ({{ $progres['predikat'] }})</td>
+            <td colspan="4" class="bold">TAHFIDZ JUZIYAH — JUZ BELUM LENGKAP: {{ $progres['label'] }}</td>
         </tr>
+        @foreach ($progres['items'] as $n => $item)
+        <tr>
+            <td class="c">{{ $n + 1 }}</td>
+            <td class="c">{{ $item->surah }}</td>
+            <td class="c">{{ $item->score ?? '-' }}</td>
+            <td class="c">{{ $item->predikat_label ?? '-' }}</td>
+        </tr>
+        @endforeach
         @endforeach
     </tbody>
 </table>

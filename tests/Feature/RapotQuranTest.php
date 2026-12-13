@@ -1417,8 +1417,8 @@ class RapotQuranTest extends TestCase
 
         // Render PDF: progres Juz 2 tampil di lembar utama, bukan di lampiran.
         $html = view('rapot-quran.pdf-bundle', ['sheets' => $sheets])->render();
-        $this->assertStringContainsString('Juz 2 — Hal. 22 s.d. 24', $html);
-        $this->assertStringContainsString('TAHFIDZ JUZIYAH — JUZ BELUM LENGKAP', $html);
+        $this->assertStringContainsString('Halaman 22', $html);
+        $this->assertStringNotContainsString('JUZ BELUM LENGKAP: Juz', $html);
         $this->assertStringNotContainsString('JUZ 2', $html);
 
         // Cetak lampiran ?juz=2 tidak mengeluarkan lembar apa pun (juz belum lengkap).

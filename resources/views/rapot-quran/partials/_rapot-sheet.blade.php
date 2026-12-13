@@ -61,9 +61,6 @@
     </thead>
     <tbody>
         @foreach ($sheet['juziyahProgres'] as $progres)
-        <tr>
-            <td colspan="4" class="bold">TAHFIDZ JUZIYAH — JUZ BELUM LENGKAP: {{ $progres['label'] }}</td>
-        </tr>
         @foreach ($progres['items'] as $n => $item)
         <tr>
             <td class="c">{{ $n + 1 }}</td>

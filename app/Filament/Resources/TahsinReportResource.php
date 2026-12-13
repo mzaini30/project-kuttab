@@ -168,4 +168,9 @@ class TahsinReportResource extends Resource
             'edit' => Pages\EditTahsinReport::route('/{record}/edit'),
         ];
     }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
 }

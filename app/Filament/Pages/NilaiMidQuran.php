@@ -6,7 +6,6 @@ use App\Filament\Concerns\HasAccessControl;
 use App\Models\ReportCard;
 use App\Models\Rombel;
 use App\Models\Student;
-use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -194,6 +193,6 @@ class NilaiMidQuran extends Page
 
     public static function shouldRegisterNavigation(): bool
     {
-        return Filament::getCurrentPanel()?->getId() !== 'ortu';
+        return false;
     }
 }

@@ -27,7 +27,7 @@
 <style>
     table.deskripsi { width: 100%; border-collapse: collapse; }
     table.deskripsi th, table.deskripsi td {
-        border: 1px solid #000; padding: 6px 8px; vertical-align: middle;
+        border: 1px solid #000; padding: 3px 8px; vertical-align: middle;
     }
     table.deskripsi th { text-align: center; font-weight: bold; font-size: 11px; }
     table.deskripsi td.cat { width: 21%; text-align: center; }
@@ -35,25 +35,25 @@
     table.deskripsi td.uraian { width: 56%; text-align: left; vertical-align: top; white-space: pre-line; }
     table.deskripsi tr { page-break-inside: avoid; }
 
-    .dk-after { margin-top: 14px; }
+    .dk-after { margin-top: 8px; }
     table.dk-meta { width: 100%; border-collapse: collapse; }
     table.dk-meta > tbody > tr > td { vertical-align: top; padding: 0; }
 
     table.absensi { width: 100%; border-collapse: collapse; font-size: 11px; }
-    table.absensi th, table.absensi td { border: 1px solid #000; padding: 3.5px 8px; }
+    table.absensi th, table.absensi td { border: 1px solid #000; padding: 2px 8px; }
     table.absensi th { text-align: center; font-weight: bold; }
 
-    table.saran { width: 100%; border-collapse: collapse; margin-top: 14px; page-break-inside: avoid; }
-    table.saran td { border: 1px solid #000; padding: 5px 8px; vertical-align: top; }
-    table.saran td.saran-body { height: 54px; white-space: pre-line; }
+    table.saran { width: 100%; border-collapse: collapse; margin-top: 8px; page-break-inside: avoid; }
+    table.saran td { border: 1px solid #000; padding: 4px 8px; vertical-align: top; }
+    table.saran td.saran-body { height: 36px; white-space: pre-line; }
 
-    .ttd-wrap { margin-top: 24px; page-break-inside: avoid; }
+    .ttd-wrap { margin-top: 10px; page-break-inside: avoid; }
     table.ttd-top { width: 100%; border-collapse: collapse; }
     table.ttd-top td { text-align: center; vertical-align: top; padding: 0 6px; font-size: 11px; }
-    .sig-space { height: 52px; }
+    .sig-space { height: 34px; }
     .underline { text-decoration: underline; }
     .bold { font-weight: bold; }
-    .ttd-principal { text-align: center; margin-top: 24px; font-size: 11px; }
+    .ttd-principal { text-align: center; margin-top: 10px; font-size: 11px; }
 </style>
 <table class="deskripsi">
     <thead>

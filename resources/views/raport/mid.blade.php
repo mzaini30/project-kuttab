@@ -61,7 +61,7 @@
         @if (is_file(public_path('logo.png')))
             <img class="logo" src="{{ public_path('logo.png') }}" alt="Logo">
         @endif
-        <div class="title">LAPORAN HASIL BELAJAR SANTRI</div>
+        <div class="title">MID SEMESTER</div>
         <div class="sub">KUTTAB BAITUL IZZAH</div>
         <div class="period">SEMESTER {{ strtoupper($report->semester_label) }}</div>
         <div class="year">TAHUN AJARAN {{ $report->academic_year }}</div>

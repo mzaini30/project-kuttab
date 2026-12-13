@@ -135,6 +135,31 @@ class RombelResource extends Resource
                         ->pluck('academic_year', 'academic_year')
                         ->all()),
             ])
+            ->headerActions([
+                Tables\Actions\Action::make('repairNames')
+                    ->label('Perbaiki Nama Rombel')
+                    ->icon('heroicon-o-wrench-screwdriver')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Perbaiki Nama Semua Rombel')
+                    ->modalDescription('Nama akan diseragamkan menjadi Level + Paralel, misalnya "Awwal Alif". Kode rombel tidak diubah.')
+                    ->action(function (): void {
+                        $count = 0;
+                        Rombel::query()->each(function (Rombel $rombel) use (&$count): void {
+                            $name = trim(($rombel->level ?? '').' '.($rombel->paralel ?? ''));
+                            if ($name !== '' && $rombel->name !== $name) {
+                                $rombel->name = $name;
+                                $rombel->saveQuietly();
+                                $count++;
+                            }
+                        });
+
+                        Notification::make()
+                            ->title("{$count} nama rombel diperbaiki.")
+                            ->success()
+                            ->send();
+                    }),
+            ])
             ->actions([
                 Tables\Actions\Action::make('rank')
                     ->label('Hitung Peringkat')

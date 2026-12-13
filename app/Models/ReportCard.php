@@ -284,9 +284,14 @@ class ReportCard extends Model
         $rombel = $this->resolvedRombel();
         $waliSatu = $rombel?->homeroomTeacher ?? $this->homeroomTeacher;
 
-        // Ttd wali kelas selalu satu kolom: wali kelas rombel santri tersebut
-        // (asisten/pendamping rombel tidak ikut ditandatangani).
-        return [$waliSatu];
+        // Tamhidi memakai dua wali kelas: wali utama dan pendamping.
+        if ($rombel?->level === 'Tamhidi') {
+            $waliDua = $rombel->assistantTeacher;
+
+            return array_values(array_filter([$waliSatu, $waliDua], static fn ($wali): bool => $wali !== null));
+        }
+
+        return array_values(array_filter([$waliSatu], static fn ($wali): bool => $wali !== null));
     }
 
     /**

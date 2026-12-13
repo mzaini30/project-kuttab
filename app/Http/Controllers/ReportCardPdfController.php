@@ -216,7 +216,7 @@ class ReportCardPdfController extends Controller
         }
 
         $chunkPdf = Pdf::loadView('raport.bundle', ['items' => $items])
-            ->setPaper('a4', 'portrait')
+            ->setPaper([0, 0, 595.28, 935.43], 'portrait') // F4 (210×330mm), sama seperti rapot Qur'an
             ->output();
 
         // Satu bagian saja: langsung unduh.
@@ -261,14 +261,14 @@ class ReportCardPdfController extends Controller
     }
 
     /**
-     * Render view rapot ke PDF A4 dan stream ke browser; kop memakai tanggal query `tanggal` bila ada.
+     * Render view rapot ke PDF F4 dan stream ke browser; kop memakai tanggal query `tanggal` bila ada.
      *
      * @param  array<string, mixed>  $extra
      */
     protected function stream(Request $request, string $view, ReportCard $report, string $prefix, array $extra = []): Response
     {
         $pdf = Pdf::loadView($view, ['report' => $report, 'tanggal' => PrintDate::format($request)] + $extra)
-            ->setPaper('a4', 'portrait');
+            ->setPaper([0, 0, 595.28, 935.43], 'portrait'); // F4 (210×330mm)
 
         $filename = Str::slug(
             trim(($report->student?->name ?? 'santri')

@@ -11,6 +11,7 @@ use App\Http\Controllers\Mobile\JournalController as MobileJournalController;
 use App\Http\Controllers\Mobile\ScoreController as MobileScoreController;
 use App\Http\Controllers\Mobile\TeacherAttendanceController as MobileTeacherAttendanceController;
 use App\Http\Controllers\PpdbController;
+use App\Http\Controllers\LegerAkademikController;
 use App\Http\Controllers\QuranAchievementPdfController;
 use App\Http\Controllers\QuranReportPdfController;
 use App\Http\Controllers\RapotQuranController;
@@ -112,6 +113,11 @@ Route::prefix('m')->name('m.')->group(function () {
 
 // Cetak rapot (PDF) & halaman pengisian nilai Rapot Quran non-Filament. Dilindungi auth + otorisasi per peran di controller.
 Route::middleware('auth')->group(function () {
+    Route::get('/rapot-akademik/leger', [LegerAkademikController::class, 'index'])
+        ->name('rapot-akademik.leger');
+    Route::get('/rapot-akademik/leger/cetak', [LegerAkademikController::class, 'cetak'])
+        ->name('rapot-akademik.leger.cetak');
+
     Route::get('/rapot-quran', [RapotQuranController::class, 'index'])
         ->name('rapot-quran.index');
     Route::post('/rapot-quran', [RapotQuranController::class, 'store'])

@@ -75,6 +75,11 @@ class GuruPanelProvider extends PanelProvider
                     ->icon('heroicon-o-book-open')
                     ->group('Rapot')
                     ->sort(5),
+                NavigationItem::make('Leger Akademik')
+                    ->url(fn (): string => route('rapot-akademik.leger'))
+                    ->icon('heroicon-o-table-cells')
+                    ->group('Rapot')
+                    ->sort(6),
             ])
             ->widgets([
                 GuruStatsOverview::class,

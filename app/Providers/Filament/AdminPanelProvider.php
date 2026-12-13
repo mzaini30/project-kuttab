@@ -57,6 +57,11 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(5)
                     ->visible(fn (): bool => app(AccessControl::class)->allows('tahsin-reports')
                         || app(AccessControl::class)->allows('tahfidz-reports')),
+                NavigationItem::make('Leger Akademik')
+                    ->url(fn (): string => route('rapot-akademik.leger'))
+                    ->icon('heroicon-o-table-cells')
+                    ->group('Rapot')
+                    ->sort(6),
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([

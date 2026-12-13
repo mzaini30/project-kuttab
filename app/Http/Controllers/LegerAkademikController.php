@@ -84,7 +84,7 @@ class LegerAkademikController extends Controller
                     ->where('rombel_id', $rombel->id)
                     ->where('academic_year', $academicYear)
                     ->where('semester', $semester)
-                    ->where('type', 'mid')
+                    ->where('type', 'semester')
                     ->with('grades.subject')
                     ->get()
                     ->keyBy('student_id');

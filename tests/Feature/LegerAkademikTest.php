@@ -77,7 +77,7 @@ class LegerAkademikTest extends TestCase
             $card = ReportCard::create([
                 'student_id' => $student->id,
                 'rombel_id' => $rombel->id,
-                'type' => 'mid',
+                'type' => 'semester',
                 'semester' => 1,
                 'academic_year' => self::YEAR,
                 'principal_id' => null,

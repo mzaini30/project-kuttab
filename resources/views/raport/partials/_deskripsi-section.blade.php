@@ -62,21 +62,25 @@
             <th>Deskripsi</th>
         </tr>
     </thead>
-    <tbody>
-        @forelse ($midRows as $category => $rows)
-            @foreach ($rows as $i => $row)
-                <tr>
-                    <td class="cat">{{ $category }}</td>
-                    <td class="mapel">{{ $row['label'] }}</td>
-                    <td class="uraian" dir="rtl"><span dir="auto">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</span></td>
-                </tr>
-            @endforeach
-        @empty
+    @forelse ($midRows as $category => $rows)
+            <tbody class="deskripsi-group">
+                @foreach ($rows as $i => $row)
+                    <tr>
+                        @if ($i === 0)
+                            <td class="cat" rowspan="{{ count($rows) }}">{{ $category }}</td>
+                        @endif
+                        <td class="mapel">{{ $row['label'] }}</td>
+                        <td class="uraian" dir="rtl"><span dir="auto">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</span></td>
+                    </tr>
+                @endforeach
+            </tbody>
+    @empty
+        <tbody>
             <tr>
                 <td colspan="3" style="text-align: center;">Belum ada deskripsi nilai mata pelajaran.</td>
             </tr>
-        @endforelse
-    </tbody>
+        </tbody>
+    @endforelse
 </table>
 
 <div class="dk-after">

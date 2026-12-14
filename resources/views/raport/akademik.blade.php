@@ -31,6 +31,7 @@
         table.deskripsi td.mapel { width: 24%; text-align: center; }
         table.deskripsi td.uraian { width: auto; }
         table.deskripsi thead, table.deskripsi tbody { page-break-inside: auto !important; }
+        table.deskripsi tbody.deskripsi-group { page-break-inside: avoid; }
         table.deskripsi tr, table.deskripsi tbody tr { page-break-inside: auto !important; }
         table.saran td { padding-top: 2px; padding-bottom: 2px; overflow-wrap: break-word; }
         table.saran td.saran-body { height: 24px; }

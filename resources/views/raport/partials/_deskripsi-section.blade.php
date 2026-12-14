@@ -66,9 +66,7 @@
         @forelse ($midRows as $category => $rows)
             @foreach ($rows as $i => $row)
                 <tr>
-                    @if ($i === 0)
-                        <td class="cat" rowspan="{{ count($rows) }}">{{ $category }}</td>
-                    @endif
+                    <td class="cat">{{ $category }}</td>
                     <td class="mapel">{{ $row['label'] }}</td>
                     <td class="uraian" dir="rtl"><span dir="auto">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</span></td>
                 </tr>

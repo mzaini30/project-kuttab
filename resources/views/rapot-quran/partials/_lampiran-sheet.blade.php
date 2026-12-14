@@ -42,7 +42,7 @@
         <td style="width: 55%;"></td>
         <td style="width: 45%;">
             <div>Samarinda, {{ $tanggal }}</div>
-            <div>Penguji Juziyah</div>
+            <div>Penguji Tahfidz</div>
             <div class="space"></div>
             <div class="bold">{{ $sheet['teacher']?->name ?? '(...........................)' }}</div>
             <div>{{ $sheet['teacherNitp'] }}</div>

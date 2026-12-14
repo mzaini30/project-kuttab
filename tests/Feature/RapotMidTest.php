@@ -114,7 +114,7 @@ class RapotMidTest extends TestCase
 
     public function test_satu_wali_kelas_sesuai_rombel(): void
     {
-        foreach (['Tamhidi', 'Awwal', 'Tsaani'] as $level) {
+        foreach (['Awwal', 'Tsaani'] as $level) {
             $html = $this->render($this->makeCard($level));
 
             $this->assertStringNotContainsString('Wali Kelas 1', $html);
@@ -122,6 +122,11 @@ class RapotMidTest extends TestCase
             $this->assertStringContainsString('Wali Kelas', $html);
             $this->assertStringContainsString('Murni Astuti', $html);
         }
+
+        $html = $this->render($this->makeCard('Tamhidi'));
+        $this->assertStringContainsString('Wali Kelas 1', $html);
+        $this->assertStringContainsString('Wali Kelas 2', $html);
+        $this->assertStringContainsString('Murni Astuti', $html);
     }
 
     public function test_menu_nilai_mid_quran_menyimpan_dan_tercetak(): void

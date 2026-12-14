@@ -58,7 +58,7 @@
 <table class="deskripsi">
     <thead>
         <tr>
-            <th colspan="2">Mata Pelajaran</th>
+            <th colspan="2" class="cat mapel">Mata Pelajaran</th>
             <th>Deskripsi</th>
         </tr>
     </thead>

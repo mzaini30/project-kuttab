@@ -600,6 +600,27 @@
                     @endif
                 </div>
             </form>
+
+            @if (($canManageCoordinator ?? false) || $canManageAssignments)
+                <div class="coordinator-card" style="margin-top: 12px;">
+                    <div style="font-weight: 600; font-size: 13px; margin-bottom: 8px;">Koordinator Qur'an ({{ $filters['tahun_ajaran'] }} · {{ $filters['semester'] === 1 ? 'Ganjil' : 'Genap' }})</div>
+                    <form method="POST" action="{{ route('rapot-quran.koordinator.store') }}" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+                        @csrf
+                        <input type="hidden" name="tahun_ajaran" value="{{ $filters['tahun_ajaran'] }}">
+                        <input type="hidden" name="semester" value="{{ $filters['semester'] }}">
+                        <div class="field">
+                            <label for="koordinator_id">Koordinator</label>
+                            <select name="koordinator_id" id="koordinator_id" style="min-width: 220px; padding: 7px 10px; border: 1px solid #d6d3d1; border-radius: 7px; font: inherit;">
+                                <option value="">— Belum diatur —</option>
+                                @foreach (($allTeachers ?? []) as $teacher)
+                                    <option value="{{ $teacher['id'] }}" @selected(($currentCoordinatorId ?? null) == $teacher['id'])>{{ $teacher['name'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Simpan Koordinator</button>
+                    </form>
+                </div>
+            @endif
         </section>
 
         @if ($groups->isEmpty())
@@ -1022,7 +1043,7 @@
                                             <tr>
                                                 <th rowspan="2">No</th>
                                                 <th rowspan="2" class="sticky-col" style="text-align: left;">Santri</th>
-                                                <th rowspan="2" class="w-examiner" style="text-align: left;">Penguji Juziyah</th>
+                                                <th rowspan="2" class="w-examiner" style="text-align: left;">Penguji Tahfidz</th>
                                                 <th colspan="{{ count($juziyahItems) }}" class="group-tahfidz">
                                                     Nilai tiap {{ $mode === 'juz_halaman' ? 'halaman' : 'surah' }} pada Juz {{ $activeJuzNumber }}
                                                 </th>
@@ -1078,7 +1099,7 @@
                                                             class="cell-select"
                                                             name="juziyah_examiners[{{ $sid }}]"
                                                             data-col="juz-examiner"
-                                                            aria-label="Penguji Juziyah {{ $row['student']->name }} — Juz {{ $activeJuzNumber }}"
+                                                            aria-label="Penguji Tahfidz {{ $row['student']->name }} — Juz {{ $activeJuzNumber }}"
                                                         >
                                                             <option value="" @selected($selectedExaminerId === '')>{{ $defaultExaminerLabel }}</option>
                                                             @foreach ($examinerOptions as $examiner)

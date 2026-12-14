@@ -1250,7 +1250,7 @@ class RapotQuranTest extends TestCase
         $this->actingAs($guruQuran)
             ->get('/rapot-quran?tahun_ajaran=2026/2027&semester=1&mode=juz_halaman&juz=2&guru='.$guruQuran->id)
             ->assertSuccessful()
-            ->assertSee('Penguji Juziyah')
+            ->assertSee('Penguji Tahfidz')
             ->assertSee("Guru Qur'an (Ustadz Ibrahim)")
             ->assertSee('Ustadzah Metty')
             ->assertDontSee('Wali Santri');

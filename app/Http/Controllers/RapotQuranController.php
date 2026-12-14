@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Campus;
 use App\Models\QuranClass;
+use App\Models\QuranCoordinator;
 use App\Models\Role;
 use App\Models\Student;
 use App\Models\TahfidzDetail;
@@ -116,6 +117,17 @@ class RapotQuranController extends Controller
             ? collect()
             : $this->eligibleTeacherQuery()->get(['id', 'name']);
 
+        $allTeachers = ($canManageAssignments
+            || $user->isTutor()
+            || $user->roleModel()?->panel === 'guru')
+            ? $this->eligibleTeacherQuery()->get(['id', 'name'])->map(fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->values()->all()
+            : [];
+
+        $currentCoordinator = QuranCoordinator::query()
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->first();
+
         return view('rapot-quran.index', [
             'groups' => $groups->values(),
             'activeGroup' => $activeGroup,
@@ -129,6 +141,8 @@ class RapotQuranController extends Controller
             'activeJuzNumber' => $activeJuzNumber,
             'juziyahItems' => $juziyahItems,
             'examinerOptions' => $examinerOptions,
+            'allTeachers' => $allTeachers,
+            'currentCoordinatorId' => $currentCoordinator?->user_id,
             'surahSuggestions' => QuranJuziyah::ALL_SURAHS,
             'statusOptions' => TahfidzReport::STATUSES,
             'predikatLegend' => QuranPredikat::legend(),
@@ -139,6 +153,7 @@ class RapotQuranController extends Controller
             ],
             'panelUrl' => $panelUrl,
             'canManageAssignments' => $canManageAssignments,
+            'canManageCoordinator' => $canManageAssignments || $user->isTutor() || $user->roleModel()?->panel === 'guru',
             'assignmentData' => $assignmentData,
             'openAssignmentModal' => $openAssignmentModal,
             'initialManageTeacherId' => $initialManageTeacherId,
@@ -879,6 +894,46 @@ class RapotQuranController extends Controller
     }
 
     /**
+     * Simpan Koordinator Qur'an untuk periode (tahun ajaran + semester).
+     * Hanya admin/super admin. Dipakai sebagai fallback tanda tangan rapot Qur'an.
+     */
+    public function storeCoordinator(Request $request): RedirectResponse|JsonResponse
+    {
+        $user = $request->user();
+        $this->allowCoordinatorAccess($user);
+
+        $validated = $request->validate([
+            'tahun_ajaran' => ['required', 'string', 'max:20'],
+            'semester' => ['required', 'integer', Rule::in([1, 2])],
+            'koordinator_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
+        ]);
+
+        $academicYear = trim($validated['tahun_ajaran']);
+        $semester = (int) $validated['semester'];
+        $coordinatorId = $validated['koordinator_id'] ?? null;
+
+        $record = QuranCoordinator::query()
+            ->firstOrNew(['academic_year' => $academicYear, 'semester' => $semester]);
+        $record->user_id = $coordinatorId;
+        $record->save();
+
+        $message = $coordinatorId === null
+            ? 'Koordinator Qur’an dihapus untuk periode ini.'
+            : 'Koordinator Qur’an tersimpan.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => $message]);
+        }
+
+        return redirect()
+            ->route('rapot-quran.index', [
+                'tahun_ajaran' => $academicYear,
+                'semester' => $semester,
+            ])
+            ->with('status', $message);
+    }
+
+    /**
      * Cetak Laporan Hasil Belajar Kelas Qur'an per santri:
      * - jenis=rapot (default): Rapot Qur'an Utama (Adab + Tahsin + Tahfidz + Surah 1–10)
      * - jenis=lengkap: Rapot Qur'an Utama + seluruh Lampiran Juziyah santri dalam 1 PDF
@@ -1150,6 +1205,14 @@ class RapotQuranController extends Controller
             ? User::query()->whereIn('id', $juziyahExaminerIds)->get()->keyBy('id')
             : collect();
 
+        $globalCoordinator = QuranCoordinator::query()
+            ->where('academic_year', $academicYear)
+            ->where('semester', $semester)
+            ->first();
+        $globalCoordinatorUser = $globalCoordinator?->user_id
+            ? User::query()->find($globalCoordinator->user_id)
+            : null;
+
         $resolveJuziyahSigner = static function (?TahfidzReport $tahfidz, int $juzNumber, ?User $defaultTeacher) use ($juziyahExaminersById): ?User {
             $examinerId = $tahfidz?->examinerIdForJuz($juzNumber);
             if ($examinerId !== null && $juziyahExaminersById->has($examinerId)) {
@@ -1166,7 +1229,7 @@ class RapotQuranController extends Controller
             $tahsin = $tahsinByStudent->get($student->id);
             $tahfidz = $tahfidzByStudent->get($student->id);
             [$teacher] = $this->resolveTeacherForStudent($student, $tahsin, $tahfidz, null, $academicYear);
-            $coordinator = $tahsin?->coordinator ?? $tahfidz?->coordinator;
+            $coordinator = $tahsin?->coordinator ?? $tahfidz?->coordinator ?? $globalCoordinatorUser;
             $kuttabLabel = $this->resolveKuttabLabel($student, $academicYear);
             $coordinatorNitp = $this->formatNitp($coordinator?->nip);
             $teacherNitp = $this->formatNitp($teacher?->nip);
@@ -1313,6 +1376,18 @@ class RapotQuranController extends Controller
     {
         if (! $this->canManageAssignments($user)) {
             abort(Response::HTTP_FORBIDDEN, "Hanya admin atau super admin yang dapat mengatur guru dan santri Rapot Qur'an.");
+        }
+    }
+
+    private function allowCoordinatorAccess(User $user): void
+    {
+        if (
+            ! $user->isSuperAdmin()
+            && ! $user->isTutor()
+            && $user->roleModel()?->panel !== 'guru'
+            && ! $this->canManageAssignments($user)
+        ) {
+            abort(Response::HTTP_FORBIDDEN, 'Hanya guru atau staf admin yang dapat mengatur Koordinator Qur’an.');
         }
     }
 

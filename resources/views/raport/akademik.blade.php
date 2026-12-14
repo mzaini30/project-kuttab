@@ -37,7 +37,7 @@
         .ttd-wrap { margin-top: 4px; }
         .sig-space { height: 26px; }
 
-        * { font-family: DejaVu Serif, serif; }
+        * { font-family: DejaVu Serif, NotoSansArabic, serif; }
         body { font-size: 11px; color: #000; margin: 0; }
 
         .kop { position: relative; text-align: center; margin-bottom: 18px; }

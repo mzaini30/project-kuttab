@@ -272,6 +272,7 @@ class ReportCardPdfController extends Controller
     protected function stream(Request $request, string $view, ReportCard $report, string $prefix, array $extra = []): Response
     {
         $pdf = Pdf::loadView($view, ['report' => $report, 'tanggal' => PrintDate::format($request)] + $extra)
+            ->setOption('chroot', [base_path(), storage_path('fonts'), sys_get_temp_dir()])
             ->setPaper([0, 0, 595.28, 935.43], 'portrait'); // F4 (210×330mm)
 
         $filename = Str::slug(

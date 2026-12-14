@@ -66,9 +66,9 @@
             <tbody class="deskripsi-group">
                 @foreach ($rows as $i => $row)
                     <tr>
-                        @if ($i === 0)
-                            <td class="cat" rowspan="{{ count($rows) }}">{{ $category }}</td>
-                        @endif
+                        <td class="cat cat-{{ $i === 0 ? 'first' : ($i === count($rows) - 1 ? 'last' : 'middle') }}">
+                            <span class="{{ $i === 0 ? '' : 'cat-hidden' }}">{{ $category }}</span>
+                        </td>
                         <td class="mapel">{{ $row['label'] }}</td>
                         <td class="uraian" dir="rtl"><span dir="auto">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</span></td>
                     </tr>

@@ -28,6 +28,10 @@
         table.deskripsi { width: 100%; border-collapse: collapse; }
         table.deskripsi th, table.deskripsi td { padding: 1px 6px; overflow-wrap: break-word; }
         table.deskripsi td.cat { width: 18%; text-align: center; vertical-align: middle; }
+        table.deskripsi td.cat-first { border-bottom: 0; }
+        table.deskripsi td.cat-middle { border-top: 0; border-bottom: 0; }
+        table.deskripsi td.cat-last { border-top: 0; }
+        table.deskripsi span.cat-hidden { color: transparent; }
         table.deskripsi td.mapel { width: 24%; text-align: center; }
         table.deskripsi td.uraian { width: auto; }
         table.deskripsi thead, table.deskripsi tbody { page-break-inside: auto !important; }

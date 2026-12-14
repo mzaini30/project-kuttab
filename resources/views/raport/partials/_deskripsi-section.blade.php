@@ -58,7 +58,7 @@
 <table class="deskripsi">
     <thead>
         <tr>
-            <th colspan="2" class="cat mapel">Mata Pelajaran</th>
+            <th colspan="2">Mata Pelajaran</th>
             <th>Deskripsi</th>
         </tr>
     </thead>
@@ -70,7 +70,7 @@
                         <td class="cat" rowspan="{{ count($rows) }}">{{ $category }}</td>
                     @endif
                     <td class="mapel">{{ $row['label'] }}</td>
-                    <td class="uraian">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</td>
+                    <td class="uraian" dir="rtl"><span dir="auto">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</span></td>
                 </tr>
             @endforeach
         @empty

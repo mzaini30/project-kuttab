@@ -27,8 +27,8 @@
         /* Halaman deskripsi akademik harus memuat tanda tangan di halaman 2. */
         table.deskripsi { width: 100%; border-collapse: collapse; }
         table.deskripsi th, table.deskripsi td { padding: 1px 6px; overflow-wrap: break-word; }
-        table.deskripsi td.cat { width: 18%; min-width: 18%; max-width: 18%; }
-        table.deskripsi td.mapel { width: 24%; min-width: 24%; max-width: 24%; }
+        table.deskripsi td.cat { width: 18%; }
+        table.deskripsi td.mapel { width: 24%; }
         table.deskripsi td.uraian { width: auto; }
         table.deskripsi thead, table.deskripsi tbody { page-break-inside: auto !important; }
         table.deskripsi tr, table.deskripsi tbody tr { page-break-inside: auto !important; }

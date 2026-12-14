@@ -63,30 +63,17 @@
         </tr>
     </thead>
     @forelse ($midRows as $category => $rows)
-        <tbody class="deskripsi-group">
-            <tr>
-                <td colspan="3" style="padding: 0;">
-                    <table class="deskripsi-group-table">
-                        <thead>
-                            <tr>
-                                <th class="cat">{{ $category }}</th>
-                                <th class="mapel"></th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($rows as $row)
-                                <tr>
-                                    <td class="cat"></td>
-                                    <td class="mapel">{{ $row['label'] }}</td>
-                                    <td class="uraian" dir="rtl"><span dir="auto">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</span></td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </td>
-            </tr>
-        </tbody>
+            <tbody class="deskripsi-group">
+                @foreach ($rows as $i => $row)
+                    <tr>
+                        @if ($i === 0)
+                            <td class="cat" rowspan="{{ count($rows) }}">{{ $category }}</td>
+                        @endif
+                        <td class="mapel">{{ $row['label'] }}</td>
+                        <td class="uraian" dir="rtl"><span dir="auto">{{ filled($row['grade']?->note) ? $row['grade']->note : '-' }}</span></td>
+                    </tr>
+                @endforeach
+            </tbody>
     @empty
         <tbody>
             <tr>

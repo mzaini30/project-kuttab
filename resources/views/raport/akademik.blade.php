@@ -32,9 +32,6 @@
         table.deskripsi td.uraian { width: auto; }
         table.deskripsi thead, table.deskripsi tbody { page-break-inside: auto !important; }
         table.deskripsi tr, table.deskripsi tbody tr { page-break-inside: auto !important; }
-        table.deskripsi-group-table { width: 100%; border-collapse: collapse; }
-        table.deskripsi-group-table thead { display: table-header-group; }
-        table.deskripsi-group-table th, table.deskripsi-group-table td { border: 0; }
         table.saran td { padding-top: 2px; padding-bottom: 2px; overflow-wrap: break-word; }
         table.saran td.saran-body { height: 24px; }
         .ttd-wrap { margin-top: 4px; }

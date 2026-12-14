@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ReportCard;
 use App\Models\Rombel;
+use App\Models\ScoreSheet;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\PrintDate;
@@ -89,6 +90,13 @@ class LegerAkademikController extends Controller
                     ->get()
                     ->keyBy('student_id');
 
+                $scoreSheets = ScoreSheet::query()
+                    ->where('rombel_id', $rombel->id)
+                    ->where('academic_year', $academicYear)
+                    ->where('semester', $semester)
+                    ->with(['subject', 'rows'])
+                    ->get();
+
                 $students = Student::query()
                     ->whereHas('rombels', fn ($q) => $q->where('rombels.id', $rombel->id))
                     ->with('rombels')
@@ -100,7 +108,7 @@ class LegerAkademikController extends Controller
                 $rows = collect($students)
                     ->sortBy(fn (Student $s) => $this->rollNumber($s, $rombel->id) ?? PHP_INT_MAX)
                     ->values()
-                    ->map(function (Student $student) use ($cards, $columns, $rombel): array {
+                    ->map(function (Student $student) use ($cards, $columns, $rombel, $scoreSheets): array {
                         $card = $cards->get($student->id);
                         $midRows = $card?->midRows() ?? [];
                         $flat = [];
@@ -112,8 +120,14 @@ class LegerAkademikController extends Controller
 
                         $scores = [];
                         foreach ($columns as $i => $col) {
-                            // Kolom & midRows memakai layout yang sama; padankan per indeks.
-                            $scores[] = isset($flat[$i]) ? $flat[$i]['grade']?->score : null;
+                            $label = $this->normalizeSubject($col['label']);
+                            $sheet = $scoreSheets->first(fn (ScoreSheet $s): bool =>
+                                $this->normalizeSubject($s->subject?->name) === $label
+                                || str_contains($this->normalizeSubject($s->subject?->name), $label)
+                                || str_contains($label, $this->normalizeSubject($s->subject?->name))
+                            );
+                            $sheetRow = $sheet?->rows->firstWhere('student_id', $student->id);
+                            $scores[] = $sheetRow?->report_score ?? (isset($flat[$i]) ? $flat[$i]['grade']?->score : null);
                         }
 
                         $filled = collect($scores)->filter(fn ($s) => $s !== null);
@@ -193,6 +207,11 @@ class LegerAkademikController extends Controller
         }
 
         return $columns;
+    }
+
+    private function normalizeSubject(?string $value): string
+    {
+        return preg_replace('/[^a-z0-9]/', '', strtolower((string) $value)) ?? '';
     }
 
     private function levelIndex(Rombel $rombel): ?int

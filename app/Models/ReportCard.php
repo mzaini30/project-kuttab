@@ -171,6 +171,7 @@ class ReportCard extends Model
                 $bySubject[$row->scoreSheet->subject_id] = [
                     'subject' => $row->scoreSheet->subject,
                     'score' => $score,
+                    'note' => $row->description,
                     'source' => 'lembar',
                 ];
             }
@@ -285,6 +286,8 @@ class ReportCard extends Model
     /**
      * Baris nilai rapot MID sesuai MID_LAYOUT. Mapel yang belum bernilai tetap
      * tampil dengan grade null agar susunan cetak selalu sama.
+     * Nilai & deskripsi berpatokan pada lembar Olah Nilai Mapel
+     * (lihat referenceScores); nilai rapot (grades) hanya fallback.
      *
      * @return array<string, array<int, array{label: string, grade: ?Grade}>>
      */
@@ -293,6 +296,10 @@ class ReportCard extends Model
         $byName = $this->loadMissing('grades.subject')->grades
             ->keyBy(fn (Grade $g) => self::normalizeSubjectName($g->subject?->name ?? ''));
 
+        $refByName = $this->referenceScores()
+            ->filter(fn (array $r): bool => $r['subject'] !== null)
+            ->keyBy(fn (array $r): string => self::normalizeSubjectName($r['subject']->name));
+
         $layout = self::MID_LAYOUT;
         $layout['Murofaqot'] = self::MID_MUROFAQOT[$this->levelIndex() > 0 ? 'kelas' : 'tamhidi'];
 
@@ -300,10 +307,29 @@ class ReportCard extends Model
         foreach ($layout as $category => $subjects) {
             foreach ($subjects as $names) {
                 $grade = null;
+                $ref = null;
                 foreach ($names as $name) {
-                    if ($grade = $byName->get(self::normalizeSubjectName($name))) {
-                        break;
+                    $key = self::normalizeSubjectName($name);
+                    if ($grade === null) {
+                        $grade = $byName->get($key);
                     }
+                    if ($ref === null) {
+                        $ref = $refByName->get($key);
+                    }
+                }
+
+                if ($ref !== null) {
+                    // Patokan lembar mengimpa nilai & deskripsi nilai rapot.
+                    if ($grade === null) {
+                        $grade = new Grade([
+                            'subject_id' => $ref['subject']->id,
+                            'score' => $ref['score'],
+                        ]);
+                        $grade->setRelation('subject', $ref['subject']);
+                    }
+
+                    $grade->score = $ref['score'];
+                    $grade->note = $ref['note'] ?? $grade->note;
                 }
 
                 $rows[$category][] = ['label' => $names[0], 'grade' => $grade];

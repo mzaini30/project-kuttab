@@ -142,6 +142,58 @@ class ReportCardReferenceScoresTest extends TestCase
         $this->assertSame(88.0, $card->fresh()->reference_average);
     }
 
+    private function findRow(array $midRows, string $label): array
+    {
+        foreach ($midRows as $rowsInCat) {
+            foreach ($rowsInCat as $row) {
+                if ($row['label'] === $label) {
+                    return $row;
+                }
+            }
+        }
+
+        $this->fail("Baris '{$label}' tidak ditemukan di midRows.");
+    }
+
+    public function test_mid_rows_overlay_sheet_values(): void
+    {
+        $student = $this->makeStudent('Andi');
+        $card = $this->makeCard($student, 'semester');
+        Grade::create(['report_card_id' => $card->id, 'subject_id' => $this->mtk->id, 'score' => 70, 'note' => 'lama']);
+        $sheet = $this->makeSheet();
+        $this->addSheetRow($sheet, $student, null, 90.5);
+        $sheet->rows->first()->update(['description' => 'desk lembar']);
+
+        $row = $this->findRow($card->fresh()->midRows(), 'Matematika');
+
+        $this->assertSame(90.5, $row['grade']->score);
+        $this->assertSame('desk lembar', $row['grade']->note);
+    }
+
+    public function test_mid_rows_sheet_only_subject_without_grade(): void
+    {
+        $student = $this->makeStudent('Budi');
+        $card = $this->makeCard($student, 'semester');
+        $sheet = $this->makeSheet($this->kisah);
+        $this->addSheetRow($sheet, $student, null, 85);
+
+        $row = $this->findRow($card->fresh()->midRows(), 'Kisah');
+
+        $this->assertNotNull($row['grade']);
+        $this->assertSame(85.0, $row['grade']->score);
+    }
+
+    public function test_mid_rows_mid_card_uses_mid_score(): void
+    {
+        $student = $this->makeStudent('Caca');
+        $card = $this->makeCard($student, 'mid');
+        Grade::create(['report_card_id' => $card->id, 'subject_id' => $this->mtk->id, 'score' => 50]);
+        $sheet = $this->makeSheet();
+        $this->addSheetRow($sheet, $student, 88, 95);
+
+        $this->assertSame(88.0, $this->findRow($card->fresh()->midRows(), 'Matematika')['grade']->score);
+    }
+
     public function test_ranks_use_sheet_values(): void
     {
         $andi = $this->makeStudent('Andi');

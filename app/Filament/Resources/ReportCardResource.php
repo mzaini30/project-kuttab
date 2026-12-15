@@ -106,15 +106,15 @@ class ReportCardResource extends Resource
                 Tables\Columns\TextColumn::make('academic_year')
                     ->label('Tahun Ajaran')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('grades_count')
+                Tables\Columns\TextColumn::make('reference_count')
                     ->label('Jml Nilai')
-                    ->counts('grades')
                     ->badge()
                     ->color('gray'),
-                Tables\Columns\TextColumn::make('average_score')
+                Tables\Columns\TextColumn::make('reference_average')
                     ->label('Rata-rata')
                     ->badge()
-                    ->color(fn ($state): string => $state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger')),
+                    ->placeholder('—')
+                    ->color(fn ($state): string => $state === null ? 'gray' : ($state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger'))),
                 Tables\Columns\TextColumn::make('rank')
                     ->label('Peringkat')
                     ->badge()
@@ -303,10 +303,11 @@ class ReportCardResource extends Resource
                         Infolists\Components\TextEntry::make('student.name')->label('Santri'),
                         Infolists\Components\TextEntry::make('semester_label')->label('Semester')->badge(),
                         Infolists\Components\TextEntry::make('academic_year')->label('Tahun Ajaran'),
-                        Infolists\Components\TextEntry::make('average_score')
+                        Infolists\Components\TextEntry::make('reference_average')
                             ->label('Rata-rata')
                             ->badge()
-                            ->color(fn ($state): string => $state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger')),
+                            ->placeholder('—')
+                            ->color(fn ($state): string => $state === null ? 'gray' : ($state >= 85 ? 'success' : ($state >= 70 ? 'warning' : 'danger'))),
                         Infolists\Components\TextEntry::make('homeroom_note')
                             ->label('Catatan Wali Kelas')
                             ->placeholder('—')

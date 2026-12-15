@@ -11,7 +11,8 @@ class RombelRanker
      * Hitung & simpan peringkat rapot untuk seluruh santri dalam satu rombel
      * pada periode tertentu (semester + jenis rapot).
      *
-     * Peringkat dihitung dari rata-rata nilai mata pelajaran (grades.score).
+     * Peringkat dihitung dari nilai patokan: rata-rata lembar Olah Nilai
+     * Mapel (score_sheets), fallback nilai rapot (grades) per mapel.
      * Rapot tanpa nilai sama sekali dilewati (peringkat tetap null).
      *
      * Nilai rata-rata yang sama mendapat peringkat sama, dan peringkat
@@ -35,11 +36,10 @@ class RombelRanker
             ->where('academic_year', $rombel->academic_year)
             ->where('semester', $semester)
             ->where('type', $type)
-            ->withAvg('grades', 'score')
             ->get()
-            ->filter(fn (ReportCard $card): bool => $card->grades_avg_score !== null)
+            ->filter(fn (ReportCard $card): bool => $card->reference_average !== null)
             // Rata-rata tertinggi = peringkat 1.
-            ->sortByDesc(fn (ReportCard $card): float => (float) $card->grades_avg_score)
+            ->sortByDesc(fn (ReportCard $card): float => (float) $card->reference_average)
             ->values();
 
         $rank = 0;
@@ -48,8 +48,7 @@ class RombelRanker
 
         foreach ($cards as $card) {
             $position++;
-            // Bulatkan agar noise floating-point tidak memecah nilai yang seri.
-            $avg = round((float) $card->grades_avg_score, 4);
+            $avg = round((float) $card->reference_average, 1);
 
             if ($previousAvg === null || $avg < $previousAvg) {
                 $rank = $position;

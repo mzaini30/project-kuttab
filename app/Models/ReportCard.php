@@ -13,6 +13,10 @@ class ReportCard extends Model
     use HasFactory;
     use LogsActivity;
 
+    /** Cache nilai patokan agar accessor tidak mengulang query. */
+    protected ?\Illuminate\Support\Collection $referenceScoresCache = null;
+
+
     protected $fillable = [
         'student_id',
         'rombel_id',
@@ -129,6 +133,74 @@ class ReportCard extends Model
     public function grades(): HasMany
     {
         return $this->hasMany(Grade::class);
+    }
+
+    /**
+     * Nilai mapel patokan rapot ini: lembar Olah Nilai Mapel (score_sheets)
+     * rombel/periode yang sama. Jenis mid memakai mid_score, selain itu
+     * report_score. Mapel yang nilainya tidak ada di lembar turun ke
+     * nilai rapot (grades). Diurutkan per subject_id.
+     *
+     * @return \Illuminate\Support\Collection<int, array{subject: ?Subject, score: float, source: string}>
+     */
+    public function referenceScores(): \Illuminate\Support\Collection
+    {
+        if ($this->referenceScoresCache !== null) {
+            return $this->referenceScoresCache;
+        }
+
+        $bySubject = new \Illuminate\Support\Collection();
+
+        $rombel = $this->resolvedRombel();
+        if ($rombel) {
+            $rows = ScoreSheetStudent::query()
+                ->where('student_id', $this->student_id)
+                ->whereHas('scoreSheet', fn ($q) => $q
+                    ->where('rombel_id', $rombel->id)
+                    ->where('semester', $this->semester)
+                    ->where('academic_year', $this->academic_year))
+                ->with(['scoreSheet', 'scoreSheet.subject'])
+                ->get();
+
+            foreach ($rows as $row) {
+                $score = $this->type === 'mid' ? $row->mid_score : $row->report_score;
+                if ($score === null) {
+                    continue;
+                }
+
+                $bySubject[$row->scoreSheet->subject_id] = [
+                    'subject' => $row->scoreSheet->subject,
+                    'score' => $score,
+                    'source' => 'lembar',
+                ];
+            }
+        }
+
+        foreach ($this->grades()->with('subject')->get() as $grade) {
+            $bySubject[$grade->subject_id] ??= [
+                'subject' => $grade->subject,
+                'score' => $grade->score,
+                'source' => 'rapot',
+            ];
+        }
+
+        return $this->referenceScoresCache = $bySubject
+            ->filter(fn (array $r): bool => $r['score'] !== null)
+            ->values();
+    }
+
+    /** Rata-rata nilai patokan (lembar olah nilai, fallback nilai rapot). */
+    public function getReferenceAverageAttribute(): ?float
+    {
+        $scores = $this->referenceScores()->pluck('score');
+
+        return $scores->isEmpty() ? null : round((float) $scores->avg(), 1);
+    }
+
+    /** Jumlah mapel bernilai pada patokan lembar olah nilai. */
+    public function getReferenceCountAttribute(): int
+    {
+        return $this->referenceScores()->count();
     }
 
     public function getSemesterLabelAttribute(): string
